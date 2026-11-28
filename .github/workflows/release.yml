@@ -1,9 +1,15 @@
 name: Release
 
-# Push a tag like v0.1.0 to publish a build on GitHub Releases.
+# Publish a build on GitHub Releases, either by pushing a tag like v0.1.0 or by
+# clicking "Run workflow" in the Actions tab and typing a version.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag to create, e.g. v0.1.0-preview.1"
+        required: true
 
 permissions:
   contents: write
@@ -16,8 +22,12 @@ jobs:
   release:
     runs-on: macos-15
     timeout-minutes: 30
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check version
+        run: '[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Version must look like v0.1.0 or v0.1.0-preview.1"; exit 1; }'
       - name: Build
         run: |
           brew install xcodegen
@@ -30,12 +40,13 @@ jobs:
         run: |
           APP="build/Build/Products/Release/Ulti Notch.app"
           mkdir dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
-          hdiutil create -volname "Ulti Notch" -srcfolder dmg -ov -format UDZO "UltiNotch-${GITHUB_REF_NAME}.dmg"
-          ditto -c -k --keepParent "$APP" "UltiNotch-${GITHUB_REF_NAME}.zip"
+          hdiutil create -volname "Ulti Notch" -srcfolder dmg -ov -format UDZO "UltiNotch-${VERSION}.dmg"
+          ditto -c -k --keepParent "$APP" "UltiNotch-${VERSION}.zip"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" UltiNotch-*.dmg UltiNotch-*.zip \
-            --prerelease --title "Ulti Notch ${GITHUB_REF_NAME}" \
+          # Creates the tag on this commit when it doesn't exist yet (Run workflow button).
+          gh release create "$VERSION" UltiNotch-*.dmg UltiNotch-*.zip --target "$GITHUB_SHA" \
+            --prerelease --title "Ulti Notch ${VERSION}" \
             --notes "Preview build. Not notarised yet: after dragging to Applications, open it once, then go to System Settings → Privacy & Security → Open Anyway."
