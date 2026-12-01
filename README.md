@@ -16,7 +16,7 @@ xcodegen generate
 open UltiNotch.xcodeproj
 ```
 
-**Status:** Phase 1 in progress. Working now: island on every display, Battery, Now Playing (Music and Spotify), Settings.
+**Status:** Phase 1 in progress. Working now: island on every display, Battery, Now Playing (Music and Spotify), File Tray, Clipboard History, Settings.
 
 | Doc | What it covers |
 |---|---|

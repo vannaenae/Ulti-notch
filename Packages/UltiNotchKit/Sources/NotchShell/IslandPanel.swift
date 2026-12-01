@@ -15,11 +15,14 @@ final class IslandPanel: NSPanel {
         isMovable = false
         isReleasedWhenClosed = false
         ignoresMouseEvents = true
+        // Becomes key only when a text field needs typing (clipboard search); clicks on
+        // buttons never take focus from the frontmost app.
+        becomesKeyOnlyIfNeeded = true
     }
 
     /// Without this, AppKit pushes the window below the menu bar.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
-    override var canBecomeKey: Bool { false }
+    override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 }

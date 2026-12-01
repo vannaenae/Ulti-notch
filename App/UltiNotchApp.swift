@@ -35,6 +35,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 final class AppModel {
     let registrations: [ModuleRegistration] = [
         MediaModule.registration,
+        ShelfModule.registration,
+        ClipboardModule.registration,
         BatteryModule.registration,
     ]
     private(set) var enabled: Set<ModuleID> = []
@@ -47,6 +49,8 @@ final class AppModel {
         let services = ServiceRegistry()
         services.register(PowerService.key) { PowerService() }
         services.register(NowPlayingService.key) { NowPlayingService() }
+        services.register(ShelfStore.key) { ShelfStore() }
+        services.register(ClipboardService.key) { ClipboardService() }
         host = ModuleHost(services: services)
         for registration in registrations {
             // First-party descriptors are validated by unit tests; a failure here is a programmer error.
@@ -76,6 +80,14 @@ final class AppModel {
             guard let module = host.instance(of: descriptor.id) as? any NotchModule,
                   let view = module.expandedView() else { return nil }
             return ModulePage(id: descriptor.id, view: view)
+        }
+        // Files dropped on the island go to the File Tray, when it's on.
+        if let shelf = host.instance(of: ShelfModule.descriptor.id) as? ShelfModule {
+            content.onFileDrop = { [weak shelf] in shelf?.add($0) }
+            content.dropPageID = ShelfModule.descriptor.id
+        } else {
+            content.onFileDrop = nil
+            content.dropPageID = nil
         }
     }
 

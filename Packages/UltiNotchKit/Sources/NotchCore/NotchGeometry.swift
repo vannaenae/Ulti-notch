@@ -64,7 +64,8 @@ public struct IslandLayout: Hashable, Sendable, Codable {
     public var virtualNotchHeight: Double
     /// Gap between the top of a non-notch display and the island. 0 = flush, notch-like.
     public var virtualTopMargin: Double
-    /// Extra width added on each side of the notch in `.peek`.
+    /// Extra width added on each side of the notch in `.peek`. Kept to one small icon
+    /// per side so a live activity barely grows the notch.
     public var peekWingWidth: Double
     public var expandedWidth: Double
     public var expandedHeight: Double
@@ -75,7 +76,7 @@ public struct IslandLayout: Hashable, Sendable, Codable {
         virtualNotchWidth: Double = 190,
         virtualNotchHeight: Double = 32,
         virtualTopMargin: Double = 0,
-        peekWingWidth: Double = 70,
+        peekWingWidth: Double = 36,
         expandedWidth: Double = 540,
         expandedHeight: Double = 180,
         panelWidth: Double = 720,
