@@ -1,0 +1,59 @@
+import Foundation
+import NotchCore
+
+/// Files held in the tray. Stores references (paths), never copies, so the tray costs
+/// no disk space. Survives relaunch. Removing or clearing can be undone once.
+@MainActor
+public final class ShelfStore: ServiceLifecycle {
+    public static let key = ServiceKey<ShelfStore>("shelf")
+
+    public private(set) var items: [URL] = []
+    public let changes = Broadcast<[URL]>()
+    private var beforeLastRemoval: [URL]?
+    private let defaults: UserDefaults
+    private let defaultsKey = "shelf.items"
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    public func start() {
+        let saved = defaults.stringArray(forKey: defaultsKey) ?? []
+        items = saved.map { URL(fileURLWithPath: $0) }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+        changes.send(items)
+    }
+
+    public func stop() {}
+
+    public func add(_ urls: [URL]) {
+        let new = urls.filter { $0.isFileURL && !items.contains($0) }
+        guard !new.isEmpty else { return }
+        save(items + new)
+    }
+
+    public func remove(_ url: URL) {
+        beforeLastRemoval = items
+        save(items.filter { $0 != url })
+    }
+
+    public func clear() {
+        guard !items.isEmpty else { return }
+        beforeLastRemoval = items
+        save([])
+    }
+
+    public var canUndo: Bool { beforeLastRemoval != nil }
+
+    public func undo() {
+        guard let previous = beforeLastRemoval else { return }
+        beforeLastRemoval = nil
+        save(previous)
+    }
+
+    private func save(_ new: [URL]) {
+        items = new
+        defaults.set(new.map(\.path), forKey: defaultsKey)
+        changes.send(new)
+    }
+}

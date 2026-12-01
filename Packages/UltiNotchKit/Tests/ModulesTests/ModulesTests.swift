@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 @testable import Modules
 
@@ -5,8 +6,18 @@ import Testing
 @MainActor
 struct ModulesTests {
     @Test func descriptorsFollowProductRules() {
-        for descriptor in [MediaModule.descriptor, BatteryModule.descriptor] {
+        let all = [MediaModule.descriptor, BatteryModule.descriptor, ShelfModule.descriptor, ClipboardModule.descriptor]
+        for descriptor in all {
             #expect(descriptor.validationIssues.isEmpty, "\(descriptor.id)")
         }
+        #expect(Set(all.map(\.id)).count == all.count)
+    }
+
+    @Test func hexColours() {
+        #expect(Color(hex: "#fff") != nil)
+        #expect(Color(hex: "#FF8800") != nil)
+        #expect(Color(hex: "#FF880080") != nil)
+        #expect(Color(hex: "FF8800") == nil)
+        #expect(Color(hex: "#GG0000") == nil)
     }
 }

@@ -65,3 +65,23 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Pause: compact activity disappears; expanded view still shows the track
 - [ ] Toggle off: no activity, no CPU
 - [ ] Discovery: appears on its own the first time music plays
+
+## File Tray
+- [ ] Drag a file from Finder onto the notch: island opens on the File Tray page; drop adds it
+- [ ] Drag several files at once
+- [ ] Drag a file out of the tray into Finder, Mail or Messages: it copies there
+- [ ] Double-click opens the file
+- [ ] Right-click → Quick Look, AirDrop, Compress (creates "Name.zip" next to it and adds it), Show in Finder, Remove
+- [ ] Remove, then Undo restores it; Clear, then Undo restores all
+- [ ] Quit and relaunch: tray items are still there (deleted files are dropped)
+- [ ] Tray icon + count shows beside the notch only when nothing else is playing
+- [ ] Toggle off: dropping on the notch does nothing
+
+## Clipboard History
+- [ ] Copy text, a link, a hex colour (#FF8800), an image: each appears with the right style
+- [ ] Copy a password from 1Password/Keychain: it does NOT appear
+- [ ] Search filters as you type (typing doesn't steal focus from the app you were in until you click the field)
+- [ ] Click an item: it's back on the clipboard and moves to the top
+- [ ] Pin keeps an item at the top and through Clear
+- [ ] Clear, then Undo restores
+- [ ] Toggle off: history is wiped from memory

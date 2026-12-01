@@ -22,6 +22,7 @@ struct IslandView: View {
     let model: IslandModel
     let content: IslandContent
     let onTap: () -> Void
+    let onDragTargetChanged: (Bool) -> Void
 
     var body: some View {
         let window = model.windowFrame
@@ -56,6 +57,13 @@ struct IslandView: View {
         .clipShape(shape)
         .contentShape(shape)
         .onTapGesture(perform: onTap)
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let handler = content.onFileDrop else { return false }
+            handler(urls)
+            return true
+        } isTargeted: { targeted in
+            onDragTargetChanged(targeted)
+        }
         .environment(\.colorScheme, .dark)
     }
 

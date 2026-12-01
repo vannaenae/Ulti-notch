@@ -8,6 +8,10 @@ import SwiftUI
 public final class IslandContent {
     public var resolution = ActivityResolution.empty
     public var pages: [ModulePage] = []
+    /// Receives files dropped on the island. Nil when no module accepts drops.
+    @ObservationIgnored public var onFileDrop: (@MainActor ([URL]) -> Void)?
+    /// Page to show while a file drag hovers the island.
+    public var dropPageID: ModuleID?
 
     public init() {}
 }

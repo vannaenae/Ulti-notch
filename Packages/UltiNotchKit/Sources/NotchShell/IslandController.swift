@@ -40,9 +40,12 @@ final class IslandController {
         model = IslandModel(display: DisplayGeometry(screen))
         panel = IslandPanel(frame: model.windowFrame)
 
-        let hosting = NSHostingView(rootView: IslandView(model: model, content: content) { [weak self] in
-            self?.send(.clicked)
-        })
+        let hosting = NSHostingView(rootView: IslandView(
+            model: model,
+            content: content,
+            onTap: { [weak self] in self?.send(.clicked) },
+            onDragTargetChanged: { [weak self] in self?.dragTargetChanged($0) }
+        ))
         hosting.sizingOptions = []
         panel.contentView = hosting
         panel.orderFrontRegardless()
@@ -91,6 +94,13 @@ final class IslandController {
     }
 
     // MARK: Input
+
+    private func dragTargetChanged(_ targeted: Bool) {
+        if targeted, let id = content.dropPageID, let index = content.pages.firstIndex(where: { $0.id == id }) {
+            model.pageIndex = index
+        }
+        send(targeted ? .dragEntered : .dragExited)
+    }
 
     private func installMonitors() {
         // Global monitors for mouse events need no permission. ponytail: wakes on every
