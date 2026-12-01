@@ -27,7 +27,8 @@ public final class ShelfStore: ServiceLifecycle {
     public func stop() {}
 
     public func add(_ urls: [URL]) {
-        let new = urls.filter { $0.isFileURL && !items.contains($0) }
+        var seen = Set(items)
+        let new = urls.filter { $0.isFileURL && seen.insert($0).inserted }
         guard !new.isEmpty else { return }
         save(items + new)
     }
