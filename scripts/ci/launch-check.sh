@@ -27,7 +27,7 @@ grep -q 'command' player.log || fail "bridge command did not reach the player"
 
 run -welcomeShown YES; shot playing
 pgrep -f media-bridge.pl >/dev/null || fail "app did not start the bridge"
-ps -o %cpu,rss -p $pid; stop
+echo "RESOURCES $(top -l 2 -s 8 -pid $pid -stats cpu,mem | tail -1) (cpu % while playing, memory)"; stop
 pgrep -f media-bridge.pl && fail "bridge outlived the app"
 run -welcomeShown YES -demoOpen YES; shot open; stop
 run -welcomeShown YES -demoOpen YES -island.style glass; shot glass; stop

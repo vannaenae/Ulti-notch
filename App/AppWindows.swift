@@ -31,6 +31,9 @@ final class AppWindows {
         window.title = title
         window.styleMask = [.titled, .closable, .fullSizeContentView]
         window.isReleasedWhenClosed = false
+        // Size it to the content first, or it centres an empty window.
+        window.layoutIfNeeded()
+        window.setContentSize(window.contentViewController?.view.fittingSize ?? window.frame.size)
         window.center()
         return window
     }
