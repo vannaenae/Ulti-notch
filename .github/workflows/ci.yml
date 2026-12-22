@@ -60,21 +60,4 @@ jobs:
           xcodebuild -project UltiNotch.xcodeproj -scheme UltiNotch -configuration Release \
             -derivedDataPath build -destination 'platform=macOS' -quiet build
       - name: Launch check
-        run: |
-          APP="build/Build/Products/Release/Ulti Notch.app"
-          codesign --verify --strict --verbose=2 "$APP"
-          bridge="$APP/Contents/Resources/MediaBridge"
-          # The bridge must load inside Apple's perl and say it is ready, then exit with its input.
-          (sleep 3) | /usr/bin/perl "$bridge/media-bridge.pl" "$bridge/libUltiMedia.dylib" | tee bridge.txt
-          grep -q '"ready"' bridge.txt
-          osascript -e 'tell application "System Events" to tell every desktop to set picture to "/System/Library/Desktop Pictures/Solid Colors/Teal.png"' || true
-          "$APP/Contents/MacOS/Ulti Notch" -demoOpen YES -welcomeShown YES > app.log 2>&1 &
-          sleep 8
-          kill -0 $! || { cat app.log; exit 1; }
-          pgrep -f media-bridge.pl
-          ps -o %cpu,rss -p $!
-          screencapture -x screen.png && sips -s format jpeg -s formatOptions 70 -Z 1600 screen.png --out screen.jpg >/dev/null
-          echo "IMG app-screen $(base64 -i screen.jpg | tr -d '\n')"
-          osascript -e 'quit app "Ulti Notch"' || kill $!
-          sleep 2
-          ! pgrep -f media-bridge.pl
+        run: scripts/ci/launch-check.sh "build/Build/Products/Release/Ulti Notch.app"
