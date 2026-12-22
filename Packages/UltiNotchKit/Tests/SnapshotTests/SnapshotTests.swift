@@ -42,7 +42,8 @@ struct SnapshotTests {
     }
 
     private func snapshot(_ name: String, state: IslandState, activity: ActivityContent? = nil, page: ModulePage? = nil,
-                          attention: Bool = false, overlay: IslandModel.Overlay = .none, showsLyrics: Bool = false, compact: MediaModule? = nil, style: IslandPreferences.Style = .black) async throws {
+                          attention: Bool = false, overlay: IslandModel.Overlay = .none, showsLyrics: Bool = false, compact: MediaModule? = nil, style: IslandPreferences.Style = .black,
+                          on other: DisplayGeometry? = nil, isSlim: Bool = false) async throws {
         let content = IslandContent()
         content.dropActions = [("Tray", "tray.and.arrow.down.fill"), ("AirDrop", "airplayaudio"), ("Convert", "arrow.triangle.2.circlepath"), ("Compress", "doc.zipper")]
             .map { DropAction(id: $0.0, title: $0.0, symbol: $0.1) { _ in } }
@@ -72,7 +73,8 @@ struct SnapshotTests {
         let defaults = try #require(UserDefaults(suiteName: "snap-\(UUID().uuidString)"))
         let preferences = IslandPreferences(defaults: defaults)
         preferences.style = style
-        let model = IslandModel(display: display)
+        let model = IslandModel(display: other ?? display)
+        model.isSlim = isSlim
         model.state = state
         model.isAttention = attention
         model.overlay = overlay
@@ -87,7 +89,7 @@ struct SnapshotTests {
             Color.white.opacity(0.25).frame(height: 32)
             IslandView(model: model, content: content, preferences: preferences, onTap: {}, onDragTargetChanged: { _ in })
             // The camera housing, so misalignment is visible.
-            UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10).fill(.black).frame(width: 186, height: 32)
+            UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10).fill(.black).frame(width: 186, height: 32).opacity(other == nil ? 1 : 0)
         }
         .frame(width: frame.width, height: frame.height)
         try saveForWebsite(name, IslandView(model: model, content: content, preferences: preferences, onTap: {}, onDragTargetChanged: { _ in }), size: frame.size)
@@ -137,6 +139,16 @@ struct SnapshotTests {
         let m = media()
         try await snapshot("1-playing", state: .peek, activity: ActivityContent(leading: .artwork(key: ""), trailing: .equalizer(isPlaying: true), accessibilityLabel: ""), compact: m)
         try await snapshot("2-new-song", state: .peek, activity: ActivityContent(leading: .artwork(key: ""), trailing: .equalizer(isPlaying: true), accessibilityLabel: "", headline: "Midnight Drive – The Night Owls"), attention: true, compact: m)
+    }
+
+    @Test func smaller() async throws {
+        let playing = ActivityContent(leading: .artwork(key: ""), trailing: .equalizer(isPlaying: true), accessibilityLabel: "")
+        try await snapshot("H-full-screen", state: .peek, activity: playing, compact: media(), isSlim: true)
+        try await snapshot("I-no-notch", state: .peek, activity: playing, compact: media(), on: DisplayGeometry(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), menuBarHeight: 30))
+        let model = IslandModel(display: display)
+        model.isSlim = true
+        let closed = model.islandFrame(for: IslandContent())
+        #expect(closed.maxY == display.frame.maxY && closed.height < display.safeAreaTop - 3)
     }
 
     @Test func levels() async throws {

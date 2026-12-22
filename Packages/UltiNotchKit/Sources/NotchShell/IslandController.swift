@@ -98,7 +98,15 @@ final class IslandController {
         announced = primary
     }
 
-    func setSuppressed(_ suppressed: Bool) {
+    /// Beside a camera there's a black strip to stay in, so the island shrinks into it.
+    /// Without one it would cover the film, so it goes away.
+    func setFullScreen(_ isFullScreen: Bool) {
+        let slim = isFullScreen && model.notch.kind == .hardware
+        if model.isSlim != slim { model.isSlim = slim }
+        setSuppressed(isFullScreen && (!slim || preferences.hidesInFullScreen))
+    }
+
+    private func setSuppressed(_ suppressed: Bool) {
         guard suppressed != machine.isSuppressed else { return }
         if suppressed {
             isInside = false

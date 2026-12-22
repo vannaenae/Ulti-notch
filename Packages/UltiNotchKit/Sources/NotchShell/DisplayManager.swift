@@ -1,8 +1,8 @@
 import AppKit
 import NotchModuleKit
 
-/// Keeps one island per chosen display. Rebuilt on display changes and on wake, hidden
-/// while a full-screen app covers that display.
+/// Keeps one island per chosen display. Rebuilt on display changes and on wake, and made
+/// small or hidden while a full-screen app covers that display.
 @MainActor
 public final class DisplayManager {
     private let content: IslandContent
@@ -83,7 +83,7 @@ public final class DisplayManager {
     }
 
     private func checkSuppression() {
-        guard preferences.hidesInFullScreen else { return islands.values.forEach { $0.setSuppressed(false) } }
+        let spaces = FullScreenSpaces.displays()
         // Bounds and layers need no Screen Recording permission; only window names would.
         let raw = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         let windows = raw.compactMap { info -> WindowInfo? in
@@ -93,8 +93,30 @@ public final class DisplayManager {
             return WindowInfo(layer: layer, frame: frame)
         }
         for screen in NSScreen.screens {
-            islands[screen.displayID]?.setSuppressed(
-                isFullScreen(windows: windows, screen: CGDisplayBounds(screen.displayID), topInset: screen.safeAreaInsets.top))
+            let id = screen.displayID
+            // Window sizes catch apps that fill the screen without a Space of their own.
+            islands[id]?.setFullScreen(spaces.contains(id)
+                || isFullScreen(windows: windows, screen: CGDisplayBounds(id), topInset: screen.safeAreaInsets.top))
         }
+    }
+}
+
+/// Which displays are showing a full-screen Space. Private API: empty if macOS stops answering.
+@MainActor
+private enum FullScreenSpaces {
+    private typealias Connect = @convention(c) () -> Int32
+    private typealias Copy = @convention(c) (Int32) -> Unmanaged<CFArray>?
+    private static let library = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
+    private static let connect = library.flatMap { dlsym($0, "SLSMainConnectionID") }.map { unsafeBitCast($0, to: Connect.self) }
+    private static let copy = library.flatMap { dlsym($0, "SLSCopyManagedDisplaySpaces") }.map { unsafeBitCast($0, to: Copy.self) }
+
+    static func displays() -> Set<CGDirectDisplayID> {
+        guard let connect, let copy, let all = copy(connect())?.takeRetainedValue() as? [[String: Any]] else { return [] }
+        let names = Set(all.filter { (($0["Current Space"] as? [String: Any])?["type"] as? Int) == 4 }.compactMap { $0["Display Identifier"] as? String })
+        return Set(NSScreen.screens.map(\.displayID).filter { id in
+            // "Main" stands for every display when they share Spaces.
+            guard let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return names.contains("Main") }
+            return names.contains("Main") || names.contains(CFUUIDCreateString(nil, uuid) as String)
+        })
     }
 }

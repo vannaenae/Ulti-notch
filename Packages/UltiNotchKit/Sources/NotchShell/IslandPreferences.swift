@@ -21,7 +21,7 @@ public final class IslandPreferences {
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         defaults.register(defaults: [
-            "island.expandsOnHover": true, "island.hoverDelay": 0.12, "island.haptics": true, "island.hidesInFullScreen": true,
+            "island.expandsOnHover": true, "island.hoverDelay": 0.12, "island.haptics": true, "island.hidesInFullScreen": false,
         ])
         style = Style(rawValue: defaults.string(forKey: "island.style") ?? "") ?? .black
         displays = Displays(rawValue: defaults.string(forKey: "island.displays") ?? "") ?? .all

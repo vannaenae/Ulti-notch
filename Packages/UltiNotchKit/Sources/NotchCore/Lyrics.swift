@@ -10,7 +10,51 @@ public struct LyricLine: Equatable, Sendable, Identifiable {
     }
 }
 
+/// What a lyrics site says about one recording.
+public struct LyricsEntry: Decodable, Sendable {
+    public var duration: Double?
+    public var syncedLyrics: String?
+    public var plainLyrics: String?
+}
+
+/// Lyrics for a song: timed lines, or just the words when nobody has timed them.
+public struct FoundLyrics: Equatable, Sendable {
+    public var lines: [LyricLine] = []
+    public var plain: String?
+    public init(lines: [LyricLine] = [], plain: String? = nil) {
+        self.lines = lines
+        self.plain = plain
+    }
+}
+
 public enum Lyrics {
+    /// Timed lyrics only fit a recording of the same length; plain words fit any.
+    public static func pick(_ entries: [LyricsEntry], duration: Double?) -> FoundLyrics {
+        func gap(_ e: LyricsEntry) -> Double { duration.flatMap { d in e.duration.map { abs($0 - d) } } ?? 0 }
+        let ranked = entries.sorted { gap($0) < gap($1) }
+        for entry in ranked where gap(entry) <= 3 {
+            let lines = parse(entry.syncedLyrics ?? "")
+            if !lines.isEmpty { return FoundLyrics(lines: lines) }
+        }
+        return FoundLyrics(plain: ranked.lazy.compactMap(\.plainLyrics).first { !$0.isEmpty })
+    }
+
+    /// Players add "- Remastered 2011" or "(feat. Someone)"; lyrics are filed under the plain title.
+    public static func plainTitle(_ title: String) -> String {
+        let extras = "feat|ft\\.|remaster|version|edit|mix|live|mono|stereo|deluxe|official|audio|video|lyric"
+        let short = title
+            .replacingOccurrences(of: "\\s*[\\(\\[][^\\)\\]]*(\(extras))[^\\)\\]]*[\\)\\]]", with: "", options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: "\\s+[-–]\\s+.*(\(extras)).*$", with: "", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespaces)
+        return short.isEmpty ? title : short
+    }
+
+    /// "Coldplay - Topic" and "A, B" become the first artist's name.
+    public static func plainArtist(_ artist: String) -> String {
+        let first = artist.replacingOccurrences(of: " - Topic", with: "").split(separator: ",").first.map(String.init) ?? artist
+        return first.trimmingCharacters(in: .whitespaces)
+    }
+
     /// Parses LRC: "[01:02.50] words", several stamps per line allowed, tags skipped.
     public static func parse(_ lrc: String) -> [LyricLine] {
         var lines: [LyricLine] = []

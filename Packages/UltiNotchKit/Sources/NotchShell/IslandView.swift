@@ -10,6 +10,8 @@ final class IslandModel {
     var isAttention = false
     /// Pointer rests on the closed island: it swells slightly to say "I'm clickable".
     var isHinting = false
+    /// In full screen the island stays inside the black strip beside the camera.
+    var isSlim = false
     var isDropTarget = false
     /// What replaces the page while something is dragged to the island.
     enum Overlay { case none, drop, snap, palette }
@@ -25,6 +27,10 @@ final class IslandModel {
     var notch: NotchShape { NotchGeometry.notch(on: display, layout: layout) }
     var windowFrame: CGRect { NotchGeometry.windowFrame(on: display, layout: layout) }
 
+    /// How far a slim island stops short of the camera's height.
+    private static let slimBy: CGFloat = 5
+    var closedHeight: CGFloat { notch.rect.height - (isSlim ? Self.slimBy : 0) }
+
     var headerHeight: CGFloat { max(30, notch.rect.height) }
 
     /// Layout pictures' area, measured from the island's top-left corner.
@@ -37,8 +43,11 @@ final class IslandModel {
         let frame = NotchGeometry.islandFrame(
             for: state, on: display, layout: layout,
             wingWidth: primary?.wingWidth,
-            showsHeadline: isAttention && primary?.headline != nil
+            showsHeadline: isAttention && !isSlim && primary?.headline != nil
         )
+        if isSlim, !state.isOpen {
+            return CGRect(x: frame.minX, y: frame.minY + Self.slimBy, width: frame.width, height: frame.height - Self.slimBy)
+        }
         guard isHinting, !state.isOpen else { return frame }
         return CGRect(x: frame.minX - 5, y: frame.minY - 3, width: frame.width + 10, height: frame.height + 3)
     }
@@ -174,8 +183,8 @@ struct IslandView: View {
                 Spacer(minLength: 0)
                 side(activity, .trailing, activity.content.trailing).frame(width: wing)
             }
-            .frame(height: model.notch.rect.height)
-            if model.isAttention, let headline = activity.content.headline {
+            .frame(height: model.closedHeight)
+            if model.isAttention, !model.isSlim, let headline = activity.content.headline {
                 Text(headline)
                     .font(.system(size: 11.5, weight: .medium)).lineLimit(1)
                     .foregroundStyle(.white.opacity(0.9))

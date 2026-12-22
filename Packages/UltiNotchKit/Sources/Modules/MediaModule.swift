@@ -37,6 +37,9 @@ public final class MediaModule: NotchModule {
     public static let lyricsKey = "media.lyrics"
 
     public private(set) var lyrics: [LyricLine] = []
+    /// The words alone, when nobody has timed them.
+    public private(set) var plainLyrics: String?
+    public private(set) var lyricsFailed = false
     public private(set) var isLoadingLyrics = false
     public var showsLyrics = UserDefaults.standard.bool(forKey: lyricsKey) {
         didSet {
@@ -120,6 +123,8 @@ public final class MediaModule: NotchModule {
     private func loadLyrics() {
         lyricsTask?.cancel()
         lyrics = []
+        plainLyrics = nil
+        lyricsFailed = false
         isLoadingLyrics = false
         guard showsLyrics, let track else { return }
         isLoadingLyrics = true
@@ -129,7 +134,9 @@ public final class MediaModule: NotchModule {
             guard !Task.isCancelled else { return }
             let found = await LyricsFetcher.fetch(track)
             guard !Task.isCancelled else { return }
-            self?.setLyrics(found)
+            self?.setLyrics(found?.lines ?? [])
+            self?.plainLyrics = found?.plain
+            self?.lyricsFailed = found == nil
         }
     }
 

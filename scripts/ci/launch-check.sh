@@ -30,17 +30,18 @@ grep -q '"ready"' bridge.txt || fail "bridge did not start"
 grep -q 'Bridge Test Song' bridge.txt || fail "bridge did not see the playing song"
 grep -q 'command' player.log || fail "bridge command did not reach the player"
 
-run -welcomeShown YES; shot playing
+run -onboarded YES; shot playing
 pgrep -f media-bridge.pl >/dev/null || fail "app did not start the bridge"
 echo "RESOURCES $(top -l 2 -s 8 -pid $pid -stats cpu,mem | tail -1) (cpu % while playing, memory)"; stop
 pgrep -f media-bridge.pl && fail "bridge outlived the app"
-run -welcomeShown YES -demoOpen YES; shot open; stop
-run -welcomeShown YES -demoOpen YES -island.style glass; shot glass; stop
-run -welcomeShown NO; shot welcome; stop
-run -welcomeShown YES -demoSettings YES; shot settings; stop
-run -welcomeShown YES -demoSettings YES -demoTab app.ultinotch.timer -timer.focus 40; shot settings-timer; stop
-run -welcomeShown YES -demoSettings YES -demoTab app.ultinotch.calendar; shot settings-calendar; stop
-run -welcomeShown YES -module.app.ultinotch.lockscreen.enabled YES -demoLockScreen YES; sleep 1; shot lockcard; stop
+run -onboarded YES -demoOpen YES; shot open; stop
+run -onboarded YES -demoOpen YES -island.style glass; shot glass; stop
+run -onboarded NO; shot welcome; stop
+run -onboarded NO -demoStep 1; shot connect; stop
+run -onboarded YES -demoSettings YES; shot settings; stop
+run -onboarded YES -demoSettings YES -demoTab app.ultinotch.timer -timer.focus 40; shot settings-timer; stop
+run -onboarded YES -demoSettings YES -demoTab app.ultinotch.calendar; shot settings-calendar; stop
+run -onboarded YES -module.app.ultinotch.lockscreen.enabled YES -demoLockScreen YES; sleep 1; shot lockcard; stop
 
 # --- A real mouse on the real app ---
 ID=io.github.vannaenae.UltiNotch
@@ -49,7 +50,7 @@ W=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.screens.js[0].
 echo "screen width $W"
 mkdir -p files; sips -s format png "$APP/Contents/Resources/AppIcon.icns" --out files/photo.png >/dev/null; FILE="$PWD/files/photo.png"
 defaults delete $ID shelf.items 2>/dev/null
-run -welcomeShown YES -module.app.ultinotch.snap.enabled YES -module.app.ultinotch.hud.enabled YES -module.app.ultinotch.downloads.enabled YES
+run -onboarded YES -module.app.ultinotch.snap.enabled YES -module.app.ultinotch.hud.enabled YES -module.app.ultinotch.downloads.enabled YES
 ./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; cat window.log
 read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 
@@ -89,7 +90,11 @@ echo "== palette: arrows and stopping a server"
 kill -0 $web 2>/dev/null && { bad="$bad stop-server"; kill $web; } || echo "PASS stop server"
 
 echo "== shortcuts"
-./drag press 9 control-option; sleep 1; shot clipboard; ./drag press 53 none; sleep 1; shot closed
+printf 'first copy' | pbcopy; sleep 1.2; printf 'second copy' | pbcopy; sleep 1.2
+./drag press 9 control-option; sleep 1; shot clipboard
+./drag click $((C-50)) 100; sleep 0.8; echo "clipboard after clicking the older copy: $(pbpaste)"
+[ "$(pbpaste)" = "first copy" ] && echo "PASS clipboard history" || bad="$bad clipboard"
+./drag press 53 none; sleep 1; ./drag move $C 600; sleep 1; shot closed
 read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1); ./drag click $((X+200)) $((Y+120)); sleep 0.5
 ./drag press 49 option; sleep 1; ./drag type "right half"; sleep 0.5; ./drag press 36 none; sleep 1.5; shot snap-palette
 read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1); echo "from the palette: x=$X3"
@@ -100,8 +105,11 @@ read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1)
 [ $((X3 - C)) -le 2 ] && [ $((C - X3)) -le 2 ] && echo "PASS snap shortcut" || bad="$bad snap-shortcut"
 kill $helper; stop
 
+echo "== full screen"
+run -onboarded YES; ./drag full & full=$!; sleep 5; shot fullscreen; kill $full; wait $full 2>/dev/null; sleep 2; stop
+
 echo "== an AI tool asks"
-run -welcomeShown YES -module.app.ultinotch.agents.enabled YES
+run -onboarded YES -module.app.ultinotch.agents.enabled YES
 sock="$HOME/Library/Application Support/Ulti Notch/agents.sock"
 hook() { printf '{"session_id":"1","hook_event_name":"%s","cwd":"/x/my-app","tool_name":"Bash","tool_input":{"command":"git push origin main"}}' "$1" | curl -s -m 20 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude; }
 hook UserPromptSubmit; hook PermissionRequest > answer.json & asked=$!; sleep 1; shot agent-alert
@@ -109,9 +117,10 @@ hook UserPromptSubmit; hook PermissionRequest > answer.json & asked=$!; sleep 1;
 ./drag click $((C+190)) 124; wait $asked; cat answer.json; echo
 grep -q '"allow"' answer.json && echo "PASS approve from the notch" || bad="$bad approve"
 ./drag move $C 600; sleep 1; hook Stop; sleep 1; shot agent-done; stop
-run -welcomeShown YES -module.app.ultinotch.agents.enabled YES -demoSettings YES -demoTab app.ultinotch.agents; shot settings-agents; stop
-run -welcomeShown YES -demoSettings YES -demoTab shortcuts; shot shortcuts; stop
+run -onboarded YES -module.app.ultinotch.agents.enabled YES -demoSettings YES -demoTab app.ultinotch.agents; shot settings-agents; stop
+run -onboarded YES -demoSettings YES -demoTab shortcuts; shot shortcuts; stop
 echo "== lyrics service"
 curl -s -m 15 -A UltiNotch 'https://lrclib.net/api/get?track_name=Bohemian%20Rhapsody&artist_name=Queen&album_name=A%20Night%20at%20the%20Opera&duration=354' | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS lyrics service, synced lines:", (d.get("syncedLyrics") or "").count("["))' || echo "lyrics service did not answer"
+curl -s -m 15 -A UltiNotch 'https://lrclib.net/api/search?track_name=Yellow&artist_name=Coldplay' | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS lyrics search, songs:", len(d), "timed:", sum(bool(e.get("syncedLyrics")) for e in d), "keys:", sorted(d[0]))' || echo "lyrics search did not answer"
 kill $player
 [ -z "$bad" ] || fail "FAIL:$bad"

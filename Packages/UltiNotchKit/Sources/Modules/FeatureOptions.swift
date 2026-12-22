@@ -51,7 +51,7 @@ private struct MediaOptions: View {
     var body: some View {
         Section {
             Toggle(isOn: $announces) { Explained(title: "Announce new songs", detail: "Shows the title under the notch for a moment when the song changes.") }
-            Toggle(isOn: $lyrics) { Explained(title: "Synced lyrics", detail: "Sends the song's title and artist to lrclib.net to find them.") }
+            Toggle(isOn: $lyrics) { Explained(title: "Lyrics", detail: "For any music app. Sends the song's title, artist, album and length to lrclib.net to find them.") }
         }
     }
 }
@@ -83,6 +83,11 @@ private struct ClipboardOptions: View {
             Picker(selection: $limit) {
                 ForEach([20, 50, 100, 200], id: \.self) { Text("\($0) copies").tag($0) }
             } label: { Explained(title: "Remember", detail: "Pinned copies don't count. Everything is forgotten when you quit.") }
+            if ClipboardService.access != .allowed {
+                LabeledContent {
+                    Button("Allow…") { ClipboardService.openAccessSettings() }
+                } label: { Explained(title: "Clipboard access", detail: ClipboardService.access == .blocked ? "macOS is blocking it, so nothing is saved." : "Allow it to stop macOS asking at every copy.") }
+            }
             if let module {
                 LabeledContent {
                     Button("Clear") { Task { await module.perform(command: "clear") } }

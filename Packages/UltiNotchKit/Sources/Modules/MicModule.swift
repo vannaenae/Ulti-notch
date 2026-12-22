@@ -3,14 +3,14 @@ import Observation
 import Services
 import SwiftUI
 
-/// Shows when an app is using the microphone, and mutes it for every app at once.
+/// Shows while you're in a meeting, and mutes the microphone for every app at once.
 @MainActor
 @Observable
 public final class MicModule: NotchModule {
     public static let descriptor = ModuleDescriptor(
         id: "app.ultinotch.mic",
-        name: "Microphone",
-        summary: "Shows when an app is using your microphone. Open the notch to mute it in any call.",
+        name: "Meeting Mute",
+        summary: "A mute button while you're in a meeting. Works in Zoom, Teams, FaceTime, Slack and browser calls.",
         symbolName: "mic.fill",
         surfaces: [.compact],
         commands: [CommandDescriptor(id: "mute", title: "Mute or unmute the microphone", keywords: ["call", "meeting", "silence"], symbolName: "mic.slash.fill")],
@@ -60,7 +60,7 @@ public final class MicModule: NotchModule {
             if appearing == nil { publish() }
             return
         }
-        // Calls last; dictation and voice notes come and go. Don't flash for those.
+        // Calls last; a voice search in the browser comes and goes. Don't flash for that.
         appearing?.cancel()
         appearing = Task { [weak self] in
             try? await Task.sleep(for: .seconds(4))
@@ -87,14 +87,14 @@ public final class MicModule: NotchModule {
             toggleMute()
             text = state.isMuted ? "Microphone muted" : "Microphone on"
         } else {
-            text = "Nothing is using the microphone"
+            text = "You're not in a meeting"
         }
         context?.publish(key: "report", content: ActivityContent(
             leading: state.isMuted ? .symbol("mic.slash.fill", tint: .critical) : .symbol("mic.fill"), trailing: .none,
             accessibilityLabel: text, headline: text), priority: .high, lifetime: .transient(seconds: 2), requestsPeek: true)
     }
 
-    /// Mute button in the open island's header, there only while the microphone is in use.
+    /// Mute button in the open island's header, there only during a meeting.
     public func headerView() -> AnyView { AnyView(MicButton(module: self)) }
 }
 

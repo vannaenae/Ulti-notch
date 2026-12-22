@@ -108,6 +108,13 @@ struct NotchGeometryTests {
         }
     }
 
+    @Test func sidesSitTogetherWithoutACamera() {
+        #expect(NotchGeometry.islandFrame(for: .peek, on: external, wingWidth: 24).width == 84)
+        #expect(NotchGeometry.islandFrame(for: .peek, on: external, wingWidth: 66).width == 148)
+        #expect(NotchGeometry.islandFrame(for: .peek, on: external, wingWidth: 24, showsHeadline: true).width == 240)
+        #expect(NotchGeometry.islandFrame(for: .peek, on: notched, wingWidth: 24).width == NotchGeometry.notch(on: notched).rect.width + 48)
+    }
+
     @Test func externalDisplayWithoutAnyNotchMatchesItsMenuBar() {
         var display = external
         display.menuBarHeight = 25

@@ -44,6 +44,16 @@ case "window":
         print("frame \(Int(last.minX)) \(Int(top - last.maxY)) \(Int(last.width)) \(Int(last.height))")
     }
     app.run()
+case "full": // a window in full screen
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    let window = NSWindow(contentRect: CGRect(x: 100, y: 100, width: 600, height: 400), styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
+    window.collectionBehavior = .fullScreenPrimary
+    window.backgroundColor = .systemOrange
+    window.makeKeyAndOrderFront(nil)
+    app.activate(ignoringOtherApps: true)
+    Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { _ in window.toggleFullScreen(nil) }
+    app.run()
 case "drag":
     let n = args[2...8].map { Double($0)! }
     let a = CGPoint(x: n[0], y: n[1]), via = CGPoint(x: n[2], y: n[3]), b = CGPoint(x: n[4], y: n[5])

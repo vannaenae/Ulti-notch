@@ -49,7 +49,7 @@ public enum Glyph: Hashable, Sendable, Codable {
     public var preferredWidth: Double {
         switch self {
         case .none: 0
-        case .symbol, .progress, .artwork, .equalizer: 28
+        case .symbol, .progress, .artwork, .equalizer: 24
         case .text(let text, _): min(60, 14 + 7.5 * Double(text.count))
         case .countdown: 48
         case .level: 66
