@@ -85,7 +85,11 @@ kill -0 $web 2>/dev/null && { bad="$bad stop-server"; kill $web; } || echo "PASS
 echo "== shortcuts"
 ./drag press 9 control-option; sleep 1; shot clipboard; ./drag press 53 none; sleep 1; shot closed
 read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1); ./drag click $((X+200)) $((Y+120)); sleep 0.5
-./drag press 124 control-option; sleep 1; grep '^frame' window.log | tail -1
+./drag press 49 option; sleep 1; ./drag type "right half"; sleep 0.5; ./drag press 36 none; sleep 1.5; shot snap-palette
+read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1); echo "from the palette: x=$X3"
+[ $((X3 - C)) -le 2 ] && [ $((C - X3)) -le 2 ] && echo "PASS snap from palette" || bad="$bad snap-palette"
+./drag press 123 control-option; sleep 1; read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1); [ "$X3" -le 1 ] || bad="$bad snap-left"
+./drag press 124 control-option; sleep 1; shot snap-shortcut; grep '^frame' window.log | tail -1
 read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1)
 [ $((X3 - C)) -le 2 ] && [ $((C - X3)) -le 2 ] && echo "PASS snap shortcut" || bad="$bad snap-shortcut"
 kill $helper; stop

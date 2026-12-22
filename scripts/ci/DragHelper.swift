@@ -9,7 +9,9 @@ setvbuf(stdout, nil, _IOLBF, 0)
 let args = CommandLine.arguments
 
 func post(_ type: CGEventType, _ p: CGPoint) {
-    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
+    let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)
+    event?.flags = []
+    event?.post(tap: .cghidEventTap)
     usleep(15_000)
 }
 
@@ -77,13 +79,21 @@ case "key":
         usleep(60_000)
     }
 case "press": // press <keycode> <none|option|control-option>
-    let flags: CGEventFlags = args[3] == "option" ? .maskAlternate : args[3] == "control-option" ? [.maskAlternate, .maskControl] : []
-    for down in [true, false] {
-        let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(args[2])!, keyDown: down)
-        event?.flags = flags
+    // Holds and lets go of the modifier keys like a hand does, or macOS thinks they're still down.
+    let held: [(CGKeyCode, CGEventFlags)] = args[3] == "option" ? [(58, .maskAlternate)] : args[3] == "control-option" ? [(59, .maskControl), (58, .maskAlternate)] : []
+    var flags: CGEventFlags = []
+    func press(_ key: CGKeyCode, _ down: Bool, _ extra: CGEventFlags = []) {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)
+        event?.flags = flags.union(extra)
         event?.post(tap: .cghidEventTap)
-        usleep(60_000)
+        usleep(40_000)
     }
+    let key = CGKeyCode(args[2])!
+    let arrow: CGEventFlags = (123...126).contains(key) ? [.maskSecondaryFn, .maskNumericPad] : []
+    for (code, flag) in held { flags.insert(flag); press(code, true) }
+    press(key, true, arrow)
+    press(key, false, arrow)
+    for (code, flag) in held.reversed() { flags.remove(flag); press(code, false) }
 case "type":
     for c in args[2].utf16 {
         for down in [true, false] {
