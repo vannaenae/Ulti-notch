@@ -16,7 +16,7 @@ xcodegen generate
 open UltiNotch.xcodeproj
 ```
 
-**Status:** Phase 1 in progress. Working now: island on every display, Battery, Now Playing (Music and Spotify), File Tray, Clipboard History, Settings.
+**What works:** system-wide Now Playing with artwork and scrubbing, volume and brightness HUD, calendar with meeting countdown, file tray, clipboard history, timer, camera mirror, battery.
 
 | Doc | What it covers |
 |---|---|

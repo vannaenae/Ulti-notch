@@ -13,8 +13,7 @@ Running list. Each item: what, why it's debt, when to pay it.
 | TD7 | Islands keyed by `CGDirectDisplayID`, not display UUID | Per-display tuning can't persist across reconnects | When per-display settings land |
 | TD8 | Global `mouseMoved` monitor wakes the app on every pointer move (cheap rect check) | Small CPU while the mouse moves; zero when still | Only if Instruments shows it; switch to tracking areas |
 | TD9 | Clicks on the transparent part of the window while the pointer is inside the island's hysteresis margin are swallowed | Rare mis-click near the island edge | Tighten margin after hardware testing |
-| TD10 | Now Playing covers Music and Spotify only; no artwork | Browser players and artwork need the MediaRemote bridge | Next Phase 1 increment |
+| TD10 | Now Playing uses private MediaRemote through a helper hosted by `/usr/bin/perl` (`Bridge/`) | Apple could close it; falls back to Music and Spotify only | Check on every macOS beta; CI's launch check covers loading |
 | TD11 | Equalizer is decorative | Real audio levels need a screen-audio permission | Opt-in later |
 | TD12 | Releases are ad-hoc signed | Gatekeeper friction; permissions reset per update | Once Developer ID secrets exist |
-| TD13 | Attention peek (`requestsPeek`) is not wired into the shell yet | New songs don't pop the island briefly | With onboarding/polish pass |
-| TD14 | No full-screen suppression; island shows over full-screen apps | Might distract in full-screen video | Phase 1 polish: SuppressionMonitor |
+| TD15 | Brightness HUD uses private DisplayServices, built-in display only | External displays keep the system pop-up | DDC support, if asked for |
