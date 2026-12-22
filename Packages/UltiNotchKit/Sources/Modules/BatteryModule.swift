@@ -23,6 +23,11 @@ public final class BatteryModule: NotchModule {
         ModuleRegistration(descriptor: descriptor) { BatteryModule() }
     }
 
+    /// Percent at which the warning appears.
+    static let low = NumberSetting("battery.lowPercent", 20)
+    @ObservationIgnored private var usedLow = 0
+    @ObservationIgnored private var settings: SettingsObserver?
+
     public private(set) var snapshot: PowerService.Snapshot?
     @ObservationIgnored private var context: ModuleContext?
     @ObservationIgnored private var service: PowerService?
@@ -36,9 +41,13 @@ public final class BatteryModule: NotchModule {
         self.service = service
         subscription = service.changes.subscribe { [weak self] in self?.update($0) }
         update(service.snapshot)
+        settings = SettingsObserver { [weak self] in
+            if let self, let snapshot, usedLow != Self.low.value { update(snapshot) }
+        }
     }
 
     public func deactivate() async {
+        settings = nil
         if let subscription { service?.changes.unsubscribe(subscription) }
         subscription = nil
         service = nil
@@ -48,6 +57,7 @@ public final class BatteryModule: NotchModule {
     private func update(_ new: PowerService.Snapshot) {
         let old = snapshot
         snapshot = new
+        usedLow = Self.low.value
         guard let context, new.hasBattery else { return }
         let pct = new.percentText
 
@@ -65,7 +75,7 @@ public final class BatteryModule: NotchModule {
             )
         }
 
-        if !new.isPluggedIn && new.level <= 0.2 {
+        if !new.isPluggedIn && new.level * 100 <= Double(usedLow) {
             context.publish(
                 key: "low",
                 content: ActivityContent(
@@ -94,7 +104,7 @@ struct BatteryBadge: View {
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 3.5).strokeBorder(.white.opacity(0.4), lineWidth: 1)
                     RoundedRectangle(cornerRadius: 2)
-                        .fill(s.isPluggedIn ? Color.green : s.level <= 0.2 ? Color.red : Color.white)
+                        .fill(s.isPluggedIn ? Color.green : s.level * 100 <= Double(BatteryModule.low.value) ? Color.red : Color.white)
                         .frame(width: max(2, 19 * s.level))
                         .padding(2)
                 }

@@ -201,7 +201,6 @@ public struct ModuleDescriptor: Codable, Sendable {      // readable without con
     func shelfWidgetView() -> AnyView?         // reorderable widget in the shelf
     func perform(command id: String) async     // palette actions from descriptor.commands
     func lockScreenView() -> AnyView?          // Phase 2 spike (RISKS R7)
-    static func settingsView() -> AnyView?     // static: shown while the module is disabled
 }
 
 // What a module can do. Scoped to that module and invalidated on deactivate.

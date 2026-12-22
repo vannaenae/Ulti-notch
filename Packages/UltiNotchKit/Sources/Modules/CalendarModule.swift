@@ -10,7 +10,7 @@ public final class CalendarModule: NotchModule {
     public static let descriptor = ModuleDescriptor(
         id: "app.ultinotch.calendar",
         name: "Calendar",
-        summary: "Your day at a glance, and a countdown ten minutes before each meeting.",
+        summary: "Your day at a glance, and a countdown before each meeting.",
         symbolName: "calendar",
         surfaces: [.compact, .shelfWidget],
         permissions: [PermissionRequirement(.calendars, reason: "Show your events and count down to meetings.", isRequired: false)],
@@ -22,6 +22,11 @@ public final class CalendarModule: NotchModule {
     public static var registration: ModuleRegistration {
         ModuleRegistration(descriptor: descriptor) { CalendarModule() }
     }
+
+    /// Minutes of countdown before a meeting.
+    static let lead = NumberSetting("calendar.leadMinutes", 10)
+    @ObservationIgnored private var usedLead = 0
+    @ObservationIgnored private var settings: SettingsObserver?
 
     public internal(set) var events: [AgendaEvent] = []
     public internal(set) var hasAccess = false
@@ -40,9 +45,13 @@ public final class CalendarModule: NotchModule {
         self.service = service
         subscription = service.changes.subscribe { [weak self] in self?.update($0) }
         update(service.events)
+        settings = SettingsObserver { [weak self] in
+            if let self, usedLead != Self.lead.value { refreshCountdown() }
+        }
     }
 
     public func deactivate() async {
+        settings = nil
         wake?.cancel()
         if let subscription { service?.changes.unsubscribe(subscription) }
         subscription = nil
@@ -73,7 +82,9 @@ public final class CalendarModule: NotchModule {
         wake?.cancel()
         guard let context else { return }
         let now = Date()
-        if let next = Agenda.startingSoon(events, now: now) {
+        usedLead = Self.lead.value
+        let lead = Double(usedLead) * 60
+        if let next = Agenda.startingSoon(events, now: now, lead: lead) {
             context.publish(
                 key: "next",
                 content: ActivityContent(
@@ -88,7 +99,7 @@ public final class CalendarModule: NotchModule {
             context.withdraw(key: "next")
         }
         let midnight = Calendar.current.startOfDay(for: now).addingTimeInterval(86_400 + 60)
-        let next = min(Agenda.nextCheck(events, now: now) ?? midnight, midnight)
+        let next = min(Agenda.nextCheck(events, now: now, lead: lead) ?? midnight, midnight)
         wake = Task { [weak self] in
             try? await Task.sleep(for: .seconds(next.timeIntervalSince(now) + 0.5))
             guard !Task.isCancelled, let self else { return }

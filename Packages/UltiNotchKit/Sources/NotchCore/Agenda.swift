@@ -22,18 +22,16 @@ public struct AgendaEvent: Identifiable, Hashable, Sendable {
 }
 
 public enum Agenda {
-    /// How long before a meeting the island starts counting down.
-    public static let leadTime: TimeInterval = 10 * 60
-
-    public static func startingSoon(_ events: [AgendaEvent], now: Date) -> AgendaEvent? {
-        events.filter { !$0.isAllDay && $0.start > now && $0.start.timeIntervalSince(now) <= leadTime }
+    /// `lead` is how long before a meeting the island starts counting down.
+    public static func startingSoon(_ events: [AgendaEvent], now: Date, lead: TimeInterval = 600) -> AgendaEvent? {
+        events.filter { !$0.isAllDay && $0.start > now && $0.start.timeIntervalSince(now) <= lead }
             .min { $0.start < $1.start }
     }
 
     /// Next moment the answer above can change, so callers sleep instead of polling.
-    public static func nextCheck(_ events: [AgendaEvent], now: Date) -> Date? {
+    public static func nextCheck(_ events: [AgendaEvent], now: Date, lead: TimeInterval = 600) -> Date? {
         events.filter { !$0.isAllDay }
-            .flatMap { [$0.start.addingTimeInterval(-leadTime), $0.start, $0.end] }
+            .flatMap { [$0.start.addingTimeInterval(-lead), $0.start, $0.end] }
             .filter { $0 > now }
             .min()
     }

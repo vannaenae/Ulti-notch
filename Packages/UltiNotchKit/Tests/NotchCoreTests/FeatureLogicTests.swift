@@ -70,6 +70,8 @@ struct FeatureLogicTests {
         #expect(Agenda.nextCheck([e], now: t0) == t0.addingTimeInterval(300))
         #expect(Agenda.startingSoon([e], now: t0.addingTimeInterval(301)) == e)
         #expect(Agenda.startingSoon([e], now: t0.addingTimeInterval(901)) == nil)
+        #expect(Agenda.startingSoon([e], now: t0, lead: 1200) == e)
+        #expect(Agenda.nextCheck([e], now: t0, lead: 300) == t0.addingTimeInterval(600))
     }
 
     @Test func findsMeetingLinks() {

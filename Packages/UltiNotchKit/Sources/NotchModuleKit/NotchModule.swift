@@ -34,11 +34,6 @@ public protocol NotchModule: ModuleLifecycle {
 
     /// Lock screen widget (Phase 3).
     func lockScreenView() -> AnyView?
-
-    /// Section for the Settings window. Static because Settings shows it while the module
-    /// is disabled, and disabled modules are never instantiated. It reads and writes
-    /// persisted settings only; a running module observes those settings.
-    static func settingsView() -> AnyView?
 }
 
 public enum CompactSide: String, Hashable, Sendable {
@@ -52,5 +47,4 @@ public extension NotchModule {
     func shelfWidgetView() -> AnyView? { nil }
     func perform(command id: String) async {}
     func lockScreenView() -> AnyView? { nil }
-    static func settingsView() -> AnyView? { nil }
 }

@@ -1,4 +1,5 @@
 import AppKit
+import Modules
 import NotchModuleKit
 import Observation
 import Services

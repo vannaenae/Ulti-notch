@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+- New Settings window: a sidebar with a page for each feature. New choices for timer lengths and sound, meeting countdown, clipboard size and low-battery level.
+- Settings opens once after an update, so it's clear the new version is running.
+
 ### Fixed
 - 0.3.0-preview.1 could quit as soon as it opened: macOS refused to load the updater in a build without a Developer ID.
 

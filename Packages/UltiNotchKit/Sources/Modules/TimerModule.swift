@@ -26,6 +26,19 @@ public final class TimerModule: NotchModule {
         ModuleRegistration(descriptor: descriptor) { TimerModule() }
     }
 
+    struct Preset: Identifiable {
+        let name: String, symbol: String, minutes: NumberSetting
+        var id: String { name }
+    }
+
+    static let presets = [
+        Preset(name: "Quick", symbol: "bolt.fill", minutes: NumberSetting("timer.quick", 5)),
+        Preset(name: "Break", symbol: "cup.and.saucer.fill", minutes: NumberSetting("timer.break", 15)),
+        Preset(name: "Focus", symbol: "brain.head.profile", minutes: NumberSetting("timer.focus", 25)),
+        Preset(name: "Deep", symbol: "moon.stars.fill", minutes: NumberSetting("timer.deep", 50)),
+    ]
+    static let soundKey = "timer.sound"
+
     public private(set) var end: Date?
     /// Seconds left while paused.
     public private(set) var remaining: Double?
@@ -97,7 +110,7 @@ public final class TimerModule: NotchModule {
 
     private func finish() {
         cancel()
-        NSSound(named: "Glass")?.play()
+        if NumberSetting(Self.soundKey, 1).value != 0 { NSSound(named: "Glass")?.play() }
         context?.publish(
             key: "done",
             content: ActivityContent(leading: .symbol("checkmark.circle.fill", tint: .positive), trailing: .text("Done", tint: .positive),
@@ -135,10 +148,7 @@ struct TimerView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             HStack(spacing: 10) {
-                preset("Quick", 5, "bolt.fill")
-                preset("Break", 15, "cup.and.saucer.fill")
-                preset("Focus", 25, "brain.head.profile")
-                preset("Deep", 50, "moon.stars.fill")
+                ForEach(TimerModule.presets) { preset($0.name, Double($0.minutes.value), $0.symbol) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

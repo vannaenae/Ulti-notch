@@ -10,7 +10,7 @@ public final class ClipboardModule: NotchModule {
     public static let descriptor = ModuleDescriptor(
         id: "app.ultinotch.clipboard",
         name: "Clipboard History",
-        summary: "Keeps your last 50 copies in memory. Passwords are never saved.",
+        summary: "Keeps your recent copies in memory. Passwords are never saved.",
         symbolName: "doc.on.clipboard",
         surfaces: [.compact, .expanded],
         commands: [
