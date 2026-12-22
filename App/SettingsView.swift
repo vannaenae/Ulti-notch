@@ -13,7 +13,8 @@ struct SettingsView: View {
     private static let tints: [Color] = [.pink, .red, .blue, .indigo, .purple, .green, .orange, .teal, .gray, .cyan, .brown, .mint, .blue, .red, .green]
 
     var body: some View {
-        NavigationSplitView {
+        // Not NavigationSplitView: it ignored the width and cut names short.
+        HStack(spacing: 0) {
             List(selection: $page) {
                 row("general", "General", "gearshape.fill", .gray)
                 row("look", "Appearance", "paintbrush.fill", .blue)
@@ -25,16 +26,15 @@ struct SettingsView: View {
                 }
                 Section { row("about", "About", "info.circle.fill", .gray) }
             }
-            .navigationSplitViewColumnWidth(230)
-            .toolbar(removing: .sidebarToggle)
-        } detail: {
-            detail.navigationTitle(title)
+            .listStyle(.sidebar)
+            .frame(width: 230)
+            Divider()
+            detail.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(width: 760, height: 560)
     }
 
     private var feature: ModuleDescriptor? { model.descriptors.first { $0.id.rawValue == page } }
-    private var title: String { feature?.name ?? ["look": "Appearance", "shortcuts": "Shortcuts", "about": "About"][page ?? ""] ?? "General" }
 
     @ViewBuilder
     private var detail: some View {

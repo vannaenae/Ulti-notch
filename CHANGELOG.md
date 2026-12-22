@@ -5,8 +5,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
-- New Settings window: a sidebar with a page for each feature. New choices for timer lengths and sound, meeting countdown, clipboard size and low-battery level.
-- Settings opens once after an update, so it's clear the new version is running.
 - Welcome guide has a second step for connecting Calendar, lyrics, Accessibility, the clipboard and open at login.
 
 ### Changed
@@ -15,10 +13,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Artwork and sound bars sit closer together. On screens without a notch the closed island is much narrower.
 
 ### Fixed
-- 0.3.0-preview.1 could quit as soon as it opened: macOS refused to load the updater in a build without a Developer ID.
 - Lyrics: finds many more songs (remasters, other albums), and shows the words when nobody has timed them.
 - Clipboard: a copy could be missed when an app was slow to fill the clipboard. Says so when macOS is blocking access.
 - Full-screen apps such as Calendar weren't always noticed.
+- Settings: names in the sidebar were cut short.
+
+## [0.3.0-preview.2] - 2026-12-22
+
+### Added
+- New Settings window: a sidebar with a page for each feature. New choices for timer lengths and sound, meeting countdown, clipboard size and low-battery level.
+- Settings opens once after an update, so it's clear the new version is running.
+
+### Fixed
+- 0.3.0-preview.1 could quit as soon as it opened: macOS refused to load the updater in a build without a Developer ID.
 
 ## [0.3.0-preview.1] - 2026-12-22
 
