@@ -16,6 +16,8 @@ public final class DownloadService: ServiceLifecycle {
 
     public let events = Broadcast<Event>()
     private var active: [ObjectIdentifier: Progress] = [:]
+    /// Kept from while it runs: macOS drops the file from the announcement once it ends.
+    private var files: [ObjectIdentifier: URL] = [:]
     private var subscriber: Any?
     private var sampling: Task<Void, Never>?
     private let folder: URL
@@ -38,6 +40,7 @@ public final class DownloadService: ServiceLifecycle {
         sampling?.cancel()
         sampling = nil
         active = [:]
+        files = [:]
     }
 
     private func began(_ progress: Progress) {
@@ -54,6 +57,7 @@ public final class DownloadService: ServiceLifecycle {
     }
 
     private func ended(_ progress: Progress) {
+        let file = files.removeValue(forKey: ObjectIdentifier(progress))
         guard active.removeValue(forKey: ObjectIdentifier(progress)) != nil else { return }
         if active.isEmpty {
             sampling?.cancel()
@@ -61,11 +65,14 @@ public final class DownloadService: ServiceLifecycle {
         }
         report()
         if progress.isFinished || progress.fractionCompleted >= 0.999 {
-            events.send(.finished(name: Self.displayName(progress.fileURL)))
+            events.send(.finished(name: Self.displayName(file)))
         }
     }
 
     private func report() {
+        for (id, progress) in active {
+            if let url = progress.fileURL ?? progress.userInfo[.fileURLKey] as? URL { files[id] = url }
+        }
         let known = active.values.filter { !$0.isIndeterminate }.map(\.fractionCompleted)
         let average = active.isEmpty ? nil : known.isEmpty ? 0 : known.reduce(0, +) / Double(known.count)
         events.send(.running(count: active.count, fraction: average.map { min(1, max(0, $0)) }))

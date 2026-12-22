@@ -165,7 +165,12 @@ struct SnapshotTests {
         let shelf = ShelfModule()
         try host.register(ModuleRegistration(descriptor: ShelfModule.descriptor) { shelf })
         try await host.setEnabled(true, for: ShelfModule.descriptor.id)
-        store.add(["/Applications", "/etc/hosts", "/System/Library/CoreServices/Finder.app"].map { URL(fileURLWithPath: $0) })
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tray-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let files = ["photo.jpg", "Contract.pdf", "Launch film.mp4"].map { folder.appendingPathComponent($0) }
+        for file in files { try Data([0]).write(to: file) }
+        store.add(files)
         try await snapshot("6-tray", state: .expanded, page: ModulePage(id: ShelfModule.descriptor.id, title: "Tray", symbol: "tray.full", view: AnyView(ShelfView(module: shelf))))
     }
 
