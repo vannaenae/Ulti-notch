@@ -62,6 +62,13 @@ case "drag":
     post(.leftMouseUp, b)
 case "move":
     for i in 1...20 { post(.mouseMoved, CGPoint(x: Double(args[2])!, y: Double(args[3])! + Double(20 - i) * 8)) }
+case "click":
+    let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!)
+    post(.mouseMoved, p)
+    usleep(150_000)
+    post(.leftMouseDown, p)
+    usleep(60_000)
+    post(.leftMouseUp, p)
 case "key":
     for state in [0x0A, 0x0B] {
         NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,

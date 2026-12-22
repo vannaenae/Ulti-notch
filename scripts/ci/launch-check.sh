@@ -50,15 +50,17 @@ read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 echo "== hover"; ./drag move $C 6; sleep 1; shot hover; ./drag move $C 600; sleep 1
 
 echo "== drop a file on Tray"
-./drag drag $((X+200)) $((Y+150)) $C 24 $((C-163)) 85 3 & sleep 4; shot filedrag; wait $!; sleep 1.5
+./drag drag $((X+200)) $((Y+150)) $C 24 $((C-163)) 85 4 & sleep 5.5; shot filedrag; wait $!; sleep 1.5
 defaults read $ID shelf.items; tail -1 window.log
 defaults read $ID shelf.items 2>/dev/null | grep -q photo.png && echo "PASS file tray" || bad="$bad tray"
 
 echo "== drop a file on Convert"
-./drag drag $((X+200)) $((Y+150)) $C 24 $((C+54)) 85 1; sleep 1.2; shot convert; ./drag move $C 600; sleep 1
+./drag drag $((X+200)) $((Y+150)) $C 24 $((C+54)) 85 1; sleep 1.5; shot convert
+./drag click $((C-128)) 122; sleep 2; ls files; [ -s files/photo.jpg ] && echo "PASS convert" || bad="$bad convert"
+./drag move $C 600; sleep 1
 
 echo "== snap a window to the left half"
-./drag drag $((X+200)) $((Y+12)) $C 45 $((C-190)) 89 3 & sleep 4; shot snapping; wait $!; sleep 1.5
+./drag drag $((X+200)) $((Y+12)) $C 45 $((C-190)) 89 4 & sleep 5.5; shot snapping; wait $!; sleep 1.5
 grep '^frame' window.log | tail -2; shot snapped
 read -r _ X2 _ W2 _ < <(grep '^frame' window.log | tail -1)
 [ "$X2" -le 1 ] && [ $((W2 - C)) -le 2 ] && [ $((C - W2)) -le 2 ] && echo "PASS window snap" || bad="$bad snap"

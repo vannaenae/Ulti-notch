@@ -24,16 +24,23 @@ public final class WindowService: ServiceLifecycle {
         return detector.isWindowDrag(mouse: Self.flip(NSEvent.mouseLocation), windowOrigin: origin)
     }
 
-    /// `frame` in AppKit coordinates.
+    /// `frame` in AppKit coordinates. Remembers the window now, because the drag is reset
+    /// straight after, and moves it once its app has handled the mouse-up.
     public func snap(to frame: CGRect) {
         guard let window else { return }
-        var origin = Self.flip(CGPoint(x: frame.minX, y: frame.maxY)), size = frame.size
+        Task {
+            try? await Task.sleep(for: .milliseconds(80))
+            Self.move(window, to: frame)
+        }
+    }
+
+    private static func move(_ window: AXUIElement, to frame: CGRect) {
+        var origin = flip(CGPoint(x: frame.minX, y: frame.maxY)), size = frame.size
         guard let position = AXValueCreate(.cgPoint, &origin), let extent = AXValueCreate(.cgSize, &size) else { return }
         // Size twice: a window can refuse to grow until it has moved, and some clamp on moving.
         AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, extent)
         AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position)
         AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, extent)
-        reset()
     }
 
     /// AppKit measures from the bottom of the main screen, Accessibility from its top.

@@ -33,12 +33,5 @@ public final class WindowSnapModule: NotchModule {
     public func isDraggingWindow() -> Bool { service?.isDraggingWindow() ?? false }
     public func dragEnded() { service?.reset() }
 
-    public func snap(to frame: CGRect) {
-        guard let service else { return }
-        // The app being dragged still has to handle this mouse-up; move the window after it.
-        Task {
-            try? await Task.sleep(for: .milliseconds(80))
-            service.snap(to: frame)
-        }
-    }
+    public func snap(to frame: CGRect) { service?.snap(to: frame) }
 }

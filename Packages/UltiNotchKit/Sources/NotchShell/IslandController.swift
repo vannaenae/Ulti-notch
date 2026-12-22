@@ -295,6 +295,9 @@ final class IslandController {
         if active { panel.ignoresMouseEvents = false }
         if active, let page = content.dropPageID { model.pageID = page }
         withAnimation(.easeOut(duration: 0.15)) { model.isDropTarget = isDropTargeted && content.onFileDrop != nil }
+        // No mouse-moved events arrive during a drag. Catch up, or the island thinks the pointer
+        // is elsewhere and closes on whoever just dropped something.
+        if !active { pointerMoved() }
         if active != machine.isDragging { send(active ? .dragEntered : .dragExited) }
     }
 
