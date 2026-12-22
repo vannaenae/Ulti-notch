@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ulti Notch</title>
+<meta name="description" content="Music, files, meetings and window layouts, from the notch on your MacBook.">
+<meta property="og:title" content="Ulti Notch"><meta property="og:description" content="Put your notch to work."><meta property="og:image" content="img/5-home.png">
+<link rel="icon" href="img/icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Onest:wght@700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body>
+<header class="hero band" id="top">
+  <div class="bar"><b>Ulti Notch</b><nav><a href="#features">Features</a><a href="#privacy">Privacy</a><a class="keep" href="#download">Download</a></nav></div>
+  <div class="stage" id="stage"></div>
+  <div class="tabs" id="tabs" role="group" aria-label="See the app"></div>
+  <div class="pitch">
+    <h1>Put your notch to work</h1>
+    <p>Your music, files, next meeting and window layouts live around the camera on your MacBook. Point at it and it opens. Move away and it’s gone.</p>
+    <a class="btn" href="https://github.com/vannaenae/Ulti-notch/releases">Download for Mac <small>Free preview</small></a>
+    <p class="fine">macOS 14.6 or later. Works on Macs and monitors without a notch too.</p>
+  </div>
+</header>
+<main>
+<section class="band" id="features"><div class="wrap">
+  <div class="row"><div><h2>Whatever’s playing, from any app</h2><p>Artwork, controls and a position bar you can drag. It follows Apple Music, Spotify, or a video in your browser.</p><p class="soft">Turn on lyrics and they move with the song.</p></div><div class="shot" style="--c:#ffd9c9"><img src="img/C-lyrics.png" alt="Ulti Notch showing a song with artwork, controls and synced lyrics"></div></div>
+  <div class="row"><div><h2>Hold a file here for a second</h2><p>Drag a file up and choose: keep it in the tray, AirDrop it, convert it or compress it.</p><p class="soft">HEIC to JPG, video to MP4, recordings to M4A. Your original is never changed.</p></div><div class="shot" style="--c:#cfe3f7"><img src="img/A-drop-actions.png" alt="Four choices for a dragged file: Tray, AirDrop, Convert and Compress"></div></div>
+  <div class="row"><div><h2>Drag a window up, let go on a layout</h2><p>Halves, thirds, quarters or full screen. You see where the window will land before you let go.</p></div><div class="shot" style="--c:#d9f0dc"><img src="img/B-window-snap.png" alt="Window layouts to drop a window onto"></div></div>
+  <div class="row"><div><h2>Never the last one in the call</h2><p>Your week sits beside your music. Ten minutes before a meeting, the notch starts counting down, with a Join button for Zoom, Meet, Teams and Webex.</p></div><div class="shot" style="--c:#fbe6a8"><img src="img/5-home.png" alt="Player beside a week calendar with a Join button on the next meeting"></div></div>
+</div></section>
+<section class="band dark"><div class="wrap"><h2>And the small things you do all day</h2><div class="list">
+  <div><h3>Clipboard history</h3><p>Your last 50 copies, searchable and pinnable. Passwords from password managers are left out.</p></div>
+  <div><h3>Volume and brightness</h3><p>Shown beside the notch instead of a pop-up over your work.</p></div>
+  <div><h3>Focus timer</h3><p>5, 15, 25 or 50 minutes, counting down where you can see it.</p></div>
+  <div><h3>Camera mirror</h3><p>Check your hair before a call. The camera is only on while you’re looking.</p></div>
+  <div><h3>Battery</h3><p>A quick note when you plug in, and a warning when you’re low.</p></div>
+  <div><h3>Hides when it should</h3><p>Full-screen films, games and slides stay clear.</p></div>
+</div></div></section>
+<section class="band" id="privacy"><div class="wrap"><h2>It stays on your Mac</h2><div class="trust">
+  <div><b>No account</b><p class="soft">Nothing to sign up for. No analytics and no tracking.</p></div>
+  <div><b>No surprises</b><p class="soft">It asks for a permission only when you turn on the feature that needs it.</p></div>
+  <div><b>One lookup</b><p class="soft">If you turn on lyrics, the song’s details go to lrclib.net to find the words.</p></div>
+</div></div></section>
+<section class="band" style="padding-top:0"><div class="wrap"><h2 style="margin-bottom:28px">Questions</h2>
+  <details><summary>Does it work without a notch?</summary><p>Yes. On other Macs and external monitors you get a matching island at the top of the screen.</p></details>
+  <details><summary>Will it slow my Mac down?</summary><p>In our tests it used about 0% of the processor and 15 MB of memory while music was playing.</p></details>
+  <details><summary>Why isn’t it in the App Store?</summary><p>App Store apps aren’t allowed to do some of what makes it useful, such as following music in any app. You download it here instead.</p></details>
+  <details><summary>Which permissions does it need?</summary><p>None to start. Accessibility is needed for window layouts and the volume display, Calendar for your events, and Camera for the mirror. Each one is optional.</p></details>
+</div></section>
+<section class="band get" id="download"><div class="wrap"><img src="img/icon.png" width="112" height="112" alt=""><h2>Give the notch a job</h2><a class="btn" href="https://github.com/vannaenae/Ulti-notch/releases">Download for Mac <small>Free preview</small></a><p class="fine">This is a preview, so expect the odd rough edge.</p></div></section>
+</main>
+<footer><span>© 2026 Ulti Notch. Not affiliated with Apple.</span><nav><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="https://github.com/vannaenae/Ulti-notch/issues">Support</a></nav></footer>
+<script>{
+const views=[["5-home","Home","Player and calendar in the open notch"],["1-playing","Closed","The closed notch with artwork and moving bars"],["6-tray","Files","File tray holding three files"],["7-clipboard","Clipboard","Recent copies as cards"],["B-window-snap","Windows","Window layouts"],["8-timer","Timer","Timer lengths"]];
+const stage=document.getElementById("stage"),tabs=document.getElementById("tabs");
+views.forEach(([f,n,alt],i)=>{
+  const im=new Image();im.src="img/"+f+".png";im.alt=i?"":alt;im.className=i?"":"on";stage.append(im);
+  const b=document.createElement("button");b.textContent=n;b.setAttribute("aria-pressed",!i);
+  b.onclick=()=>[...stage.children].forEach((e,j)=>{e.className=j===i?"on":"";e.alt=j===i?views[j][2]:"";tabs.children[j].setAttribute("aria-pressed",j===i)});
+  tabs.append(b);
+});
+}</script></body></html>
