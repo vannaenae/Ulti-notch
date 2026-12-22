@@ -9,6 +9,7 @@ extension AppModel {
     func togglePalette() {
         content.palette = paletteItems()
         displays?.togglePalette()
+        guard !Edition.isAppStore else { return }
         Task {
             let servers = await LocalServers.list()
             content.palette += servers.flatMap(items)

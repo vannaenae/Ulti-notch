@@ -1,0 +1,94 @@
+# App Store
+
+There are two editions of one app. The direct download keeps every feature. The App Store edition runs in Apple's sandbox and leaves out what Apple doesn't allow.
+
+## What the App Store edition leaves out
+
+| Feature | Why |
+|---|---|
+| Now Playing from browsers and other apps | Needs a private API. Apple Music and Spotify still work. |
+| Volume and brightness | Brightness needs a private API; catching the keys needs Accessibility. |
+| Window Snap | The sandbox doesn't let an app move other apps' windows. |
+| Lock Screen Player | Private API. |
+| AI coding status | Edits files in the home folder. |
+| Stopping local servers | The sandbox hides other processes. |
+| Headphone battery | No public API. Connecting still shows. |
+| Granola, Spotify likes | Could work. Both need accounts the reviewer won't have, so they wait until after 1.0. |
+| Its own updates | The App Store does that. |
+
+Files made by Convert and Compress land in Downloads, not beside the original.
+
+`Edition.isAppStore` marks the differences in code. `project.yml` has the target, `scripts/archive-app-store.sh` builds and checks it, and CI runs it in the sandbox.
+
+Both editions use the bundle ID `io.github.vannaenae.UltiNotch`, so one replaces the other in Applications. **The ID can't be changed after the first upload.**
+
+## Steps
+
+Only a person can do these. Apple has no way to do them from a script.
+
+1. **Join the [Apple Developer Program](https://developer.apple.com/programs/enroll/).** Yearly fee. An individual account shows your legal name as the seller. A company account shows the company, and needs a D-U-N-S number.
+2. **Host `website/`.** Fill in the marked blanks in `privacy.html` and `terms.html` first. The upload stops if the policy isn't live or still has blanks.
+3. **Register the bundle ID** at [Identifiers](https://developer.apple.com/account/resources/identifiers/list): App IDs → App → explicit → `io.github.vannaenae.UltiNotch`. No capabilities to tick.
+4. **Create the app** at [App Store Connect](https://appstoreconnect.apple.com/apps): + → New App → macOS. Name `Ulti Notch`, that bundle ID, SKU `ulti-notch`. This is where you find out whether the name is free.
+5. **Store the upload key:** run `scripts/setup-app-store.sh` on your Mac.
+6. **Upload:** GitHub → Actions → App Store → Run workflow. The build appears under TestFlight after Apple processes it.
+7. **Try it from TestFlight** on a real Mac, using the list below.
+8. **Fill in the listing** with the text below, add screenshots, press Add for Review.
+
+## Check on a real Mac before review
+
+CI can't cover these.
+
+- Apple Music and Spotify: press pause in the notch, allow the question, then artwork and position appear.
+- Calendar, camera, open at login.
+- Meeting Mute in a real call.
+- Drop a file on the tray, quit, reopen, drag it out.
+- AirPods connecting.
+
+## Listing
+
+**Name:** Ulti Notch
+**Subtitle:** Your notch, put to work
+**Category:** Utilities. **Price:** Free. **Age rating:** answer No to everything.
+**Keywords:** `notch,menu bar,music,spotify,clipboard,file tray,calendar,meeting,timer,pomodoro,mirror,airdrop,mute`
+**Support address:** `https://github.com/vannaenae/Ulti-notch/issues`
+**Copyright:** your legal or business name, with the year
+
+**Description:**
+
+> Ulti Notch turns the notch on your MacBook into something you use. Point at it and it opens. Move away and it closes.
+>
+> • Now Playing for Apple Music and Spotify: artwork, controls, scrubbing and optional lyrics
+> • File tray: drop files on the notch and drag them out later. Convert, compress or AirDrop them on the way
+> • Clipboard history: search what you copied and pin what you need
+> • Calendar: your next meeting, a countdown and a join button
+> • Meeting mute: one button while you're in a call
+> • Focus timer, camera mirror, downloads, headphones and battery
+> • Command palette: press Option and Space, then type what you want to do
+>
+> No notch? Other screens get a matching island at the top.
+>
+> No account. No ads. No tracking. Free and open source.
+
+**Screenshots:** at least one, PNG or JPEG, 2880 × 1800 (1280 × 800, 1440 × 900 and 2560 × 1600 also work). Take them from the App Store edition: showing a feature it doesn't have gets it rejected.
+
+**App privacy:** Data Not Collected. There are no servers, accounts or analytics. Lyrics are off by default; when on, the song's title, artist, album and length go to lrclib.net to answer that one request.
+
+## Notes for the reviewer
+
+> Ulti Notch has no Dock icon. It lives at the notch, or the top centre of screens without one, and has a menu bar icon. No account is needed. Point at the top centre of the screen to open it.
+>
+> Now Playing: play a song in Apple Music or Spotify. Press a button in the notch and allow the macOS question.
+> File tray: drag any file from Finder to the top centre of the screen.
+>
+> Entitlements:
+> - Apple events to com.apple.Music (scripting-targets) and com.spotify.client (temporary exception): play, pause, skip, seek, shuffle, artwork and position, for the song the user is playing. Spotify declares no scripting access groups, so scripting-targets can't be used for it. No other app is contacted.
+> - Downloads folder: shows download progress when that feature is on, and saves files the user converts or compresses.
+> - User-selected files and bookmarks: keeps files the user drops in the tray available after a relaunch.
+> - Calendar and camera: asked for only when the user opens those features. Nothing is recorded or sent.
+> - Outgoing network: lyrics (off by default) and Spotify artwork.
+
+## Likely objections
+
+- **Spotify exception.** Apple grants these case by case. If it's refused, take the exception out of `project.yml`: Spotify's song still shows, without controls or artwork.
+- **Lyrics.** They're copyrighted and come from a volunteer database. If Apple asks for proof of rights, hide the feature in this edition.

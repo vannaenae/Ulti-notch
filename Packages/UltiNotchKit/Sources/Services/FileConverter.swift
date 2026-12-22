@@ -3,13 +3,13 @@ import ImageIO
 import NotchCore
 import UniformTypeIdentifiers
 
-/// Converts files with what macOS ships. The result lands next to the original, which is
-/// never changed.
+/// Converts files with what macOS ships. The original is never changed.
 public enum FileConverter {
     public struct Failed: Error {}
 
     public static func convert(_ url: URL, to format: ConversionFormat) async throws -> URL {
-        let target = FileActions.uniqueURL(url.deletingPathExtension().appendingPathExtension(format.rawValue))
+        let target = FileActions.uniqueURL(FileActions.resultFolder(for: url)
+            .appendingPathComponent(url.deletingPathExtension().lastPathComponent).appendingPathExtension(format.rawValue))
         switch format {
         case .jpg: try image(url, to: target, type: .jpeg)
         case .png: try image(url, to: target, type: .png)

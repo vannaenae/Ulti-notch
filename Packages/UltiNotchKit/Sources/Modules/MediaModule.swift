@@ -9,7 +9,7 @@ public final class MediaModule: NotchModule {
     public static let descriptor = ModuleDescriptor(
         id: "app.ultinotch.media",
         name: "Now Playing",
-        summary: "Artwork, controls and scrubbing for whatever is playing, browsers included.",
+        summary: Edition.isAppStore ? "Artwork, controls and scrubbing for Apple Music and Spotify." : "Artwork, controls and scrubbing for whatever is playing, browsers included.",
         symbolName: "music.note",
         surfaces: [.compact, .shelfWidget],
         commands: [
@@ -17,14 +17,15 @@ public final class MediaModule: NotchModule {
             CommandDescriptor(id: "next", title: "Next track", keywords: ["skip", "music"], symbolName: "forward.fill"),
             CommandDescriptor(id: "previous", title: "Previous track", keywords: ["back", "music"], symbolName: "backward.fill"),
             CommandDescriptor(id: "shuffle", title: "Shuffle on or off", keywords: ["music", "spotify", "random"], symbolName: "shuffle"),
+        ] + (Edition.isAppStore ? [] : [
             CommandDescriptor(id: "like", title: "Like or unlike this song", keywords: ["spotify", "heart", "save"], symbolName: "heart.fill"),
-        ],
+        ]),
         permissions: [
-            PermissionRequirement(.automation, target: "com.apple.Music", reason: "Shuffle in Music and Spotify, and backup controls if system media access stops working.", isRequired: false),
+            PermissionRequirement(.automation, target: "com.apple.Music", reason: Edition.isAppStore ? "Artwork and controls for Music and Spotify." : "Shuffle in Music and Spotify, and backup controls if system media access stops working.", isRequired: false),
         ],
         services: [NowPlayingService.key.name, SpotifyService.key.name],
         enabledByDefault: true,
-        usesPrivateAPI: true
+        usesPrivateAPI: !Edition.isAppStore
     )
 
     public static var registration: ModuleRegistration {
@@ -332,7 +333,7 @@ struct MediaView: View {
                             Text(track.artist.isEmpty ? track.album : track.artist)
                                 .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                         }
-                        if module.player == .spotify {
+                        if module.player == .spotify, !Edition.isAppStore {
                             Spacer(minLength: 0)
                             IslandButton(module.isLiked ? "heart.fill" : "heart",
                                          label: module.isLiked ? "Unlike" : module.isSpotifyConnected ? "Like" : "Connect Spotify to like songs", size: 12) { module.toggleLike() }

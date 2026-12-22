@@ -18,6 +18,9 @@ public final class LockScreenWindow {
     private var panel: NSPanel?
 
     public init?() {
+        #if APP_STORE
+        return nil
+        #else
         guard let lib = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY) else { return nil }
         func symbol<T>(_ name: String, _ type: T.Type) -> T? { dlsym(lib, name).map { unsafeBitCast($0, to: type) } }
         guard let connect = symbol("SLSMainConnectionID", Connection.self),
@@ -31,6 +34,7 @@ public final class LockScreenWindow {
         addWindows = add
         _ = setLevel(connection, space, 400) // the lock screen sits at 300
         _ = show(connection, [space] as CFArray)
+        #endif
     }
 
     public func show(_ view: some View, size: CGSize) {

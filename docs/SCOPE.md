@@ -53,7 +53,7 @@ Feature-by-feature plan and proposed cuts: [`PHASE1_PLAN.md`](PHASE1_PLAN.md). *
 
 ## Assumptions
 
-1. **Not sandboxed, outside the App Store.** The feature set (event taps, Apple Events, window snapping, terminal) rules out the sandbox.
+1. **The direct download is not sandboxed.** Its feature set (event taps, Apple Events, window snapping, terminal) rules out the sandbox. A second edition with fewer features goes to the App Store: [`APP_STORE.md`](APP_STORE.md).
 2. **Apple silicon first**, macOS 14.6 minimum, built with the Xcode 26 SDK.
 3. **Droppy behaviour comes from public listings, reviews and your brief.** I haven't used it on a device. Each "how Droppy does it" line is marked accordingly. Installing Droppy and checking those lines is a cheap step before approving the plan.
 4. **No Droppy code, assets or wording is used.** It's a closed product, and its older open-source versions are not used either. Behaviour is studied, the code is original.

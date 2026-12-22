@@ -71,3 +71,64 @@ targets:
         script: '"$SRCROOT/scripts/build-bridge.sh" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/MediaBridge"'
         inputFiles: [$(SRCROOT)/Bridge/UltiMedia.m, $(SRCROOT)/Bridge/media-bridge.pl, $(SRCROOT)/scripts/build-bridge.sh]
         outputFiles: [$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/MediaBridge/libUltiMedia.dylib]
+
+  # The App Store edition: sandboxed, no Sparkle, no media bridge. Build with APP_STORE=1 in
+  # the environment (Package.swift reads it). See docs/APP_STORE.md.
+  UltiNotchStore:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+        excludes: [Info.plist, UltiNotch.entitlements]
+    scheme: {}
+    info:
+      path: AppStore/Info.plist
+      properties:
+        CFBundleDisplayName: Ulti Notch
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSUIElement: true
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHumanReadableCopyright: MIT License
+        # HTTPS only, which Apple exempts from export paperwork.
+        ITSAppUsesNonExemptEncryption: false
+        # Apple wants the policy linked inside the app too. The upload stops while this is empty.
+        PrivacyPolicyURL: $(PRIVACY_POLICY_URL)
+        NSCalendarsFullAccessUsageDescription: Shows your events in the notch and counts down to meetings. Nothing leaves your Mac.
+        NSCameraUsageDescription: Shows your camera in the notch so you can check yourself before a call. Nothing is recorded.
+        NSAppleEventsUsageDescription: Shows the artwork of the song that's playing in Music or Spotify, and controls it when you press a button in the notch.
+    entitlements:
+      path: AppStore/UltiNotch.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.device.camera: true
+        com.apple.security.personal-information.calendars: true
+        com.apple.security.files.user-selected.read-only: true
+        com.apple.security.files.bookmarks.app-scope: true
+        com.apple.security.files.downloads.read-write: true
+        com.apple.security.scripting-targets:
+          com.apple.Music: [com.apple.Music.playback, com.apple.Music.library.read]
+        # Spotify declares no scripting access groups, so Apple's only route is this exception.
+        com.apple.security.temporary-exception.apple-events: [com.spotify.client]
+    settings:
+      base:
+        PRODUCT_NAME: Ulti Notch
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.vannaenae.UltiNotch
+        MARKETING_VERSION: "1.0.0"
+        PRIVACY_POLICY_URL: ""
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) APP_STORE
+        # Only carries the entitlements. The upload signs again with Apple's certificate.
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+    dependencies:
+      - package: UltiNotchKit
+        product: NotchShell
+      - package: UltiNotchKit
+        product: Modules
+      - package: UltiNotchKit
+        product: Services
+      - package: UltiNotchKit
+        product: NotchModuleKit

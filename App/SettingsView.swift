@@ -161,6 +161,7 @@ private struct AboutView: View {
             Text("Version \(AppModel.version)").foregroundStyle(.secondary)
             Text("Free and open source.").foregroundStyle(.secondary)
             if let url = URL(string: "https://github.com/vannaenae/Ulti-notch") { Link("View on GitHub", destination: url) }
+            if let text = Bundle.main.object(forInfoDictionaryKey: "PrivacyPolicyURL") as? String, let url = URL(string: text) { Link("Privacy Policy", destination: url) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

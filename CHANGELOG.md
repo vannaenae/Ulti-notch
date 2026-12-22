@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- App Store edition: a second, sandboxed build without private API, and a workflow that uploads it to App Store Connect (`docs/APP_STORE.md`).
 - Shuffle button for Spotify and Music. macOS asks once for permission to control the player.
 - Like button for Spotify. Needs connecting once in Settings with your own Spotify developer app (Premium).
 - Automatic updates no longer wait for an Apple certificate, only for an update key (`scripts/setup-updates.sh`).

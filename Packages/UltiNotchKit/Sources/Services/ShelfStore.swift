@@ -18,8 +18,7 @@ public final class ShelfStore: ServiceLifecycle {
     }
 
     public func start() {
-        let saved = defaults.stringArray(forKey: defaultsKey) ?? []
-        items = saved.map { URL(fileURLWithPath: $0) }
+        items = (Edition.isAppStore ? bookmarked() : (defaults.stringArray(forKey: defaultsKey) ?? []).map { URL(fileURLWithPath: $0) })
             .filter { FileManager.default.fileExists(atPath: $0.path) }
         changes.send(items)
     }
@@ -55,6 +54,26 @@ public final class ShelfStore: ServiceLifecycle {
     private func save(_ new: [URL]) {
         items = new
         defaults.set(new.map(\.path), forKey: defaultsKey)
+        if Edition.isAppStore { defaults.set(new.compactMap(Self.bookmark), forKey: Self.bookmarksKey) }
         changes.send(new)
+    }
+
+    // MARK: Sandbox
+
+    // A dropped file is only open to a sandboxed app until it quits. A bookmark keeps it open.
+    private static let bookmarksKey = "shelf.bookmarks"
+
+    private static func bookmark(_ url: URL) -> Data? {
+        try? url.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess])
+    }
+
+    // ponytail: access is never handed back; macOS allows far more files than a tray holds.
+    private func bookmarked() -> [URL] {
+        (defaults.array(forKey: Self.bookmarksKey) as? [Data] ?? []).compactMap { data in
+            var isStale = false
+            let url = try? URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &isStale)
+            _ = url?.startAccessingSecurityScopedResource()
+            return url
+        }
     }
 }

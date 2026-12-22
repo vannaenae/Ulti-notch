@@ -54,7 +54,7 @@ private struct MediaOptions: View {
             Toggle(isOn: $announces) { Explained(title: "Announce new songs", detail: "Shows the title under the notch for a moment when the song changes.") }
             Toggle(isOn: $lyrics) { Explained(title: "Lyrics", detail: "For any music app. Sends the song's title, artist, album and length to lrclib.net to find them.") }
         }
-        if let module { SpotifyOptions(module: module) }
+        if let module, !Edition.isAppStore { SpotifyOptions(module: module) }
     }
 }
 

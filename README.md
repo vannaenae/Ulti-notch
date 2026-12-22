@@ -23,6 +23,7 @@ open UltiNotch.xcodeproj
 | [`docs/SCOPE.md`](docs/SCOPE.md) | Scope, assumptions, open questions |
 | [`docs/PHASE1_PLAN.md`](docs/PHASE1_PLAN.md) | Phase 1 features: Droppy parity, simpler (awaiting approval) |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Architecture, module protocol, folder structure |
+| [`docs/APP_STORE.md`](docs/APP_STORE.md) | The App Store edition and how to upload it |
 | [`docs/RISKS.md`](docs/RISKS.md) | Technical risk research (Now Playing, HUD, windows, glass, permissions) |
 | [`docs/TECH_DEBT.md`](docs/TECH_DEBT.md) | Running technical debt list |
 | [`docs/testing/MANUAL_TEST_CHECKLIST.md`](docs/testing/MANUAL_TEST_CHECKLIST.md) | Manual UI test checklist |
