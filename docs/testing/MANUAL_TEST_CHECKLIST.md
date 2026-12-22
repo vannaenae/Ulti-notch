@@ -108,3 +108,11 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Closed island is invisible against the notch
 - [ ] Full-screen video hides it; leaving full screen brings it back
 - [ ] After typing in clipboard search and closing, typing goes to the app you were in
+
+## Window Snap, drop actions, lyrics, lock screen
+- [ ] Drag a window to the notch: layouts appear, the preview matches, the window lands there
+- [ ] Moving away without letting go on a layout leaves the window alone
+- [ ] Hold a file over the notch: Tray, AirDrop, Convert and Compress each work
+- [ ] Convert a HEIC photo to JPG: right way up, original untouched
+- [ ] Lyrics button: lines follow the song, and scrubbing keeps them in step
+- [ ] Lock screen player on: lock the Mac while music plays, card appears, buttons work, card goes on unlock

@@ -17,3 +17,4 @@ Running list. Each item: what, why it's debt, when to pay it.
 | TD11 | Equalizer is decorative | Real audio levels need a screen-audio permission | Opt-in later |
 | TD12 | Releases are ad-hoc signed | Gatekeeper friction; permissions reset per update | Once Developer ID secrets exist |
 | TD15 | Brightness HUD uses private DisplayServices, built-in display only | External displays keep the system pop-up | DDC support, if asked for |
+| TD16 | Lock screen player uses private SkyLight calls | Any macOS update can break it; looked up at run time and off by default | Re-check on each macOS beta |
