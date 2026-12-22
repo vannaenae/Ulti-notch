@@ -14,6 +14,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - The tray opens as a dragged file gets close, before it touches the notch.
 - Snapshot tests that draw every screen, and a CI check that launches the real app.
 
+### Fixed
+- The island was drawn underneath the menu bar, hiding its top.
+
 ### Changed
 - New island shape with flared top corners, spring motion, and content that comes into focus as it opens.
 - The island grows only as wide as its content needs. A paused song leaves after 8 seconds.

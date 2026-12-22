@@ -4,10 +4,10 @@ import AppKit
 final class IslandPanel: NSPanel {
     convenience init(frame: CGRect) {
         self.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        // ponytail: mainMenu + 3 draws over the menu bar; verify against macOS 26's menu bar on hardware.
-        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
         collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        // Order matters: isFloatingPanel resets the level, which put the island under the menu bar.
         isFloatingPanel = true
+        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false

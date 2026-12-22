@@ -92,6 +92,10 @@ struct SnapshotTests {
         }
     }
 
+    @Test func panelSitsAboveTheMenuBar() {
+        #expect(IslandPanel(frame: CGRect(x: 0, y: 0, width: 10, height: 10)).level > .mainMenu)
+    }
+
     @Test func playing() async throws {
         let m = media()
         try await snapshot("1-playing", state: .peek, activity: ActivityContent(leading: .artwork(key: ""), trailing: .equalizer(isPlaying: true), accessibilityLabel: ""), compact: m)

@@ -67,6 +67,7 @@ jobs:
           # The bridge must load inside Apple's perl and say it is ready, then exit with its input.
           (sleep 3) | /usr/bin/perl "$bridge/media-bridge.pl" "$bridge/libUltiMedia.dylib" | tee bridge.txt
           grep -q '"ready"' bridge.txt
+          osascript -e 'tell application "System Events" to tell every desktop to set picture to "/System/Library/Desktop Pictures/Solid Colors/Teal.png"' || true
           "$APP/Contents/MacOS/Ulti Notch" -demoOpen YES -welcomeShown YES > app.log 2>&1 &
           sleep 8
           kill -0 $! || { cat app.log; exit 1; }
