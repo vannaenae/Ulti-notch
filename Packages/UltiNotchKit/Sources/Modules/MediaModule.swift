@@ -213,13 +213,13 @@ struct MediaView: View {
                         .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                     Spacer(minLength: 2)
                     ScrubBar(track: track, tint: module.accent) { module.send(.seek($0)) }
-                    HStack(spacing: 8) {
+                    HStack(spacing: 2) {
                         Color.clear.frame(width: 23, height: 1)
-                        Spacer()
+                        Spacer(minLength: 0)
                         IslandButton("backward.fill", label: "Previous", size: 11) { module.send(.previous) }
                         IslandButton(track.isPlaying ? "pause.fill" : "play.fill", label: track.isPlaying ? "Pause" : "Play", size: 14) { module.send(.playPause) }
                         IslandButton("forward.fill", label: "Next", size: 11) { module.send(.next) }
-                        Spacer()
+                        Spacer(minLength: 0)
                         IslandButton(module.showsLyrics ? "quote.bubble.fill" : "quote.bubble",
                                      label: module.showsLyrics ? "Hide lyrics" : "Show lyrics (looks the song up on lrclib.net)", size: 11) {
                             module.showsLyrics.toggle()
