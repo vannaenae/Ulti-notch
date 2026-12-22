@@ -9,7 +9,7 @@ struct SettingsView: View {
 
     var body: some View {
         TabView {
-            GeneralSettings(preferences: model.preferences).tabItem { Label("General", systemImage: "gearshape") }
+            GeneralSettings(preferences: model.preferences, updater: model.updater).tabItem { Label("General", systemImage: "gearshape") }
             FeatureSettings(model: model).tabItem { Label("Features", systemImage: "square.grid.2x2") }
             AboutView().tabItem { Label("About", systemImage: "info.circle") }
         }
@@ -32,6 +32,8 @@ private struct Explained: View {
 
 private struct GeneralSettings: View {
     @Bindable var preferences: IslandPreferences
+    let updater: Updater
+    @State private var checksForUpdates = false
     @AppStorage(MediaModule.announceKey) private var announcesSongs = false
     @State private var launchesAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -43,6 +45,11 @@ private struct GeneralSettings: View {
                         do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch {}
                         launchesAtLogin = SMAppService.mainApp.status == .enabled
                     }
+                if updater.isAvailable {
+                    Toggle(isOn: $checksForUpdates) { Explained(title: "Update automatically", detail: "Checks once a day and asks before installing.") }
+                        .onAppear { checksForUpdates = updater.checksAutomatically }
+                        .onChange(of: checksForUpdates) { _, on in updater.checksAutomatically = on }
+                }
             }
             Section("Look") {
                 Picker(selection: $preferences.style) {

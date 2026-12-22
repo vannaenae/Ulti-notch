@@ -10,6 +10,9 @@ struct UltiNotchApp: App {
             Button("Open Island") { delegate.model.openIsland() }
             Button("Settings…") { delegate.model.windows.showSettings() }.keyboardShortcut(",")
             Button("Welcome Guide") { delegate.model.windows.showWelcome() }
+            if delegate.model.updater.isAvailable {
+                Button("Check for Updates…") { delegate.model.updater.checkNow() }
+            }
             Divider()
             Button("Quit Ulti Notch") { NSApp.terminate(nil) }.keyboardShortcut("q")
         }

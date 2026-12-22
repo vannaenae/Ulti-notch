@@ -26,6 +26,7 @@ final class AppModel {
     /// Switched on but waiting for the user to allow Accessibility.
     private(set) var waiting: Set<ModuleID> = []
     let preferences = IslandPreferences()
+    @ObservationIgnored let updater = Updater()
     @ObservationIgnored let host: ModuleHost
     @ObservationIgnored let content = IslandContent()
     @ObservationIgnored private(set) lazy var windows = AppWindows(model: self)

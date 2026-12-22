@@ -88,6 +88,7 @@ struct SnapshotTests {
             UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10).fill(.black).frame(width: 186, height: 32)
         }
         .frame(width: frame.width, height: frame.height)
+        try saveForWebsite(name, IslandView(model: model, content: content, preferences: preferences, onTap: {}, onDragTargetChanged: { _ in }), size: frame.size)
 
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: frame.size), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -104,6 +105,26 @@ struct SnapshotTests {
             try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
             try png.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
         }
+    }
+
+    /// The island alone, three times size on a clear background, for the website.
+    private func saveForWebsite(_ name: String, _ view: some View, size: CGSize) throws {
+        guard let folder = ProcessInfo.processInfo.environment["WEBSITE_DIR"] else { return }
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        let hosting = NSHostingView(rootView: view)
+        window.contentView = hosting
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 3, pixelsHigh: Int(size.height) * 3, bitsPerSample: 8,
+                                               samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        rep.size = size
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        window.orderOut(nil)
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
     }
 
     @Test func panelSitsAboveTheMenuBar() {

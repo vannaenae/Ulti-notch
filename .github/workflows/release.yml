@@ -2,6 +2,9 @@ name: Release
 
 # Publish a build on GitHub Releases, either by pushing a tag like v0.1.0 or by
 # clicking "Run workflow" in the Actions tab and typing a version.
+#
+# With the secrets from scripts/setup-release.sh the build is signed, notarised and offered
+# to installed apps as an update. Without them it falls back to an unsigned preview.
 on:
   push:
     tags: ["v*"]
@@ -21,9 +24,11 @@ defaults:
 jobs:
   release:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       VERSION: ${{ inputs.version || github.ref_name }}
+      SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+      SIGNED: ${{ secrets.DEVELOPER_ID_P12 != '' && vars.SPARKLE_PUBLIC_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
       - name: Check version
@@ -32,10 +37,19 @@ jobs:
         run: |
           brew install xcodegen
           xcodegen generate
+          key=""; [ "$SIGNED" = true ] && key="$SPARKLE_PUBLIC_KEY"
           xcodebuild -project UltiNotch.xcodeproj -scheme UltiNotch -configuration Release \
-            -derivedDataPath build -destination 'platform=macOS' -quiet build
-      # ponytail: ad-hoc signed. Add Developer ID signing + notarytool steps once the
-      # secrets in ARCHITECTURE §12 exist.
+            -derivedDataPath build -destination 'platform=macOS' -quiet \
+            MARKETING_VERSION="${VERSION#v}" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" SPARKLE_PUBLIC_KEY="$key" build
+      - name: Sign and notarise
+        if: env.SIGNED == 'true'
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: scripts/sign-and-notarise.sh "build/Build/Products/Release/Ulti Notch.app"
       - name: Package
         run: |
           APP="build/Build/Products/Release/Ulti Notch.app"
@@ -46,7 +60,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          notes="Preview build. Not notarised: after dragging to Applications, open it once, then go to System Settings → Privacy & Security → Open Anyway."
+          [ "$SIGNED" = true ] && notes="Drag Ulti Notch to Applications and open it. Installed copies update themselves."
+          pre=""; [[ "$VERSION" == *-* ]] && pre="--prerelease"
           # Creates the tag on this commit when it doesn't exist yet (Run workflow button).
-          gh release create "$VERSION" UltiNotch-*.dmg UltiNotch-*.zip --target "$GITHUB_SHA" \
-            --prerelease --title "Ulti Notch ${VERSION}" \
-            --notes "Preview build. Not notarised yet: after dragging to Applications, open it once, then go to System Settings → Privacy & Security → Open Anyway."
+          gh release create "$VERSION" UltiNotch-*.dmg UltiNotch-*.zip --target "$GITHUB_SHA" $pre \
+            --title "Ulti Notch ${VERSION}" --notes "$notes"
+      - name: Offer as an update
+        if: env.SIGNED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: scripts/publish-update.sh "UltiNotch-${VERSION}.zip"
