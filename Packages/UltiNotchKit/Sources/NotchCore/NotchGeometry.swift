@@ -79,13 +79,13 @@ public struct IslandLayout: Hashable, Sendable, Codable {
         virtualNotchWidth: Double = 190,
         virtualNotchHeight: Double = 32,
         virtualTopMargin: Double = 0,
-        peekWingWidth: Double = 34,
+        peekWingWidth: Double = 28,
         headlineHeight: Double = 26,
         shadowPadding: Double = 28,
-        expandedWidth: Double = 580,
-        expandedHeight: Double = 188,
-        panelWidth: Double = 640,
-        panelHeight: Double = 360
+        expandedWidth: Double = 460,
+        expandedHeight: Double = 148,
+        panelWidth: Double = 500,
+        panelHeight: Double = 250
     ) {
         self.virtualNotchWidth = virtualNotchWidth
         self.virtualNotchHeight = virtualNotchHeight

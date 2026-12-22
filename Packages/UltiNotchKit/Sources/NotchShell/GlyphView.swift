@@ -38,9 +38,9 @@ struct GlyphView: View {
         case .level(let fraction, let tint):
             let value = max(0, min(1, fraction))
             Capsule().fill(Color.white.opacity(0.22))
-                .overlay(alignment: .leading) { Capsule().fill(tint.color).frame(width: 62 * value) }
+                .overlay(alignment: .leading) { Capsule().fill(tint.color).frame(width: 48 * value) }
                 .clipShape(Capsule())
-                .frame(width: 62, height: 6)
+                .frame(width: 48, height: 5)
                 .animation(.spring(duration: 0.2), value: value)
         case .artwork:
             // Modules with artwork draw it themselves through `compactView`.

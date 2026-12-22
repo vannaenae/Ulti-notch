@@ -118,7 +118,7 @@ public final class MediaModule: NotchModule {
 
     public func compactView(for activity: LiveActivity, side: CompactSide) -> AnyView? {
         switch side {
-        case .leading: AnyView(ArtworkView(module: self, size: 20, radius: 5))
+        case .leading: AnyView(ArtworkView(module: self, size: 18, radius: 4.5))
         case .trailing: AnyView(CompactEqualizer(module: self))
         }
     }
@@ -158,11 +158,11 @@ struct MediaView: View {
 
     var body: some View {
         if let track = module.track {
-            HStack(spacing: 16) {
+            HStack(spacing: 12) {
                 Button { module.openPlayer() } label: {
-                    ArtworkView(module: module, size: 104, radius: 14)
+                    ArtworkView(module: module, size: 80, radius: 11)
                         .background(
-                            RoundedRectangle(cornerRadius: 14).fill(module.accent).blur(radius: 22).opacity(track.isPlaying ? 0.45 : 0)
+                            RoundedRectangle(cornerRadius: 11).fill(module.accent).blur(radius: 16).opacity(track.isPlaying ? 0.45 : 0)
                         )
                         .scaleEffect(track.isPlaying ? 1 : 0.92)
                         .animation(.spring(duration: 0.45, bounce: 0.3), value: track.isPlaying)
@@ -172,20 +172,20 @@ struct MediaView: View {
                 .accessibilityLabel("Open player")
 
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(track.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                    Text(track.title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
                     Text(track.artist.isEmpty ? track.album : track.artist)
-                        .font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
-                    Spacer(minLength: 6)
+                        .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                    Spacer(minLength: 2)
                     ScrubBar(track: track, tint: module.accent) { module.send(.seek($0)) }
-                    HStack(spacing: 14) {
+                    HStack(spacing: 8) {
                         Spacer()
-                        IslandButton("backward.fill", label: "Previous", size: 13) { module.send(.previous) }
-                        IslandButton(track.isPlaying ? "pause.fill" : "play.fill", label: track.isPlaying ? "Pause" : "Play", size: 19) { module.send(.playPause) }
-                        IslandButton("forward.fill", label: "Next", size: 13) { module.send(.next) }
+                        IslandButton("backward.fill", label: "Previous", size: 11) { module.send(.previous) }
+                        IslandButton(track.isPlaying ? "pause.fill" : "play.fill", label: track.isPlaying ? "Pause" : "Play", size: 14) { module.send(.playPause) }
+                        IslandButton("forward.fill", label: "Next", size: 11) { module.send(.next) }
                         Spacer()
                     }
                 }
-                .frame(height: 108)
+                .frame(height: 88)
             }
         } else {
             VStack(spacing: 8) {
@@ -210,7 +210,7 @@ struct ScrubBar: View {
             let duration = track.duration ?? 0
             let position = dragFraction.map { $0 * duration } ?? track.position(at: track.isPlaying ? context.date : track.elapsedAt)
             let fraction = duration > 0 ? position / duration : 0
-            VStack(spacing: 3) {
+            VStack(spacing: 1) {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(.white.opacity(0.18))
@@ -237,7 +237,7 @@ struct ScrubBar: View {
                     Spacer()
                     Text(duration > 0 ? "-" + formatPlaybackTime(duration - position) : "")
                 }
-                .font(.system(size: 9.5, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.5))
+                .font(.system(size: 9, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.5))
             }
         }
         .accessibilityElement(children: .ignore)

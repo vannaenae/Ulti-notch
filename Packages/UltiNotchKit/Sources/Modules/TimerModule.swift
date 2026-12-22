@@ -102,17 +102,17 @@ struct TimerView: View {
 
     var body: some View {
         if module.end != nil || module.remaining != nil {
-            HStack(spacing: 28) {
+            HStack(spacing: 20) {
                 TimelineView(.animation(minimumInterval: 0.5, paused: module.end == nil)) { context in
                     let left = module.end.map { max(0, $0.timeIntervalSince(context.date)) } ?? module.remaining ?? 0
                     ZStack {
-                        Circle().stroke(.white.opacity(0.12), lineWidth: 7)
+                        Circle().stroke(.white.opacity(0.12), lineWidth: 6)
                         Circle().trim(from: 0, to: module.total > 0 ? left / module.total : 0)
-                            .stroke(Color.orange, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                            .stroke(Color.orange, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                             .rotationEffect(.degrees(-90))
-                        Text(formatPlaybackTime(left.rounded(.up))).font(.system(size: 22, weight: .semibold, design: .rounded)).monospacedDigit()
+                        Text(formatPlaybackTime(left.rounded(.up))).font(.system(size: 18, weight: .semibold, design: .rounded)).monospacedDigit()
                     }
-                    .frame(width: 104, height: 104)
+                    .frame(width: 82, height: 82)
                 }
                 HStack(spacing: 12) {
                     IslandButton(module.end == nil ? "play.fill" : "pause.fill", label: module.end == nil ? "Resume" : "Pause", size: 18) {
@@ -135,9 +135,9 @@ struct TimerView: View {
 
     private func preset(_ name: String, _ minutes: Double, _ symbol: String) -> some View {
         Button { module.start(minutes: minutes) } label: {
-            VStack(spacing: 5) {
+            VStack(spacing: 3) {
                 Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(.orange).frame(height: 18)
-                Text("\(Int(minutes))").font(.system(size: 24, weight: .semibold, design: .rounded))
+                Text("\(Int(minutes))").font(.system(size: 20, weight: .semibold, design: .rounded))
                 Text(name).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55))
             }
             .frame(maxWidth: .infinity, maxHeight: 104)

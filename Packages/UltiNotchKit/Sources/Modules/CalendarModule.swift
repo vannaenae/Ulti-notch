@@ -111,15 +111,15 @@ struct CalendarView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 0) {
                 ForEach(week, id: \.self) { day in
                     let isSelected = day == module.selectedDay
                     Button { module.selectedDay = day } label: {
-                        VStack(spacing: 2) {
+                        VStack(spacing: 1) {
                             Text(day.formatted(.dateTime.weekday(.narrow))).font(.system(size: 9, weight: .medium)).opacity(0.55)
-                            Text(day.formatted(.dateTime.day())).font(.system(size: 12, weight: isSelected ? .bold : .medium)).monospacedDigit()
-                                .frame(width: 22, height: 22)
+                            Text(day.formatted(.dateTime.day())).font(.system(size: 10.5, weight: isSelected ? .bold : .medium)).monospacedDigit()
+                                .frame(width: 18, height: 18)
                                 .background(Circle().fill(isSelected ? Color.accentColor : .clear))
                         }
                         .frame(maxWidth: .infinity)
@@ -151,7 +151,7 @@ struct CalendarView: View {
 
     private func row(_ event: AgendaEvent) -> some View {
         HStack(spacing: 7) {
-            Capsule().fill(Color(red: event.color[0], green: event.color[1], blue: event.color[2])).frame(width: 3, height: 24)
+            Capsule().fill(Color(red: event.color[0], green: event.color[1], blue: event.color[2])).frame(width: 3, height: 22)
             VStack(alignment: .leading, spacing: 0) {
                 Text(event.title).font(.system(size: 11, weight: .medium)).lineLimit(1)
                 Text(event.isAllDay ? "All day" : event.start.formatted(date: .omitted, time: .shortened))

@@ -11,10 +11,10 @@ public struct HomeView: View {
     }
 
     public var body: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: 12) {
             if let media { MediaView(module: media).frame(maxWidth: .infinity) }
             if media != nil && calendar != nil { Divider().overlay(.white.opacity(0.08)) }
-            if let calendar { CalendarView(module: calendar).frame(maxWidth: media == nil ? .infinity : 190) }
+            if let calendar { CalendarView(module: calendar).frame(maxWidth: media == nil ? .infinity : 150) }
         }
         .frame(maxHeight: .infinity)
     }

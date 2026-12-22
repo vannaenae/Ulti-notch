@@ -73,14 +73,14 @@ struct ClipboardView: View {
     @Bindable var module: ClipboardModule
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
                     TextField("Search", text: $module.query).textFieldStyle(.plain).font(.system(size: 12))
                 }
                 .padding(.horizontal, 10)
-                .frame(height: 26)
+                .frame(height: 23)
                 .background(Capsule().fill(.white.opacity(0.09)))
                 if module.canUndo { Button("Undo") { module.undo() }.buttonStyle(PillStyle()) }
                 Button("Clear") { module.clear() }.buttonStyle(PillStyle())
@@ -109,7 +109,7 @@ struct ClipboardCard: View {
 
     var body: some View {
         preview
-            .frame(width: 124, alignment: .topLeading)
+            .frame(width: 104, alignment: .topLeading)
             .frame(maxHeight: .infinity, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(isHovering ? 0.14 : 0.07)))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -145,21 +145,21 @@ struct ClipboardCard: View {
         switch item.kind {
         case .image:
             if let data = item.imageData, let image = NSImage(data: data) {
-                Image(nsImage: image).resizable().scaledToFill().frame(width: 124).clipped()
+                Image(nsImage: image).resizable().scaledToFill().frame(width: 104).clipped()
             }
         case .color:
             VStack(alignment: .leading, spacing: 0) {
                 Color(hex: item.text ?? "") ?? .clear
-                Text(item.text ?? "").font(.system(size: 11, design: .monospaced)).padding(8)
+                Text(item.text ?? "").font(.system(size: 11, design: .monospaced)).padding(5)
             }
         case .link:
             VStack(alignment: .leading, spacing: 4) {
                 Image(systemName: "link").font(.system(size: 12, weight: .semibold)).foregroundStyle(.blue)
-                Text(item.text ?? "").font(.system(size: 11)).lineLimit(4)
+                Text(item.text ?? "").font(.system(size: 10.5)).lineLimit(2)
             }
-            .padding(10)
+            .padding(8)
         case .text:
-            Text((item.text ?? "").prefix(300)).font(.system(size: 11)).lineLimit(5).padding(10)
+            Text((item.text ?? "").prefix(300)).font(.system(size: 10.5)).lineLimit(4).padding(8)
         }
     }
 }

@@ -73,7 +73,7 @@ struct IslandView: View {
     }
 
     private func island(_ size: CGSize) -> some View {
-        let shape = IslandShape(flare: flare, radius: model.state.isOpen ? 28 : min(12, size.height / 2.4))
+        let shape = IslandShape(flare: flare, radius: model.state.isOpen ? 22 : min(12, size.height / 2.4))
         return ZStack(alignment: .top) {
             background(shape)
             stateContent.frame(width: size.width, height: size.height, alignment: .top).clipped()
@@ -127,7 +127,7 @@ struct IslandView: View {
         case .expanded, .panel:
             VStack(spacing: 0) {
                 header.frame(height: max(30, model.notch.rect.height))
-                page.padding(EdgeInsets(top: 10, leading: 22, bottom: 20, trailing: 22))
+                page.padding(EdgeInsets(top: 6, leading: 16, bottom: 14, trailing: 16))
             }
             .foregroundStyle(.white)
             .transition(reduceMotion ? .opacity : .melt)
@@ -173,20 +173,20 @@ struct IslandView: View {
     /// Tabs left of the camera, status right of it. The gap in the middle is the notch.
     private var header: some View {
         HStack(spacing: 0) {
-            HStack(spacing: 2) {
+            HStack(spacing: 0) {
                 ForEach(content.pages) { page in
                     TabButton(page: page, isSelected: page.id == current?.id) { model.pageID = page.id }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Color.clear.frame(width: model.notch.rect.width)
-            HStack(spacing: 6) {
+            HStack(spacing: 2) {
                 if let status = content.status { status }
-                IslandButton("gearshape.fill", label: "Settings", size: 12) { content.openSettings?() }
+                IslandButton("gearshape.fill", label: "Settings", size: 11) { content.openSettings?() }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 10)
     }
 
     @ViewBuilder
@@ -230,9 +230,9 @@ private struct TabButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: page.symbol)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white.opacity(isSelected ? 1 : isHovering ? 0.8 : 0.45))
-                .frame(width: 30, height: 22)
+                .frame(width: 25, height: 20)
                 .background(Capsule().fill(.white.opacity(isSelected ? 0.16 : 0)))
                 .contentShape(Capsule())
         }

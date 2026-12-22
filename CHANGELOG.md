@@ -19,6 +19,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Changed
 - New island shape with flared top corners, spring motion, and content that comes into focus as it opens.
+- The open island is 460 × 148 points, down from 580 × 188 while in development, and 540 × 180 in preview 2.
 - The island grows only as wide as its content needs. A paused song leaves after 8 seconds.
 - Hides in full screen by default.
 - Clipboard history is a row of cards.

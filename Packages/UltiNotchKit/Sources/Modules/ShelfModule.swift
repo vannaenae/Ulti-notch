@@ -115,7 +115,7 @@ struct ShelfView: View {
     }
 
     private var files: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 5) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(module.items, id: \.self) { ShelfItemView(url: $0, module: module) }
@@ -139,12 +139,12 @@ struct ShelfItemView: View {
     @State private var isHovering = false
 
     var body: some View {
-        VStack(spacing: 5) {
-            Image(nsImage: FileActions.icon(for: url)).resizable().frame(width: 46, height: 46)
-            Text(url.lastPathComponent).font(.system(size: 10)).lineLimit(1).truncationMode(.middle)
+        VStack(spacing: 3) {
+            Image(nsImage: FileActions.icon(for: url)).resizable().frame(width: 32, height: 32)
+            Text(url.lastPathComponent).font(.system(size: 9.5)).lineLimit(1).truncationMode(.middle)
         }
-        .padding(8)
-        .frame(width: 84, height: 86)
+        .padding(6)
+        .frame(width: 74, height: 62)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(isHovering ? 0.13 : 0.06)))
         .overlay(alignment: .topTrailing) {
             if isHovering {
