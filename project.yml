@@ -37,7 +37,7 @@ targets:
         NSHumanReadableCopyright: MIT License
         NSCalendarsFullAccessUsageDescription: Shows your events in the notch and counts down to meetings. Nothing leaves your Mac.
         NSCameraUsageDescription: Shows your camera in the notch so you can check yourself before a call. Nothing is recorded.
-        NSAppleEventsUsageDescription: Ulti Notch controls playback in Music and Spotify when you press play, pause or skip in the notch.
+        NSAppleEventsUsageDescription: Ulti Notch controls Music and Spotify when you press a button in the notch, such as shuffle.
     entitlements:
       path: App/UltiNotch.entitlements
       properties:

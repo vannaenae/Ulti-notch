@@ -110,7 +110,7 @@ struct NotchGeometryTests {
 
     @Test func playingStaysNotchSizedWithoutACamera() {
         #expect(NotchGeometry.islandFrame(for: .peek, on: external, wingWidth: 24).width == 185)
-        #expect(NotchGeometry.islandFrame(for: .peek, on: external, wingWidth: 100).width == 216)
+        #expect(NotchGeometry.islandFrame(for: .peek, on: external, wingWidth: 100).width == 228)
         var copy = external
         copy.referenceNotchWidth = 200
         for state in [IslandState.collapsed, .peek] { #expect(NotchGeometry.islandFrame(for: state, on: copy).width == 200) }

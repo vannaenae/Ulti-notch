@@ -15,7 +15,7 @@ public struct FeatureOptions: View {
 
     public var body: some View {
         switch id {
-        case MediaModule.descriptor.id: MediaOptions()
+        case MediaModule.descriptor.id: MediaOptions(module: module as? MediaModule)
         case CalendarModule.descriptor.id: CalendarOptions(module: module as? CalendarModule)
         case ClipboardModule.descriptor.id: ClipboardOptions(module: module as? ClipboardModule)
         case TimerModule.descriptor.id: TimerOptions()
@@ -45,6 +45,7 @@ public struct Explained: View {
 }
 
 private struct MediaOptions: View {
+    let module: MediaModule?
     @AppStorage(MediaModule.announceKey) private var announces = false
     @AppStorage(MediaModule.lyricsKey) private var lyrics = false
 
@@ -52,6 +53,43 @@ private struct MediaOptions: View {
         Section {
             Toggle(isOn: $announces) { Explained(title: "Announce new songs", detail: "Shows the title under the notch for a moment when the song changes.") }
             Toggle(isOn: $lyrics) { Explained(title: "Lyrics", detail: "For any music app. Sends the song's title, artist, album and length to lrclib.net to find them.") }
+        }
+        if let module { SpotifyOptions(module: module) }
+    }
+}
+
+/// Liking a song needs the user's own Spotify developer app: Spotify allows an app like this
+/// five people, so one shared ID couldn't work for everybody.
+private struct SpotifyOptions: View {
+    let module: MediaModule
+    @AppStorage(SpotifyService.clientIDKey) private var clientID = ""
+
+    var body: some View {
+        Section {
+            if module.isSpotifyConnected {
+                LabeledContent {
+                    Button("Disconnect") { module.disconnectSpotify() }
+                } label: { Explained(title: "Spotify is connected", detail: "The heart beside a song adds it to your Liked Songs.") }
+            } else {
+                LabeledContent {
+                    Button("Open Dashboard") { if let url = URL(string: "https://developer.spotify.com/dashboard") { NSWorkspace.shared.open(url) } }
+                } label: { Explained(title: "1. Create a Spotify app", detail: "Needs Spotify Premium. Any name works. Choose Web API.") }
+                LabeledContent {
+                    Button("Copy") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(SpotifyService.redirect, forType: .string)
+                    }
+                } label: { Explained(title: "2. Add this redirect URI", detail: SpotifyService.redirect) }
+                LabeledContent {
+                    Button("Connect") { module.connectSpotify(clientID: clientID) }.disabled(clientID.isEmpty)
+                } label: {
+                    TextField("3. Client ID", text: $clientID, prompt: Text("Paste the client ID")).labelsHidden()
+                }
+            }
+        } header: {
+            Text("Like songs on Spotify")
+        } footer: {
+            Text(module.spotifyProblem ?? "You sign in on Spotify's own page. Ulti Notch can only see and change your saved music.").font(.caption).foregroundStyle(.secondary)
         }
     }
 }

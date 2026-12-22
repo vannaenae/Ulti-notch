@@ -30,6 +30,8 @@ final class AppModel {
     private(set) var enabled: Set<ModuleID> = []
     /// Switched on but waiting for the user to allow Accessibility.
     private(set) var waiting: Set<ModuleID> = []
+    /// `-demoTab shortcuts` picks one at launch, for screenshots.
+    var settingsPage: String? = UserDefaults.standard.string(forKey: "demoTab") ?? "general"
     let preferences = IslandPreferences()
     let shortcuts = ShortcutStore()
     @ObservationIgnored let updater = Updater()
@@ -44,6 +46,7 @@ final class AppModel {
         let services = ServiceRegistry()
         services.register(PowerService.key) { PowerService() }
         services.register(NowPlayingService.key) { NowPlayingService() }
+        services.register(SpotifyService.key) { SpotifyService() }
         services.register(ShelfStore.key) { ShelfStore() }
         services.register(ClipboardService.key) { ClipboardService() }
         services.register(CalendarService.key) { CalendarService() }
@@ -144,6 +147,10 @@ final class AppModel {
         var pages: [ModulePage] = []
         let media = module(MediaModule.self, MediaModule.descriptor.id)
         let calendar = module(CalendarModule.self, CalendarModule.descriptor.id)
+        media?.openSettings = { [weak self] in
+            self?.settingsPage = MediaModule.descriptor.id.rawValue
+            self?.windows.showSettings()
+        }
         if media != nil || calendar != nil {
             pages.append(ModulePage(id: "app.ultinotch.home", title: "Home", symbol: "house.fill",
                                     view: AnyView(HomeView(media: media, calendar: calendar))))

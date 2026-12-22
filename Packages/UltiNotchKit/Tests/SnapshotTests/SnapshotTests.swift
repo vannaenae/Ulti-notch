@@ -23,10 +23,10 @@ struct SnapshotTests {
         return image.tiffRepresentation
     }
 
-    private func media(playing: Bool = true) -> MediaModule {
+    private func media(playing: Bool = true, from bundleID: String? = nil) -> MediaModule {
         let module = MediaModule()
         module.update(MediaTrack(title: "Midnight Drive", artist: "The Night Owls", album: "City Lights", isPlaying: playing,
-                                 duration: 214, elapsed: 83, artwork: sampleArtwork()))
+                                 duration: 214, elapsed: 83, bundleID: bundleID, artwork: sampleArtwork()))
         return module
     }
 
@@ -170,6 +170,15 @@ struct SnapshotTests {
     @Test func lyrics() async throws { try await snapshot("C-lyrics", state: .expanded, showsLyrics: true) }
 
     @Test func home() async throws { try await snapshot("5-home", state: .expanded) }
+
+    @Test func spotify() async throws {
+        let m = media(from: "com.spotify.client")
+        m.isShuffling = true
+        m.isLiked = true
+        m.setLyrics([LyricLine(time: 0, text: "Headlights on the water")])
+        try await snapshot("M-spotify", state: .expanded, page: ModulePage(id: "home", title: "Home", symbol: "house.fill", view: AnyView(HomeView(media: m, calendar: calendar()))))
+        #expect(m.player == .spotify && media().player == nil)
+    }
 
     @Test func tray() async throws {
         let store = ShelfStore(defaults: try #require(UserDefaults(suiteName: "snap-\(UUID().uuidString)")))

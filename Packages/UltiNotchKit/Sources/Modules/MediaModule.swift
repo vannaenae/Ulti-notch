@@ -16,11 +16,13 @@ public final class MediaModule: NotchModule {
             CommandDescriptor(id: "playPause", title: "Play or pause music", keywords: ["music", "spotify", "pause", "resume"], symbolName: "playpause.fill"),
             CommandDescriptor(id: "next", title: "Next track", keywords: ["skip", "music"], symbolName: "forward.fill"),
             CommandDescriptor(id: "previous", title: "Previous track", keywords: ["back", "music"], symbolName: "backward.fill"),
+            CommandDescriptor(id: "shuffle", title: "Shuffle on or off", keywords: ["music", "spotify", "random"], symbolName: "shuffle"),
+            CommandDescriptor(id: "like", title: "Like or unlike this song", keywords: ["spotify", "heart", "save"], symbolName: "heart.fill"),
         ],
         permissions: [
-            PermissionRequirement(.automation, target: "com.apple.Music", reason: "Backup controls for Music if system media access stops working.", isRequired: false),
+            PermissionRequirement(.automation, target: "com.apple.Music", reason: "Shuffle in Music and Spotify, and backup controls if system media access stops working.", isRequired: false),
         ],
-        services: [NowPlayingService.key.name],
+        services: [NowPlayingService.key.name, SpotifyService.key.name],
         enabledByDefault: true,
         usesPrivateAPI: true
     )
@@ -50,6 +52,18 @@ public final class MediaModule: NotchModule {
     @ObservationIgnored private var settings: SettingsObserver?
     @ObservationIgnored private var lyricsTask: Task<Void, Never>?
 
+    /// Nil until the player has been asked, which needs the user's permission.
+    public internal(set) var isShuffling: Bool?
+    public internal(set) var isLiked = false
+    public private(set) var isSpotifyConnected = false
+    /// Why the last like or sign-in didn't work.
+    public private(set) var spotifyProblem: String?
+    /// Opens this feature's settings, where Spotify is connected.
+    @ObservationIgnored public var openSettings: (() -> Void)?
+    @ObservationIgnored private var spotify: SpotifyService?
+    @ObservationIgnored private var spotifyTrack: String?
+    @ObservationIgnored private var playerTask: Task<Void, Never>?
+
     public private(set) var track: MediaTrack?
     public private(set) var artwork: NSImage?
     public private(set) var accent: Color = .white
@@ -65,6 +79,8 @@ public final class MediaModule: NotchModule {
         self.context = context
         guard let service = context.acquire(NowPlayingService.key) else { return }
         self.service = service
+        spotify = context.acquire(SpotifyService.key)
+        isSpotifyConnected = spotify?.isConnected ?? false
         subscription = service.changes.subscribe { [weak self] in self?.update($0) }
         update(service.track)
         settings = SettingsObserver { [weak self] in
@@ -77,8 +93,11 @@ public final class MediaModule: NotchModule {
         settings = nil
         if let subscription { service?.changes.unsubscribe(subscription) }
         pauseTask?.cancel()
+        playerTask?.cancel()
         subscription = nil
         service = nil
+        spotify = nil
+        isSpotifyConnected = false
         context = nil
     }
 
@@ -90,6 +109,8 @@ public final class MediaModule: NotchModule {
         case "playPause": send(.playPause)
         case "next": send(.next)
         case "previous": send(.previous)
+        case "shuffle": toggleShuffle()
+        case "like": toggleLike()
         default: break
         }
     }
@@ -101,7 +122,13 @@ public final class MediaModule: NotchModule {
             artwork = new?.artwork.flatMap(NSImage.init(data:))
             accent = artwork.flatMap(ArtworkTools.accent) ?? .white
         }
-        if new?.isSameSong(as: old) != true { loadLyrics() }
+        if new?.isSameSong(as: old) != true {
+            loadLyrics()
+            isLiked = false
+            spotifyTrack = nil
+            if new?.bundleID != old?.bundleID { isShuffling = nil }
+            refreshPlayer()
+        }
         pauseTask?.cancel()
         guard let context else { return }
         guard let new else { return hide() }
@@ -117,6 +144,84 @@ public final class MediaModule: NotchModule {
                 guard !Task.isCancelled else { return }
                 self?.hide()
             }
+        }
+    }
+
+    // MARK: Shuffle and like
+
+    /// Shuffle works in these two; other players don't offer it to other apps.
+    var player: PlayerScript.Player? { track?.bundleID.flatMap(PlayerScript.Player.init) }
+
+    /// Asks the player for what macOS doesn't pass on. Never brings up a permission question.
+    func refreshPlayer() {
+        playerTask?.cancel()
+        guard context != nil, let player else { return }
+        playerTask = Task { [weak self] in
+            // Skipping through songs shouldn't ask about each one.
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled, let state = await PlayerScript.shared.state(of: player), !Task.isCancelled else { return }
+            await self?.show(state)
+        }
+    }
+
+    private func show(_ state: PlayerScript.State) async {
+        isShuffling = state.isShuffling
+        spotifyTrack = state.spotifyTrack
+        guard let id = state.spotifyTrack, let spotify, spotify.isConnected else { return }
+        let liked = try? await spotify.isLiked(id)
+        isSpotifyConnected = spotify.isConnected
+        if let liked, spotifyTrack == id { isLiked = liked }
+    }
+
+    func toggleShuffle() {
+        guard let player else { return }
+        Task { if let state = await PlayerScript.shared.toggleShuffle(player) { isShuffling = state.isShuffling } }
+    }
+
+    func toggleLike() {
+        guard player == .spotify, let spotify else { return }
+        guard spotify.isConnected else { openSettings?(); return }
+        Task {
+            if spotifyTrack == nil { spotifyTrack = await PlayerScript.shared.state(of: .spotify, askFirst: true)?.spotifyTrack }
+            guard let id = spotifyTrack else { return }
+            let liked = !isLiked
+            isLiked = liked
+            do {
+                try await spotify.setLiked(liked, id)
+                spotifyProblem = nil
+            } catch {
+                if spotifyTrack == id { isLiked = !liked }
+                report(error)
+                openSettings?()
+            }
+        }
+    }
+
+    func connectSpotify(clientID: String) {
+        guard let spotify else { return }
+        spotifyProblem = nil
+        Task {
+            do { try await spotify.connect(clientID: clientID) } catch { report(error) }
+            isSpotifyConnected = spotify.isConnected
+            // Asked here, while the user is setting this up, not in the middle of a song.
+            if spotify.isConnected { _ = await PlayerScript.shared.state(of: .spotify, askFirst: true) }
+            refreshPlayer()
+        }
+    }
+
+    func disconnectSpotify() {
+        spotify?.disconnect()
+        isSpotifyConnected = false
+        isLiked = false
+    }
+
+    private func report(_ error: any Error) {
+        isSpotifyConnected = spotify?.isConnected ?? false
+        switch error {
+        case SpotifyService.Failure.cancelled: spotifyProblem = nil
+        case SpotifyService.Failure.signedOut: spotifyProblem = "Please connect again."
+        case SpotifyService.Failure.message(let text): spotifyProblem = text
+        default: spotifyProblem = "Couldn't reach Spotify."
         }
     }
 
@@ -221,13 +326,28 @@ struct MediaView: View {
                 .accessibilityLabel("Open player")
 
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(track.title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
-                    Text(track.artist.isEmpty ? track.album : track.artist)
-                        .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                    HStack(spacing: 4) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(track.title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                            Text(track.artist.isEmpty ? track.album : track.artist)
+                                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                        }
+                        if module.player == .spotify {
+                            Spacer(minLength: 0)
+                            IslandButton(module.isLiked ? "heart.fill" : "heart",
+                                         label: module.isLiked ? "Unlike" : module.isSpotifyConnected ? "Like" : "Connect Spotify to like songs", size: 12) { module.toggleLike() }
+                                .foregroundStyle(module.isLiked ? Color.green : .white)
+                        }
+                    }
                     Spacer(minLength: 2)
                     ScrubBar(track: track, tint: module.accent) { module.send(.seek($0)) }
                     HStack(spacing: 2) {
-                        Color.clear.frame(width: 23, height: 1)
+                        if module.player != nil {
+                            IslandButton("shuffle", label: module.isShuffling == true ? "Turn shuffle off" : "Shuffle", size: 11) { module.toggleShuffle() }
+                                .foregroundStyle(module.isShuffling == true ? Color.green : .white)
+                        } else {
+                            Color.clear.frame(width: 23, height: 1)
+                        }
                         Spacer(minLength: 0)
                         IslandButton("backward.fill", label: "Previous", size: 11) { module.send(.previous) }
                         IslandButton(track.isPlaying ? "pause.fill" : "play.fill", label: track.isPlaying ? "Pause" : "Play", size: 14) { module.send(.playPause) }
@@ -241,6 +361,7 @@ struct MediaView: View {
                 }
                 .frame(height: 88)
             }
+            .onAppear { module.refreshPlayer() }
         } else {
             VStack(spacing: 8) {
                 Image(systemName: "music.note").font(.system(size: 22, weight: .medium)).foregroundStyle(.white.opacity(0.35))

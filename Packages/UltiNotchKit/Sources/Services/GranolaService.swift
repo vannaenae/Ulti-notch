@@ -31,7 +31,7 @@ public final class GranolaService: ServiceLifecycle {
 
     public init() {}
 
-    public func start() { account = TokenStore.load().flatMap { try? JSONDecoder().decode(Account.self, from: $0) } }
+    public func start() { account = TokenStore.granola.load().flatMap { try? JSONDecoder().decode(Account.self, from: $0) } }
 
     public func stop() {
         callback?.cancel()
@@ -42,7 +42,7 @@ public final class GranolaService: ServiceLifecycle {
     public var isSignedIn: Bool { account != nil }
 
     public func signOut() {
-        TokenStore.save(nil)
+        TokenStore.granola.save(nil)
         account = nil
         session = nil
     }
@@ -174,7 +174,7 @@ public final class GranolaService: ServiceLifecycle {
                               expires: Date().addingTimeInterval((reply["expires_in"] as? NSNumber)?.doubleValue ?? 3600))
         self.account = account
         session = nil
-        TokenStore.save(try? JSONEncoder().encode(account))
+        TokenStore.granola.save(try? JSONEncoder().encode(account))
     }
 
     private func fetch(_ url: URL, json: [String: Any]) async throws -> [String: Any] {
@@ -205,7 +205,7 @@ public final class GranolaService: ServiceLifecycle {
         return url
     }
 
-    private static func random() -> String { base64URL(Data(SymmetricKey(size: .bits256).withUnsafeBytes { Array($0) })) }
+    static func random() -> String { base64URL(Data(SymmetricKey(size: .bits256).withUnsafeBytes { Array($0) })) }
 
     nonisolated static func base64URL(_ data: Data) -> String {
         data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
@@ -288,17 +288,20 @@ final class SignInCallback {
     }
 }
 
-/// One item in the login Keychain.
-private enum TokenStore {
-    private static var query: [CFString: Any] { [kSecClass: kSecClassGenericPassword, kSecAttrService: "Ulti Notch", kSecAttrAccount: "Granola"] }
+/// One item in the login Keychain per account.
+struct TokenStore {
+    static let granola = TokenStore(account: "Granola")
+    static let spotify = TokenStore(account: "Spotify")
+    let account: String
+    private var query: [CFString: Any] { [kSecClass: kSecClassGenericPassword, kSecAttrService: "Ulti Notch", kSecAttrAccount: account] }
 
-    static func load() -> Data? {
+    func load() -> Data? {
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query.merging([kSecReturnData: true]) { a, _ in a } as CFDictionary, &result)
         return status == errSecSuccess ? result as? Data : nil
     }
 
-    static func save(_ data: Data?) {
+    func save(_ data: Data?) {
         SecItemDelete(query as CFDictionary)
         if let data { SecItemAdd(query.merging([kSecValueData: data]) { a, _ in a } as CFDictionary, nil) }
     }

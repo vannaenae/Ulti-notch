@@ -170,7 +170,7 @@ public enum NotchGeometry {
         case .peek:
             let wings = 2 * CGFloat(wingWidth ?? layout.peekWingWidth)
             // With no camera in the way, everything fits inside the notch's own size; a headline needs room to read.
-            let width = shape.kind == .hardware ? base.width + wings : max(base.width, wings + 16, showsHeadline ? 240 : 0)
+            let width = shape.kind == .hardware ? base.width + wings : max(base.width, wings + 28, showsHeadline ? 240 : 0)
             size = CGSize(
                 width: width,
                 height: base.height + (showsHeadline ? CGFloat(layout.headlineHeight) : 0)
