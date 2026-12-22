@@ -21,6 +21,8 @@ public struct DisplayGeometry: Equatable, Sendable {
     /// Height of the Mac's real notch, if any connected display has one. Displays
     /// without a notch copy it so every island is exactly notch height.
     public var referenceNotchHeight: CGFloat?
+    /// Its width, copied the same way.
+    public var referenceNotchWidth: CGFloat?
 
     public init(
         frame: CGRect,
@@ -28,7 +30,8 @@ public struct DisplayGeometry: Equatable, Sendable {
         auxiliaryTopLeftWidth: CGFloat? = nil,
         auxiliaryTopRightWidth: CGFloat? = nil,
         menuBarHeight: CGFloat = 0,
-        referenceNotchHeight: CGFloat? = nil
+        referenceNotchHeight: CGFloat? = nil,
+        referenceNotchWidth: CGFloat? = nil
     ) {
         self.frame = frame
         self.safeAreaTop = safeAreaTop
@@ -36,6 +39,7 @@ public struct DisplayGeometry: Equatable, Sendable {
         self.auxiliaryTopRightWidth = auxiliaryTopRightWidth
         self.menuBarHeight = menuBarHeight
         self.referenceNotchHeight = referenceNotchHeight
+        self.referenceNotchWidth = referenceNotchWidth
     }
 }
 
@@ -57,7 +61,7 @@ public struct NotchTuning: Hashable, Sendable, Codable {
 /// Sizes for each state. Defaults are starting points to tune on real hardware,
 /// not measured values.
 public struct IslandLayout: Hashable, Sendable, Codable {
-    /// Collapsed island width on displays without a notch.
+    /// Island width on displays without a notch, when there is no real one to copy.
     public var virtualNotchWidth: Double
     /// Last-resort height on displays without a notch, used only when there is no real
     /// notch to copy and the menu bar is hidden.
@@ -76,7 +80,7 @@ public struct IslandLayout: Hashable, Sendable, Codable {
     public var panelHeight: Double
 
     public init(
-        virtualNotchWidth: Double = 84,
+        virtualNotchWidth: Double = 185,
         virtualNotchHeight: Double = 32,
         virtualTopMargin: Double = 0,
         peekWingWidth: Double = 24,
@@ -138,8 +142,8 @@ public enum NotchGeometry {
             }
         }
 
-        let width = CGFloat(layout.virtualNotchWidth)
-        // Exactly notch height: copy the real notch, else match the menu bar it replaces.
+        let width = display.referenceNotchWidth ?? CGFloat(layout.virtualNotchWidth)
+        // Exactly notch size: copy the real notch, else match the menu bar it replaces.
         let height = display.referenceNotchHeight
             ?? (display.menuBarHeight > 0 ? display.menuBarHeight : CGFloat(layout.virtualNotchHeight))
         let top = frame.maxY - CGFloat(layout.virtualTopMargin)
@@ -165,7 +169,7 @@ public enum NotchGeometry {
             return base
         case .peek:
             let wings = 2 * CGFloat(wingWidth ?? layout.peekWingWidth)
-            // With no camera in the way, the two sides sit together; a headline needs room to read.
+            // With no camera in the way, everything fits inside the notch's own size; a headline needs room to read.
             let width = shape.kind == .hardware ? base.width + wings : max(base.width, wings + 16, showsHeadline ? 240 : 0)
             size = CGSize(
                 width: width,

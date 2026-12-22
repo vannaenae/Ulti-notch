@@ -108,9 +108,12 @@ struct NotchGeometryTests {
         }
     }
 
-    @Test func sidesSitTogetherWithoutACamera() {
-        #expect(NotchGeometry.islandFrame(for: .peek, on: external, wingWidth: 24).width == 84)
-        #expect(NotchGeometry.islandFrame(for: .peek, on: external, wingWidth: 66).width == 148)
+    @Test func playingStaysNotchSizedWithoutACamera() {
+        #expect(NotchGeometry.islandFrame(for: .peek, on: external, wingWidth: 24).width == 185)
+        #expect(NotchGeometry.islandFrame(for: .peek, on: external, wingWidth: 100).width == 216)
+        var copy = external
+        copy.referenceNotchWidth = 200
+        for state in [IslandState.collapsed, .peek] { #expect(NotchGeometry.islandFrame(for: state, on: copy).width == 200) }
         #expect(NotchGeometry.islandFrame(for: .peek, on: external, wingWidth: 24, showsHeadline: true).width == 240)
         #expect(NotchGeometry.islandFrame(for: .peek, on: notched, wingWidth: 24).width == NotchGeometry.notch(on: notched).rect.width + 48)
     }

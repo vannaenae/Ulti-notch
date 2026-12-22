@@ -4,14 +4,18 @@ import SwiftUI
 
 extension DisplayGeometry {
     init(_ screen: NSScreen) {
-        let notchHeight = NSScreen.screens.map(\.safeAreaInsets.top).max() ?? 0
+        let notched = NSScreen.screens.first { $0.safeAreaInsets.top > 0 }
         self.init(
             frame: screen.frame,
             safeAreaTop: screen.safeAreaInsets.top,
             auxiliaryTopLeftWidth: screen.auxiliaryTopLeftArea?.width,
             auxiliaryTopRightWidth: screen.auxiliaryTopRightArea?.width,
             menuBarHeight: screen.frame.maxY - screen.visibleFrame.maxY,
-            referenceNotchHeight: notchHeight > 0 ? notchHeight : nil
+            referenceNotchHeight: notched?.safeAreaInsets.top,
+            referenceNotchWidth: notched.flatMap { s in
+                guard let left = s.auxiliaryTopLeftArea?.width, let right = s.auxiliaryTopRightArea?.width else { return nil }
+                return s.frame.width - left - right
+            }
         )
     }
 }
@@ -174,8 +178,6 @@ final class IslandController {
         let isOpen = machine.state.isOpen
         if model.state != machine.state { model.state = machine.state }
         if model.isAttention != machine.isAttentionPeek { model.isAttention = machine.isAttentionPeek }
-        let hint = isInside && !isOpen
-        if model.isHinting != hint { model.isHinting = hint }
 
         if isOpen != wasOpen {
             if isOpen, preferences.haptics {

@@ -10,7 +10,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### Changed
 - In full screen the island gets smaller and stays inside the black strip beside the camera. Hiding it is a choice in Settings; screens without a notch always hide it.
 - The mute button shows only during a meeting, not whenever something uses the microphone.
-- Artwork and sound bars sit closer together. On screens without a notch the closed island is much narrower.
+- The closed island is exactly the MacBook notch's size, on every screen, and no longer swells when you point at it.
+- Artwork and sound bars sit closer together, side by side on screens without a notch.
 
 ### Fixed
 - Lyrics: finds many more songs (remasters, other albums), and shows the words when nobody has timed them.
