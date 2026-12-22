@@ -1,0 +1,167 @@
+import NotchModuleKit
+import Observation
+import Services
+import SwiftUI
+
+/// Week strip, today's agenda, and a countdown with a Join button before meetings.
+@MainActor
+@Observable
+public final class CalendarModule: NotchModule {
+    public static let descriptor = ModuleDescriptor(
+        id: "app.ultinotch.calendar",
+        name: "Calendar",
+        summary: "Your day at a glance, and a countdown ten minutes before each meeting.",
+        symbolName: "calendar",
+        surfaces: [.compact, .shelfWidget],
+        permissions: [PermissionRequirement(.calendars, reason: "Show your events and count down to meetings.", isRequired: false)],
+        services: [CalendarService.key.name],
+        defaultPriority: .high,
+        enabledByDefault: true
+    )
+
+    public static var registration: ModuleRegistration {
+        ModuleRegistration(descriptor: descriptor) { CalendarModule() }
+    }
+
+    public internal(set) var events: [AgendaEvent] = []
+    public internal(set) var hasAccess = false
+    public private(set) var wasDenied = false
+    public var selectedDay = Calendar.current.startOfDay(for: Date())
+    @ObservationIgnored private var context: ModuleContext?
+    @ObservationIgnored private var service: CalendarService?
+    @ObservationIgnored private var subscription: Int?
+    @ObservationIgnored private var wake: Task<Void, Never>?
+
+    public init() {}
+
+    public func activate(context: ModuleContext) async throws {
+        self.context = context
+        guard let service = context.acquire(CalendarService.key) else { return }
+        self.service = service
+        subscription = service.changes.subscribe { [weak self] in self?.update($0) }
+        update(service.events)
+    }
+
+    public func deactivate() async {
+        wake?.cancel()
+        if let subscription { service?.changes.unsubscribe(subscription) }
+        subscription = nil
+        service = nil
+        context = nil
+    }
+
+    func requestAccess() {
+        Task {
+            await service?.requestAccess()
+            update(service?.events ?? [])
+        }
+    }
+
+    func events(on day: Date) -> [AgendaEvent] {
+        guard let end = Calendar.current.date(byAdding: .day, value: 1, to: day) else { return [] }
+        return events.filter { $0.start < end && $0.end > day }
+    }
+
+    private func update(_ new: [AgendaEvent]) {
+        events = new
+        hasAccess = service?.hasAccess ?? false
+        wasDenied = service?.wasDenied ?? false
+        refreshCountdown()
+    }
+
+    private func refreshCountdown() {
+        wake?.cancel()
+        guard let context else { return }
+        let now = Date()
+        if let next = Agenda.startingSoon(events, now: now) {
+            context.publish(
+                key: "next",
+                content: ActivityContent(
+                    leading: .symbol(next.joinURL == nil ? "calendar" : "video.fill", tint: .positive),
+                    trailing: .countdown(to: next.start, tint: .positive),
+                    accessibilityLabel: "\(next.title) starts soon",
+                    headline: next.title
+                ),
+                requestsPeek: true
+            )
+        } else {
+            context.withdraw(key: "next")
+        }
+        let midnight = Calendar.current.startOfDay(for: now).addingTimeInterval(86_400 + 60)
+        let next = min(Agenda.nextCheck(events, now: now) ?? midnight, midnight)
+        wake = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(next.timeIntervalSince(now) + 0.5))
+            guard !Task.isCancelled, let self else { return }
+            if next == midnight { selectedDay = Calendar.current.startOfDay(for: Date()) }
+            service?.reload()
+            refreshCountdown()
+        }
+    }
+
+    public func shelfWidgetView() -> AnyView? { AnyView(CalendarView(module: self)) }
+}
+
+struct CalendarView: View {
+    let module: CalendarModule
+    @Environment(\.openURL) private var openURL
+
+    private var week: [Date] {
+        let today = Calendar.current.startOfDay(for: Date())
+        return (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: today) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
+                ForEach(week, id: \.self) { day in
+                    let isSelected = day == module.selectedDay
+                    Button { module.selectedDay = day } label: {
+                        VStack(spacing: 2) {
+                            Text(day.formatted(.dateTime.weekday(.narrow))).font(.system(size: 9, weight: .medium)).opacity(0.55)
+                            Text(day.formatted(.dateTime.day())).font(.system(size: 12, weight: isSelected ? .bold : .medium)).monospacedDigit()
+                                .frame(width: 22, height: 22)
+                                .background(Circle().fill(isSelected ? Color.accentColor : .clear))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+                }
+            }
+            if !module.hasAccess {
+                Button(module.wasDenied ? "Allow in System Settings" : "Show my events") { module.requestAccess() }
+                    .buttonStyle(PillStyle())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                let events = module.events(on: module.selectedDay)
+                if events.isEmpty {
+                    Text("Nothing scheduled").font(.system(size: 11)).foregroundStyle(.white.opacity(0.45))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 5) {
+                            ForEach(events) { row($0) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func row(_ event: AgendaEvent) -> some View {
+        HStack(spacing: 7) {
+            Capsule().fill(Color(red: event.color[0], green: event.color[1], blue: event.color[2])).frame(width: 3, height: 24)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(event.title).font(.system(size: 11, weight: .medium)).lineLimit(1)
+                Text(event.isAllDay ? "All day" : event.start.formatted(date: .omitted, time: .shortened))
+                    .font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.5))
+            }
+            Spacer(minLength: 2)
+            if let url = event.joinURL, event.end > Date() {
+                Button("Join") { openURL(url) }.buttonStyle(PillStyle(tint: .green.opacity(0.75)))
+            }
+        }
+        .opacity(event.end < Date() ? 0.45 : 1)
+    }
+}

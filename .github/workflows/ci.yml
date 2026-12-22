@@ -30,7 +30,22 @@ jobs:
         run: xcodebuild -version && swift --version
       - name: Test
         working-directory: Packages/UltiNotchKit
-        run: swift test --parallel
+        run: SNAPSHOT_DIR="$RUNNER_TEMP/snapshots" swift test
+      # Printed as base64 so the images can be read from the log as well as downloaded.
+      - name: Snapshots
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/snapshots" || exit 0
+          for f in *.png; do
+            sips -s format jpeg -s formatOptions 80 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "IMG ${f%.png} $(base64 -i "${f%.png}.jpg" | tr -d '\n')"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: snapshots
+          path: ${{ runner.temp }}/snapshots/*.png
+          if-no-files-found: ignore
 
   app:
     name: App build
@@ -44,3 +59,21 @@ jobs:
         run: |
           xcodebuild -project UltiNotch.xcodeproj -scheme UltiNotch -configuration Release \
             -derivedDataPath build -destination 'platform=macOS' -quiet build
+      - name: Launch check
+        run: |
+          APP="build/Build/Products/Release/Ulti Notch.app"
+          codesign --verify --strict --verbose=2 "$APP"
+          bridge="$APP/Contents/Resources/MediaBridge"
+          # The bridge must load inside Apple's perl and say it is ready, then exit with its input.
+          (sleep 3) | /usr/bin/perl "$bridge/media-bridge.pl" "$bridge/libUltiMedia.dylib" | tee bridge.txt
+          grep -q '"ready"' bridge.txt
+          "$APP/Contents/MacOS/Ulti Notch" -demoOpen YES -welcomeShown YES > app.log 2>&1 &
+          sleep 8
+          kill -0 $! || { cat app.log; exit 1; }
+          pgrep -f media-bridge.pl
+          ps -o %cpu,rss -p $!
+          screencapture -x screen.png && sips -s format jpeg -s formatOptions 70 -Z 1600 screen.png --out screen.jpg >/dev/null
+          echo "IMG app-screen $(base64 -i screen.jpg | tr -d '\n')"
+          osascript -e 'quit app "Ulti Notch"' || kill $!
+          sleep 2
+          ! pgrep -f media-bridge.pl

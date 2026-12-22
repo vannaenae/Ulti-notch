@@ -10,8 +10,8 @@ public enum FileActions {
 
     public static func revealInFinder(_ url: URL) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
 
-    public static func airDrop(_ url: URL) {
-        NSSharingService(named: .sendViaAirDrop)?.perform(withItems: [url])
+    public static func airDrop(_ urls: [URL]) {
+        NSSharingService(named: .sendViaAirDrop)?.perform(withItems: urls)
     }
 
     private static var quickLookSource: QuickLookSource?

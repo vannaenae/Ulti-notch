@@ -64,9 +64,12 @@ public struct IslandLayout: Hashable, Sendable, Codable {
     public var virtualNotchHeight: Double
     /// Gap between the top of a non-notch display and the island. 0 = flush, notch-like.
     public var virtualTopMargin: Double
-    /// Extra width added on each side of the notch in `.peek`. Kept to one small icon
-    /// per side so a live activity barely grows the notch.
+    /// Width added on each side of the notch in `.peek` when content doesn't say otherwise.
     public var peekWingWidth: Double
+    /// Height of the one-line announcement under the notch.
+    public var headlineHeight: Double
+    /// Transparent space around the island inside its window, for the shadow.
+    public var shadowPadding: Double
     public var expandedWidth: Double
     public var expandedHeight: Double
     public var panelWidth: Double
@@ -76,16 +79,20 @@ public struct IslandLayout: Hashable, Sendable, Codable {
         virtualNotchWidth: Double = 190,
         virtualNotchHeight: Double = 32,
         virtualTopMargin: Double = 0,
-        peekWingWidth: Double = 36,
-        expandedWidth: Double = 540,
-        expandedHeight: Double = 180,
-        panelWidth: Double = 720,
-        panelHeight: Double = 400
+        peekWingWidth: Double = 34,
+        headlineHeight: Double = 26,
+        shadowPadding: Double = 28,
+        expandedWidth: Double = 580,
+        expandedHeight: Double = 188,
+        panelWidth: Double = 640,
+        panelHeight: Double = 360
     ) {
         self.virtualNotchWidth = virtualNotchWidth
         self.virtualNotchHeight = virtualNotchHeight
         self.virtualTopMargin = virtualTopMargin
         self.peekWingWidth = peekWingWidth
+        self.headlineHeight = headlineHeight
+        self.shadowPadding = shadowPadding
         self.expandedWidth = expandedWidth
         self.expandedHeight = expandedHeight
         self.panelWidth = panelWidth
@@ -146,7 +153,9 @@ public enum NotchGeometry {
         for state: IslandState,
         on display: DisplayGeometry,
         tuning: NotchTuning = .none,
-        layout: IslandLayout = IslandLayout()
+        layout: IslandLayout = IslandLayout(),
+        wingWidth: Double? = nil,
+        showsHeadline: Bool = false
     ) -> CGRect {
         let base = notch(on: display, tuning: tuning, layout: layout).rect
         let size: CGSize
@@ -154,7 +163,10 @@ public enum NotchGeometry {
         case .hidden, .collapsed:
             return base
         case .peek:
-            size = CGSize(width: base.width + 2 * CGFloat(layout.peekWingWidth), height: base.height)
+            size = CGSize(
+                width: base.width + 2 * CGFloat(wingWidth ?? layout.peekWingWidth),
+                height: base.height + (showsHeadline ? CGFloat(layout.headlineHeight) : 0)
+            )
         case .expanded:
             size = CGSize(
                 width: max(base.width, CGFloat(layout.expandedWidth)),
@@ -181,6 +193,8 @@ public enum NotchGeometry {
         IslandState.allCases
             .map { islandFrame(for: $0, on: display, tuning: tuning, layout: layout) }
             .reduce(CGRect.null) { $0.union($1) }
+            .insetBy(dx: -CGFloat(layout.shadowPadding), dy: -CGFloat(layout.shadowPadding))
+            .intersection(display.frame)
     }
 
     // MARK: - Helpers

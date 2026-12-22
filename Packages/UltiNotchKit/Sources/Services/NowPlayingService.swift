@@ -1,106 +1,189 @@
-import Foundation
+import AppKit
 import NotchCore
 
-/// Now Playing for Music and Spotify, via their public distributed notifications
-/// (no permission needed to read). Controls go through AppleScript, which triggers the
-/// Automation prompt the first time the user presses a button.
+/// System-wide Now Playing: any app that shows up in Control Center, browsers included.
 ///
-/// ponytail: Music + Spotify only. Universal sources (browsers, YouTube Music) come
-/// with the MediaRemote adapter bridge (RISKS R1). Artwork comes with it too.
+/// Main source is the media bridge (Bridge/UltiMedia.m), a child process that needs no
+/// permission. If it can't start or macOS stops answering it, Music and Spotify still work
+/// through their public notifications, with AppleScript controls.
 @MainActor
 public final class NowPlayingService: ServiceLifecycle {
     public static let key = ServiceKey<NowPlayingService>("nowPlaying")
+    public enum Command: Sendable, Equatable { case playPause, next, previous, seek(Double) }
 
-    public enum Player: String, Sendable, CaseIterable {
-        case music = "com.apple.Music"
-        case spotify = "com.spotify.client"
+    public private(set) var track: MediaTrack?
+    public let changes = Broadcast<MediaTrack?>()
 
-        var notificationName: Notification.Name {
-            switch self {
-            case .music: Notification.Name("com.apple.Music.playerInfo")
-            case .spotify: Notification.Name("com.spotify.client.PlaybackStateChanged")
-            }
-        }
-
-        public var displayName: String { self == .music ? "Music" : "Spotify" }
-    }
-
-    public struct Track: Equatable, Sendable {
-        public var title: String
-        public var artist: String
-        public var album: String
-        public var isPlaying: Bool
-        public var player: Player
-
-        public init(title: String, artist: String, album: String, isPlaying: Bool, player: Player) {
-            self.title = title
-            self.artist = artist
-            self.album = album
-            self.isPlaying = isPlaying
-            self.player = player
-        }
-    }
-
-    public enum Command: Sendable { case playPause, next, previous }
-
-    /// The player the user touched last. Nil when it stopped.
-    public private(set) var track: Track?
-    public let changes = Broadcast<Track?>()
+    private let bridgeFolder: URL?
+    private var process: Process?
+    private var input: FileHandle?
+    private var bridgeTrack: MediaTrack?
+    private var fallbackTrack: MediaTrack?
     private var tokens: [NSObjectProtocol] = []
 
-    public init() {}
+    public init(bridgeFolder: URL? = Bundle.main.resourceURL?.appendingPathComponent("MediaBridge")) {
+        self.bridgeFolder = bridgeFolder
+    }
 
     public func start() {
+        startBridge()
         let center = DistributedNotificationCenter.default()
-        for player in Player.allCases {
-            let token = center.addObserver(forName: player.notificationName, object: nil, queue: .main) { [weak self] note in
-                let track = NowPlayingService.parse(note.userInfo ?? [:], player: player)
-                MainActor.assumeIsolated { self?.receive(track, from: player) }
-            }
-            tokens.append(token)
+        for (bundleID, name) in [("com.apple.Music", "com.apple.Music.playerInfo"),
+                                 ("com.spotify.client", "com.spotify.client.PlaybackStateChanged")] {
+            tokens.append(center.addObserver(forName: .init(name), object: nil, queue: .main) { [weak self] note in
+                let track = NowPlayingService.parse(note.userInfo ?? [:], bundleID: bundleID)
+                MainActor.assumeIsolated { self?.receiveFallback(track, from: bundleID) }
+            })
         }
     }
 
     public func stop() {
-        let center = DistributedNotificationCenter.default()
-        for token in tokens { center.removeObserver(token) }
+        for token in tokens { DistributedNotificationCenter.default().removeObserver(token) }
         tokens = []
+        try? input?.close()
+        process?.terminate()
+        process = nil
+        input = nil
+        bridgeTrack = nil
+        fallbackTrack = nil
         track = nil
     }
 
     public func send(_ command: Command) {
-        guard let player = track?.player else { return }
-        let verb = switch command {
-        case .playPause: "playpause"
-        case .next: "next track"
-        case .previous: "previous track"
+        if bridgeTrack != nil, let input {
+            let line = switch command {
+            case .playPause: "toggle"
+            case .next: "next"
+            case .previous: "previous"
+            case .seek(let seconds): "seek \(seconds)"
+            }
+            try? input.write(contentsOf: Data((line + "\n").utf8))
+        } else if let app = fallbackTrack?.bundleID {
+            let verb = switch command {
+            case .playPause: "playpause"
+            case .next: "next track"
+            case .previous: "previous track"
+            case .seek(let seconds): "set player position to \(seconds)"
+            }
+            // Off the main thread: the first call waits for the Automation prompt.
+            Task.detached { _ = NSAppleScript(source: "tell application id \"\(app)\" to \(verb)")?.executeAndReturnError(nil) }
         }
-        let source = "tell application id \"\(player.rawValue)\" to \(verb)"
-        // Off the main thread: the first call blocks on the Automation permission prompt.
-        Task.detached { _ = NSAppleScript(source: source)?.executeAndReturnError(nil) }
+        // Move the UI at once; the player's own update follows and wins.
+        guard var next = track else { return }
+        let now = Date()
+        next.elapsed = next.position(at: now)
+        next.elapsedAt = now
+        switch command {
+        case .playPause: next.isPlaying.toggle()
+        case .seek(let seconds): next.elapsed = seconds
+        case .next, .previous: return
+        }
+        track = next
+        changes.send(next)
     }
 
-    private func receive(_ new: Track?, from player: Player) {
-        if let new {
-            track = new
-        } else if track?.player == player {
-            track = nil
-        } else {
-            return
-        }
-        changes.send(track)
+    /// Brings the playing app to the front.
+    public func openPlayer() {
+        guard let id = track?.bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: .init())
     }
 
-    nonisolated static func parse(_ info: [AnyHashable: Any], player: Player) -> Track? {
+    private func startBridge() {
+        guard let folder = bridgeFolder else { return }
+        let script = folder.appendingPathComponent("media-bridge.pl").path
+        let library = folder.appendingPathComponent("libUltiMedia.dylib").path
+        guard FileManager.default.fileExists(atPath: script), FileManager.default.fileExists(atPath: library) else { return }
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+        process.arguments = [script, library]
+        let output = Pipe(), input = Pipe()
+        process.standardOutput = output
+        process.standardInput = input
+        process.standardError = FileHandle.nullDevice
+        // Writing to a bridge that just died must not kill the app.
+        signal(SIGPIPE, SIG_IGN)
+
+        let lines = LineBuffer()
+        output.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            guard !data.isEmpty else {
+                handle.readabilityHandler = nil
+                return
+            }
+            for line in lines.append(data) {
+                guard let track = MediaTrack.parse(line: line) else { continue }
+                Task { @MainActor in self?.receiveBridge(track) }
+            }
+        }
+        process.terminationHandler = { [weak self] _ in
+            Task { @MainActor in self?.bridgeEnded() }
+        }
+        do {
+            try process.run()
+            self.process = process
+            self.input = input.fileHandleForWriting
+        } catch {
+            output.fileHandleForReading.readabilityHandler = nil
+        }
+    }
+
+    private func bridgeEnded() {
+        process = nil
+        input = nil
+        bridgeTrack = nil
+        update()
+    }
+
+    private func receiveBridge(_ new: MediaTrack?) {
+        guard process != nil else { return }
+        var new = new
+        // Artwork often arrives a moment after the title; keep the old one for the same song.
+        if new?.artwork == nil, let old = bridgeTrack, new?.isSameSong(as: old) == true { new?.artwork = old.artwork }
+        bridgeTrack = new
+        update()
+    }
+
+    private func receiveFallback(_ new: MediaTrack?, from bundleID: String) {
+        if new == nil, fallbackTrack?.bundleID != bundleID { return }
+        fallbackTrack = new
+        update()
+    }
+
+    private func update() {
+        let next = bridgeTrack ?? fallbackTrack
+        guard next != track else { return }
+        track = next
+        changes.send(next)
+    }
+
+    nonisolated static func parse(_ info: [AnyHashable: Any], bundleID: String) -> MediaTrack? {
         guard let state = info["Player State"] as? String, state != "Stopped",
-              let title = info["Name"] as? String, !title.isEmpty
-        else { return nil }
-        return Track(
+              let title = info["Name"] as? String, !title.isEmpty else { return nil }
+        let milliseconds = (info["Total Time"] ?? info["Duration"]) as? NSNumber
+        return MediaTrack(
             title: title,
             artist: info["Artist"] as? String ?? "",
             album: info["Album"] as? String ?? "",
             isPlaying: state == "Playing",
-            player: player
+            duration: milliseconds.map { $0.doubleValue / 1000 },
+            elapsed: (info["Playback Position"] as? NSNumber)?.doubleValue ?? 0,
+            bundleID: bundleID
         )
+    }
+}
+
+/// Splits a byte stream into lines. Only touched from one FileHandle's serial callback.
+final class LineBuffer: @unchecked Sendable {
+    private var buffer = Data()
+
+    func append(_ data: Data) -> [Data] {
+        buffer.append(data)
+        var lines: [Data] = []
+        while let end = buffer.firstIndex(of: 0x0A) {
+            lines.append(Data(buffer[buffer.startIndex..<end]))
+            buffer = Data(buffer[buffer.index(after: end)...])
+        }
+        return lines
     }
 }

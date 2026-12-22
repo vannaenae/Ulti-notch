@@ -28,27 +28,39 @@ final class IslandController {
     private let panel: IslandPanel
     private let model: IslandModel
     private let content: IslandContent
+    private let preferences: IslandPreferences
     private var machine = IslandStateMachine()
     private var timers: [IslandTimer: Task<Void, Never>] = [:]
     private var monitors: [Any] = []
     private var isInside = false
     private var scroll = CGSize.zero
     private var scrollHandled = false
+    /// Drag pasteboard version when the mouse went down; a change means a real drag began.
+    private var dragBaseline = NSPasteboard(name: .drag).changeCount
+    private var isFileDragNear = false
+    private var isDropTargeted = false
+    private var announced: LiveActivity?
 
-    init(screen: NSScreen, content: IslandContent) {
+    init(screen: NSScreen, content: IslandContent, preferences: IslandPreferences) {
         self.content = content
+        self.preferences = preferences
         model = IslandModel(display: DisplayGeometry(screen))
         panel = IslandPanel(frame: model.windowFrame)
 
         let hosting = NSHostingView(rootView: IslandView(
             model: model,
             content: content,
+            preferences: preferences,
             onTap: { [weak self] in self?.send(.clicked) },
-            onDragTargetChanged: { [weak self] in self?.dragTargetChanged($0) }
+            onDragTargetChanged: { [weak self] targeted in
+                self?.isDropTargeted = targeted
+                self?.dragChanged()
+            }
         ))
         hosting.sizingOptions = []
         panel.contentView = hosting
         panel.orderFrontRegardless()
+        preferencesChanged()
         installMonitors()
         resolutionChanged()
     }
@@ -56,10 +68,37 @@ final class IslandController {
     func update(screen: NSScreen) {
         model.display = DisplayGeometry(screen)
         panel.setFrame(model.windowFrame, display: true)
+        panel.orderFrontRegardless()
+    }
+
+    func preferencesChanged() {
+        machine.behavior.expandsOnHover = preferences.expandsOnHover
+        machine.behavior.hoverIntentDelay = preferences.hoverDelay
     }
 
     func resolutionChanged() {
-        send(.activityAvailabilityChanged(content.resolution.primary != nil))
+        let primary = content.resolution.primary
+        send(.activityAvailabilityChanged(primary != nil))
+        if let primary, primary.requestsPeek, primary.content.headline != nil,
+           primary.id != announced?.id || primary.content.headline != announced?.content.headline {
+            send(.activityRequestedAttention)
+        }
+        announced = primary
+    }
+
+    func setSuppressed(_ suppressed: Bool) {
+        guard suppressed != machine.isSuppressed else { return }
+        if suppressed {
+            isInside = false
+            panel.ignoresMouseEvents = true
+        }
+        send(.suppressionChanged(suppressed))
+    }
+
+    /// Opens on a given page. Used by the welcome guide and for screenshots.
+    func open(page: ModuleID?) {
+        model.pageID = page
+        if !machine.state.isOpen { send(.clicked) }
     }
 
     func close() {
@@ -73,6 +112,7 @@ final class IslandController {
     // MARK: State machine
 
     private func send(_ event: IslandEvent) {
+        let wasOpen = machine.state.isOpen
         for effect in machine.handle(event) {
             switch effect {
             case .startTimer(let timer, let seconds):
@@ -87,51 +127,100 @@ final class IslandController {
                 timers[timer] = nil
             }
         }
-        if model.state != machine.state {
-            model.state = machine.state
-            if !machine.state.isOpen { model.pageIndex = 0 }
+        let isOpen = machine.state.isOpen
+        if model.state != machine.state { model.state = machine.state }
+        if model.isAttention != machine.isAttentionPeek { model.isAttention = machine.isAttentionPeek }
+        let hint = isInside && !isOpen
+        if model.isHinting != hint { model.isHinting = hint }
+
+        if isOpen != wasOpen {
+            if isOpen, preferences.haptics {
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            }
+            if !isOpen {
+                model.pageID = nil
+                // Give the keyboard back if clipboard search had it.
+                if panel.isKeyWindow { panel.resignKey() }
+            }
         }
     }
 
     // MARK: Input
 
-    private func dragTargetChanged(_ targeted: Bool) {
-        if targeted, let id = content.dropPageID, let index = content.pages.firstIndex(where: { $0.id == id }) {
-            model.pageIndex = index
-        }
-        send(targeted ? .dragEntered : .dragExited)
-    }
-
     private func installMonitors() {
         // Global monitors for mouse events need no permission. ponytail: wakes on every
         // mouse move (a rect check); idle cost is zero while the mouse is still.
-        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged], handler: { [weak self] _ in
-            MainActor.assumeIsolated { self?.pointerMoved() }
-        }) { monitors.append(m) }
+        func onGlobal(_ mask: NSEvent.EventTypeMask, _ action: @escaping @MainActor (IslandController) -> Void) {
+            let monitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] _ in
+                MainActor.assumeIsolated { if let self { action(self) } }
+            }
+            if let monitor { monitors.append(monitor) }
+        }
+        onGlobal(.mouseMoved) { $0.pointerMoved() }
+        onGlobal(.leftMouseDragged) { $0.fileDragMoved() }
+        onGlobal(.leftMouseUp) { $0.fileDragEnded() }
+        onGlobal(.leftMouseDown) {
+            $0.dragBaseline = NSPasteboard(name: .drag).changeCount
+            $0.send(.clickedOutside)
+        }
 
-        if let m = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown, handler: { [weak self] _ in
-            MainActor.assumeIsolated { self?.send(.clickedOutside) }
-        }) { monitors.append(m) }
-
-        if let m = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .scrollWheel], handler: { [weak self] event in
-            let isScroll = event.type == .scrollWheel
-            let dx = event.scrollingDeltaX
-            let dy = event.isDirectionInvertedFromDevice ? event.scrollingDeltaY : -event.scrollingDeltaY
-            let began = event.phase.contains(.began)
+        let local = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .scrollWheel, .keyDown]) { [weak self] event in
+            let type = event.type
+            let isScroll = type == .scrollWheel
+            let dx = isScroll ? event.scrollingDeltaX : 0
+            let dy = isScroll ? (event.isDirectionInvertedFromDevice ? event.scrollingDeltaY : -event.scrollingDeltaY) : 0
+            let began = isScroll && event.phase.contains(.began)
+            let isEscape = type == .keyDown && event.keyCode == 53
             MainActor.assumeIsolated {
-                self?.pointerMoved()
-                if isScroll { self?.scrolled(dx: dx, dy: dy, began: began) }
+                guard let self else { return }
+                if type != .keyDown { self.pointerMoved() }
+                if isScroll, self.isInside { self.scrolled(dx: dx, dy: dy, began: began) }
+                if isEscape { self.send(.escapePressed) }
             }
             return event
-        }) { monitors.append(m) }
+        }
+        if let local { monitors.append(local) }
     }
 
     private func pointerMoved() {
-        let inside = model.islandFrame.insetBy(dx: -4, dy: -4).contains(NSEvent.mouseLocation)
-        panel.ignoresMouseEvents = !inside
+        // Reaches past the top edge so slamming the pointer into the notch counts.
+        var area = model.islandFrame(for: content).insetBy(dx: -4, dy: -4)
+        area.size.height += 10
+        let inside = area.contains(NSEvent.mouseLocation)
+        if panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
         guard inside != isInside else { return }
         isInside = inside
         send(inside ? .pointerEntered : .pointerExited)
+    }
+
+    /// Opens the tray as a dragged file nears the notch, before it's over our window.
+    private func fileDragMoved() {
+        guard content.onFileDrop != nil else { return }
+        let pasteboard = NSPasteboard(name: .drag)
+        guard pasteboard.changeCount != dragBaseline, pasteboard.types?.contains(.fileURL) == true else { return }
+        let near = model.islandFrame(for: content).insetBy(dx: -70, dy: -50).contains(NSEvent.mouseLocation)
+        guard near != isFileDragNear else { return }
+        isFileDragNear = near
+        dragChanged()
+    }
+
+    private func fileDragEnded() {
+        dragBaseline = NSPasteboard(name: .drag).changeCount
+        guard isFileDragNear else { return }
+        isFileDragNear = false
+        // The drop itself lands just after the button is released.
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            self?.dragChanged()
+        }
+    }
+
+    private func dragChanged() {
+        let active = isFileDragNear || isDropTargeted
+        if active { panel.ignoresMouseEvents = false }
+        if active, let page = content.dropPageID { model.pageID = page }
+        withAnimation(.easeOut(duration: 0.15)) { model.isDropTarget = isDropTargeted && content.onFileDrop != nil }
+        if active != machine.isDragging { send(active ? .dragEntered : .dragExited) }
     }
 
     /// Two-finger swipes over the island. dy > 0 means fingers moved down.
@@ -146,11 +235,18 @@ final class IslandController {
         let threshold: CGFloat = 30
         if abs(scroll.height) > threshold, abs(scroll.height) > abs(scroll.width) {
             scrollHandled = true
-            send(scroll.height > 0 ? .swipedDown : .swipedUp)
-        } else if abs(scroll.width) > threshold, machine.state.isOpen, !content.pages.isEmpty {
+            // Inside an open page, vertical scrolling belongs to its list.
+            if !machine.state.isOpen || isOverHeader { send(scroll.height > 0 ? .swipedDown : .swipedUp) }
+        } else if abs(scroll.width) > threshold, machine.state.isOpen, content.pages.count > 1 {
             scrollHandled = true
-            let step = scroll.width < 0 ? 1 : -1
-            model.pageIndex = (model.pageIndex + step + content.pages.count) % content.pages.count
+            let index = content.pages.firstIndex { $0.id == model.pageID } ?? 0
+            let next = index + (scroll.width < 0 ? 1 : -1)
+            guard content.pages.indices.contains(next) else { return }
+            model.pageID = content.pages[next].id
         }
+    }
+
+    private var isOverHeader: Bool {
+        NSEvent.mouseLocation.y > model.notch.rect.minY
     }
 }

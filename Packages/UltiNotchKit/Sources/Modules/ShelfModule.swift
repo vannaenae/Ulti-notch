@@ -95,32 +95,39 @@ struct ShelfView: View {
     let module: ShelfModule
 
     var body: some View {
-        if module.items.isEmpty {
-            VStack(spacing: 6) {
-                Label("Drop files on the notch to hold them here", systemImage: "tray.and.arrow.down")
-                    .foregroundStyle(.secondary)
-                if module.canUndo {
-                    Button("Undo clear") { module.undo() }.buttonStyle(.plain).font(.caption)
+        HStack(spacing: 12) {
+            if module.items.isEmpty { empty } else { files }
+        }
+    }
+
+    private var empty: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "tray.and.arrow.down").font(.system(size: 24, weight: .light))
+            Text("Drop files here").font(.system(size: 12, weight: .medium))
+            if module.canUndo { Button("Undo") { module.undo() }.buttonStyle(PillStyle()) }
+        }
+        .foregroundStyle(.white.opacity(0.6))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(.white.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+        )
+    }
+
+    private var files: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(module.items, id: \.self) { ShelfItemView(url: $0, module: module) }
                 }
             }
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 14) {
-                        ForEach(module.items, id: \.self) { url in
-                            ShelfItemView(url: url, module: module)
-                        }
-                    }
-                }
-                HStack(spacing: 12) {
-                    Text(module.status ?? "Drag out to use · Right-click for more")
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    if module.canUndo { Button("Undo") { module.undo() } }
-                    Button("Clear") { module.clear() }
-                }
-                .font(.caption)
-                .buttonStyle(.plain)
+            HStack(spacing: 8) {
+                Text(module.status ?? "\(module.items.count) \(module.items.count == 1 ? "file" : "files")")
+                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+                Spacer()
+                if module.canUndo { Button("Undo") { module.undo() }.buttonStyle(PillStyle()) }
+                Button("AirDrop all") { FileActions.airDrop(module.items) }.buttonStyle(PillStyle())
+                Button("Clear") { module.clear() }.buttonStyle(PillStyle())
             }
         }
     }
@@ -129,29 +136,35 @@ struct ShelfView: View {
 struct ShelfItemView: View {
     let url: URL
     let module: ShelfModule
+    @State private var isHovering = false
 
     var body: some View {
-        VStack(spacing: 4) {
-            Image(nsImage: FileActions.icon(for: url))
-                .resizable()
-                .frame(width: 40, height: 40)
-            Text(url.lastPathComponent)
-                .font(.caption2)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(width: 64)
+        VStack(spacing: 5) {
+            Image(nsImage: FileActions.icon(for: url)).resizable().frame(width: 46, height: 46)
+            Text(url.lastPathComponent).font(.system(size: 10)).lineLimit(1).truncationMode(.middle)
+        }
+        .padding(8)
+        .frame(width: 84, height: 86)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(isHovering ? 0.13 : 0.06)))
+        .overlay(alignment: .topTrailing) {
+            if isHovering {
+                IslandButton("xmark.circle.fill", label: "Remove", size: 11) { module.remove(url) }
+            }
         }
         .contentShape(Rectangle())
+        .onHover { isHovering = $0 }
         .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
         .onTapGesture(count: 2) { FileActions.open(url) }
         .contextMenu {
+            Button("Open") { FileActions.open(url) }
             Button("Quick Look") { FileActions.quickLook(url) }
-            Button("AirDrop") { FileActions.airDrop(url) }
+            Button("AirDrop") { FileActions.airDrop([url]) }
             Button("Compress") { Task { await module.compress(url) } }
             Button("Show in Finder") { FileActions.revealInFinder(url) }
             Divider()
             Button("Remove from Tray") { module.remove(url) }
         }
         .help(url.path)
+        .accessibilityLabel(url.lastPathComponent)
     }
 }

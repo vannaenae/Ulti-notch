@@ -36,50 +36,20 @@ struct GlyphView: View {
             }
             .frame(width: 14, height: 14)
         case .level(let fraction, let tint):
-            Capsule().fill(Color.white.opacity(0.2))
-                .overlay(alignment: .leading) {
-                    Capsule().fill(tint.color).frame(width: 28 * max(0, min(1, fraction)))
-                }
-                .frame(width: 28, height: 5)
+            let value = max(0, min(1, fraction))
+            Capsule().fill(Color.white.opacity(0.22))
+                .overlay(alignment: .leading) { Capsule().fill(tint.color).frame(width: 62 * value) }
+                .clipShape(Capsule())
+                .frame(width: 62, height: 6)
+                .animation(.spring(duration: 0.2), value: value)
         case .artwork:
-            // ponytail: placeholder until the artwork cache lands with the MediaRemote bridge.
+            // Modules with artwork draw it themselves through `compactView`.
             Image(systemName: "music.note").foregroundStyle(Color.white)
         case .equalizer(let isPlaying):
             EqualizerView(isPlaying: isPlaying)
         case .countdown(let date, let tint):
-            Text(date, style: .timer).font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(tint.color)
+            // A fixed range stops at 0:00 instead of counting back up.
+            Text(timerInterval: Date.now...max(date, .now), countsDown: true).multilineTextAlignment(.center).font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(tint.color)
         }
-    }
-}
-
-/// Decorative bars, not real audio levels (that needs a screen-audio permission).
-/// Ticks 4 times a second only while playing.
-struct EqualizerView: View {
-    let isPlaying: Bool
-
-    var body: some View {
-        if isPlaying {
-            TimelineView(.periodic(from: .now, by: 0.25)) { context in
-                bars(at: context.date)
-                    .animation(.easeInOut(duration: 0.25), value: context.date)
-            }
-        } else {
-            bars(at: nil)
-        }
-    }
-
-    private func bars(at date: Date?) -> some View {
-        HStack(spacing: 2) {
-            ForEach(0..<4, id: \.self) { i in
-                Capsule().fill(Color.white).frame(width: 2.5, height: Self.height(i, date))
-            }
-        }
-        .frame(height: 12)
-    }
-
-    static func height(_ i: Int, _ date: Date?) -> CGFloat {
-        guard let date else { return 3 }
-        let t = date.timeIntervalSinceReferenceDate * 2.3 + Double(i) * 1.7
-        return 3 + 9 * abs(sin(t))
     }
 }
