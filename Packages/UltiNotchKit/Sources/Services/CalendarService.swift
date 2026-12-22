@@ -36,6 +36,8 @@ public final class CalendarService: ServiceLifecycle {
             return
         }
         NSApp.activate()
+        // EKEventStore is documented as safe to call from any thread.
+        nonisolated(unsafe) let store = store
         _ = try? await store.requestFullAccessToEvents()
         reload()
     }

@@ -38,6 +38,7 @@ public final class MediaModule: NotchModule {
     @ObservationIgnored private var context: ModuleContext?
     @ObservationIgnored private var service: NowPlayingService?
     @ObservationIgnored private var subscription: Int?
+    @ObservationIgnored private var isShowing = false
     @ObservationIgnored private var pauseTask: Task<Void, Never>?
 
     public init() {}
@@ -79,19 +80,25 @@ public final class MediaModule: NotchModule {
         }
         pauseTask?.cancel()
         guard let context else { return }
-        guard let new else { return context.withdraw(key: "nowPlaying") }
+        guard let new else { return hide() }
 
         if new.isPlaying {
+            isShowing = true
             publish(new, isNew: !new.isSameSong(as: old) && old != nil, in: context)
-        } else if old?.isPlaying == true {
+        } else if isShowing {
             // Stay a few seconds after a pause so resuming is one glance away, then get out of the way.
             publish(new, isNew: false, in: context)
             pauseTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(8))
                 guard !Task.isCancelled else { return }
-                self?.context?.withdraw(key: "nowPlaying")
+                self?.hide()
             }
         }
+    }
+
+    private func hide() {
+        isShowing = false
+        context?.withdraw(key: "nowPlaying")
     }
 
     private func publish(_ track: MediaTrack, isNew: Bool, in context: ModuleContext) {

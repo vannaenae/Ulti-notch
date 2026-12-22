@@ -139,9 +139,19 @@ final class IslandController {
             }
             if !isOpen {
                 model.pageID = nil
-                // Give the keyboard back if clipboard search had it.
-                if panel.isKeyWindow { panel.resignKey() }
+                if panel.isKeyWindow { returnKeyboard() }
             }
+        }
+    }
+
+    /// Clipboard search took the keyboard; hand it back or the user's typing goes nowhere.
+    /// AppKit only does that for a window leaving the screen, so blink out once closed.
+    private func returnKeyboard() {
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(350))
+            guard let self, !self.machine.state.isOpen, self.panel.isKeyWindow else { return }
+            self.panel.orderOut(nil)
+            self.panel.orderFrontRegardless()
         }
     }
 
@@ -241,6 +251,7 @@ final class IslandController {
             scrollHandled = true
             let index = content.pages.firstIndex { $0.id == model.pageID } ?? 0
             let next = index + (scroll.width < 0 ? 1 : -1)
+            guard isOverHeader || !content.pages[index].scrollsSideways else { return }
             guard content.pages.indices.contains(next) else { return }
             model.pageID = content.pages[next].id
         }

@@ -26,8 +26,11 @@ public struct ModulePage: Identifiable {
     public let title: String
     public let symbol: String
     public let view: AnyView
+    /// The page has its own sideways scrolling, so swipes inside it don't change page.
+    public let scrollsSideways: Bool
 
-    public init(id: ModuleID, title: String, symbol: String, view: AnyView) {
+    public init(id: ModuleID, title: String, symbol: String, view: AnyView, scrollsSideways: Bool = false) {
+        self.scrollsSideways = scrollsSideways
         self.id = id
         self.title = title
         self.symbol = symbol

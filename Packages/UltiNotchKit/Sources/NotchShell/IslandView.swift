@@ -122,7 +122,7 @@ struct IslandView: View {
             Color.clear
         case .peek:
             if let primary = content.resolution.primary {
-                compact(primary).transition(.blurReplace)
+                compact(primary).transition(reduceMotion ? .opacity : .melt)
             }
         case .expanded, .panel:
             VStack(spacing: 0) {
@@ -130,7 +130,7 @@ struct IslandView: View {
                 page.padding(EdgeInsets(top: 10, leading: 22, bottom: 20, trailing: 22))
             }
             .foregroundStyle(.white)
-            .transition(reduceMotion ? .opacity : .blurReplace.combined(with: .scale(scale: 0.92, anchor: .top)))
+            .transition(reduceMotion ? .opacity : .melt)
         }
     }
 
@@ -151,7 +151,7 @@ struct IslandView: View {
                     .foregroundStyle(.white.opacity(0.9))
                     .padding(.horizontal, 16)
                     .frame(height: CGFloat(model.layout.headlineHeight) - 4)
-                    .transition(.blurReplace)
+                    .transition(reduceMotion ? .opacity : .melt)
             }
         }
         .id(activity.id)
@@ -195,7 +195,7 @@ struct IslandView: View {
             current.view
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .id(current.id)
-                .transition(reduceMotion ? .opacity : .blurReplace)
+                .transition(reduceMotion ? .opacity : .melt)
                 .animation(.spring(duration: 0.3), value: current.id)
         } else {
             VStack(spacing: 8) {
@@ -206,6 +206,19 @@ struct IslandView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
+}
+
+private struct Melt: ViewModifier {
+    let amount: Double
+
+    func body(content: Content) -> some View {
+        content.blur(radius: 9 * amount).opacity(1 - amount).scaleEffect(1 - 0.08 * amount, anchor: .top)
+    }
+}
+
+extension AnyTransition {
+    /// Content comes into focus as the island grows, instead of popping in.
+    static var melt: AnyTransition { .modifier(active: Melt(amount: 1), identity: Melt(amount: 0)) }
 }
 
 private struct TabButton: View {

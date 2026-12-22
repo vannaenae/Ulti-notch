@@ -115,7 +115,8 @@ final class AppModel {
         }
         for descriptor in descriptors {
             guard let module = host.instance(of: descriptor.id) as? any NotchModule, let view = module.expandedView() else { continue }
-            pages.append(ModulePage(id: descriptor.id, title: descriptor.name, symbol: descriptor.symbolName, view: view))
+            pages.append(ModulePage(id: descriptor.id, title: descriptor.name, symbol: descriptor.symbolName, view: view,
+                                    scrollsSideways: [ShelfModule.descriptor.id, ClipboardModule.descriptor.id].contains(descriptor.id)))
         }
         content.pages = pages
         content.status = module(BatteryModule.self, BatteryModule.descriptor.id)?.headerView()

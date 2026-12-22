@@ -113,11 +113,12 @@ public final class NowPlayingService: ServiceLifecycle {
             }
             for line in lines.append(data) {
                 guard let track = MediaTrack.parse(line: line) else { continue }
-                Task { @MainActor in self?.receiveBridge(track) }
+                // The main queue keeps updates in order; separate Tasks would not.
+                DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.receiveBridge(track) } }
             }
         }
         process.terminationHandler = { [weak self] _ in
-            Task { @MainActor in self?.bridgeEnded() }
+            DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.bridgeEnded() } }
         }
         do {
             try process.run()
