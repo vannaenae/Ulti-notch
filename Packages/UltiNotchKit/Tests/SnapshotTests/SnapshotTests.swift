@@ -30,13 +30,18 @@ struct SnapshotTests {
         return module
     }
 
+    /// Runs as if it were 9 in the morning, so the day's sample events are always still to come.
+    init() {
+        NSTimeZone.default = TimeZone(secondsFromGMT: (9 - Int(Date().timeIntervalSince1970) / 3600 % 24) * 3600) ?? .current
+    }
+
     private func calendar() -> CalendarModule {
         let module = CalendarModule()
         let day = Calendar.current.startOfDay(for: Date())
         module.hasAccess = true
         module.events = [
-            AgendaEvent(id: "1", title: "Design review", start: day.addingTimeInterval(86_000), end: day.addingTimeInterval(86_300), joinURL: URL(string: "https://zoom.us/j/1"), color: [1, 0.5, 0.2]),
-            AgendaEvent(id: "2", title: "Dinner with Sam", start: day.addingTimeInterval(86_100), end: day.addingTimeInterval(86_390), color: [0.4, 0.7, 1]),
+            AgendaEvent(id: "1", title: "Design review", start: day.addingTimeInterval(10.5 * 3600), end: day.addingTimeInterval(11 * 3600), joinURL: URL(string: "https://zoom.us/j/1"), color: [1, 0.5, 0.2]),
+            AgendaEvent(id: "2", title: "Dinner with Sam", start: day.addingTimeInterval(19 * 3600), end: day.addingTimeInterval(21 * 3600), color: [0.4, 0.7, 1]),
         ]
         return module
     }
@@ -110,7 +115,7 @@ struct SnapshotTests {
     /// The island alone, three times size on a clear background, for the website.
     private func saveForWebsite(_ name: String, _ view: some View, size: CGSize) throws {
         guard let folder = ProcessInfo.processInfo.environment["WEBSITE_DIR"] else { return }
-        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        let window = SharpWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.isOpaque = false
         window.backgroundColor = .clear
@@ -187,4 +192,9 @@ struct SnapshotTests {
         try await snapshot("9-timer-running", state: .expanded, page: page(running))
         running.cancel()
     }
+}
+
+/// Makes text and symbols draw at three times size, whatever the test machine's screen.
+private final class SharpWindow: NSWindow {
+    override var backingScaleFactor: CGFloat { 3 }
 }
