@@ -64,6 +64,7 @@ struct SnapshotTests {
             ModulePage(id: ClipboardModule.descriptor.id, title: "Clipboard", symbol: "doc.on.clipboard", view: AnyView(EmptyView())),
             ModulePage(id: TimerModule.descriptor.id, title: "Timer", symbol: "timer", view: AnyView(TimerView(module: TimerModule()))),
             ModulePage(id: MirrorModule.descriptor.id, title: "Mirror", symbol: "camera.fill", view: AnyView(EmptyView()))]
+        if let page { #expect(content.pages.contains { $0.id == page.id }, "This page would not be shown") }
         if let page { content.pages = content.pages.map { $0.id == page.id ? page : $0 } }
         if let activity {
             content.resolution = ActivityResolution(primary: LiveActivity(id: .init(module: "a.b.c", key: "k"), priority: .normal, content: activity))
@@ -176,7 +177,7 @@ struct SnapshotTests {
         m.isShuffling = true
         m.isLiked = true
         m.setLyrics([LyricLine(time: 0, text: "Headlights on the water")])
-        try await snapshot("M-spotify", state: .expanded, page: ModulePage(id: "home", title: "Home", symbol: "house.fill", view: AnyView(HomeView(media: m, calendar: calendar()))))
+        try await snapshot("M-spotify", state: .expanded, page: ModulePage(id: "a.b.home", title: "Home", symbol: "house.fill", view: AnyView(HomeView(media: m, calendar: calendar()))))
         #expect(m.player == .spotify && media().player == nil)
     }
 
