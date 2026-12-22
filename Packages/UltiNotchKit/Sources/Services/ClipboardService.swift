@@ -110,11 +110,29 @@ public final class ClipboardService: ServiceLifecycle {
         changes.send(items)
     }
 
+    public enum Access: Sendable { case allowed, asksEveryTime, blocked }
+
+    /// Newer versions of macOS can ask before each read, or refuse without saying so.
+    public static var access: Access {
+        guard #available(macOS 15.4, *) else { return .allowed }
+        switch NSPasteboard.general.accessBehavior {
+        case .alwaysDeny: return .blocked
+        case .ask: return .asksEveryTime
+        default: return .allowed
+        }
+    }
+
+    public static func openAccessSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Pasteboard") { NSWorkspace.shared.open(url) }
+    }
+
     private func poll() {
         let pasteboard = NSPasteboard.general
         guard pasteboard.changeCount != lastChangeCount else { return }
-        lastChangeCount = pasteboard.changeCount
         let types = Set((pasteboard.types ?? []).map(\.rawValue))
+        // The counter moves when an app empties the clipboard, a moment before it fills it. Look again.
+        guard !types.isEmpty else { return }
+        lastChangeCount = pasteboard.changeCount
         guard types.isDisjoint(with: Self.secretTypes), let item = Self.read(pasteboard) else { return }
         insert(item)
     }

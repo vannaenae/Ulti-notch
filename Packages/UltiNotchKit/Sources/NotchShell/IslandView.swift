@@ -8,8 +8,8 @@ import SwiftUI
 final class IslandModel {
     var state: IslandState = .collapsed
     var isAttention = false
-    /// Pointer rests on the closed island: it swells slightly to say "I'm clickable".
-    var isHinting = false
+    /// In full screen the island stays inside the black strip beside the camera.
+    var isSlim = false
     var isDropTarget = false
     /// What replaces the page while something is dragged to the island.
     enum Overlay { case none, drop, snap, palette }
@@ -25,6 +25,10 @@ final class IslandModel {
     var notch: NotchShape { NotchGeometry.notch(on: display, layout: layout) }
     var windowFrame: CGRect { NotchGeometry.windowFrame(on: display, layout: layout) }
 
+    /// How far a slim island stops short of the camera's height.
+    private static let slimBy: CGFloat = 5
+    var closedHeight: CGFloat { notch.rect.height - (isSlim ? Self.slimBy : 0) }
+
     var headerHeight: CGFloat { max(30, notch.rect.height) }
 
     /// Layout pictures' area, measured from the island's top-left corner.
@@ -37,10 +41,12 @@ final class IslandModel {
         let frame = NotchGeometry.islandFrame(
             for: state, on: display, layout: layout,
             wingWidth: primary?.wingWidth,
-            showsHeadline: isAttention && primary?.headline != nil
+            showsHeadline: isAttention && !isSlim && primary?.headline != nil
         )
-        guard isHinting, !state.isOpen else { return frame }
-        return CGRect(x: frame.minX - 5, y: frame.minY - 3, width: frame.width + 10, height: frame.height + 3)
+        if isSlim, !state.isOpen {
+            return CGRect(x: frame.minX, y: frame.minY + Self.slimBy, width: frame.width, height: frame.height - Self.slimBy)
+        }
+        return frame
     }
 }
 
@@ -76,11 +82,11 @@ struct IslandView: View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// A closed island sits exactly inside the camera housing, so it has no flare to show.
+    /// Notch-sized islands have straight sides like the notch; a flare would make them wider.
     private var flare: CGFloat {
         switch model.state {
-        case .hidden, .collapsed: model.notch.kind == .hardware && !model.isHinting ? 0 : 6
-        case .peek: 6
+        case .hidden, .collapsed: 0
+        case .peek: model.notch.kind == .hardware ? 6 : 0
         case .expanded, .panel: 12
         }
     }
@@ -171,11 +177,12 @@ struct IslandView: View {
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
                 side(activity, .leading, activity.content.leading).frame(width: wing)
-                Spacer(minLength: 0)
+                // The camera, or a small gap where there isn't one.
+                if model.notch.kind == .hardware { Spacer(minLength: 0) } else { Color.clear.frame(width: 16) }
                 side(activity, .trailing, activity.content.trailing).frame(width: wing)
             }
-            .frame(height: model.notch.rect.height)
-            if model.isAttention, let headline = activity.content.headline {
+            .frame(height: model.closedHeight)
+            if model.isAttention, !model.isSlim, let headline = activity.content.headline {
                 Text(headline)
                     .font(.system(size: 11.5, weight: .medium)).lineLimit(1)
                     .foregroundStyle(.white.opacity(0.9))

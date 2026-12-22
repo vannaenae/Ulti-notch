@@ -51,8 +51,13 @@ enum CoreAudio {
         return value?.takeRetainedValue() as String?
     }
 
-    static var devices: [AudioObjectID] {
-        var a = address(kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal)
+    static var devices: [AudioObjectID] { list(kAudioHardwarePropertyDevices) }
+
+    /// Every app that has used sound, as Core Audio knows them.
+    static var processes: [AudioObjectID] { list(kAudioHardwarePropertyProcessObjectList) }
+
+    private static func list(_ selector: AudioObjectPropertySelector) -> [AudioObjectID] {
+        var a = address(selector, kAudioObjectPropertyScopeGlobal)
         var size = UInt32(0)
         guard AudioObjectGetPropertyDataSize(system, &a, 0, nil, &size) == noErr else { return [] }
         var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
@@ -159,13 +164,14 @@ public final class HeadphonesService: ServiceLifecycle {
     }
 }
 
-/// Whether an app is using the microphone, and a mute that works in every app because it
+/// Whether a meeting app is using the microphone, and a mute that works in every app because it
 /// acts on the microphone itself. Never records, so it needs no Microphone permission.
 @MainActor
 public final class MicService: ServiceLifecycle {
     public static let key = ServiceKey<MicService>("mic")
 
     public struct State: Equatable, Sendable {
+        /// In a call: a meeting app or a browser is listening.
         public var isLive = false
         public var isMuted = false
         public init(isLive: Bool = false, isMuted: Bool = false) {
@@ -177,6 +183,7 @@ public final class MicService: ServiceLifecycle {
     public private(set) var state = State()
     public let changes = Broadcast<State>()
     private var device = AudioObjectID(0)
+    private var watched: Set<AudioObjectID> = []
     private var subscription: Int?
     private var quitObserver: (any NSObjectProtocol)?
     /// Set while our mute is on. `volume` is what to go back to on microphones without a mute switch.
@@ -187,6 +194,7 @@ public final class MicService: ServiceLifecycle {
     public func start() {
         subscription = CoreAudio.changes.subscribe { [weak self] in self?.refresh() }
         CoreAudio.watch(CoreAudio.system, kAudioHardwarePropertyDefaultInputDevice)
+        CoreAudio.watch(CoreAudio.system, kAudioHardwarePropertyProcessObjectList)
         // Never leave the microphone muted behind the user's back.
         quitObserver = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.unmute() }
@@ -197,6 +205,9 @@ public final class MicService: ServiceLifecycle {
     public func stop() {
         unmute()
         CoreAudio.unwatch(CoreAudio.system, kAudioHardwarePropertyDefaultInputDevice)
+        CoreAudio.unwatch(CoreAudio.system, kAudioHardwarePropertyProcessObjectList)
+        for process in watched { CoreAudio.unwatch(process, kAudioProcessPropertyIsRunningInput) }
+        watched = []
         follow(0)
         if let subscription { CoreAudio.changes.unsubscribe(subscription) }
         if let quitObserver { NotificationCenter.default.removeObserver(quitObserver) }
@@ -234,14 +245,21 @@ public final class MicService: ServiceLifecycle {
     private func follow(_ next: AudioObjectID) {
         guard next != device else { return }
         if device != 0 {
-            CoreAudio.unwatch(device, kAudioDevicePropertyDeviceIsRunningSomewhere)
             CoreAudio.unwatch(device, kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeInput)
         }
         device = next
         if device != 0 {
-            CoreAudio.watch(device, kAudioDevicePropertyDeviceIsRunningSomewhere)
             CoreAudio.watch(device, kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeInput)
         }
+    }
+
+    /// Follows each meeting app, so joining a call shows even while dictation holds the microphone.
+    private func isInMeeting() -> Bool {
+        let apps = Set(CoreAudio.processes.filter { MeetingApps.contains(CoreAudio.string($0, kAudioProcessPropertyBundleID) ?? "") })
+        for gone in watched.subtracting(apps) { CoreAudio.unwatch(gone, kAudioProcessPropertyIsRunningInput) }
+        for new in apps.subtracting(watched) { CoreAudio.watch(new, kAudioProcessPropertyIsRunningInput) }
+        watched = apps
+        return apps.contains { CoreAudio.read($0, kAudioProcessPropertyIsRunningInput, default: UInt32(0)) != 0 }
     }
 
     private func refresh() {
@@ -252,7 +270,7 @@ public final class MicService: ServiceLifecycle {
         follow(current)
         if carriesMute { mute() }
 
-        let isLive = device != 0 && CoreAudio.read(device, kAudioDevicePropertyDeviceIsRunningSomewhere, default: UInt32(0)) != 0
+        let isLive = isInMeeting() && device != 0
         // The call ended: hand the microphone back working.
         if !isLive, muted != nil { unmute() }
         let switchedOff = device != 0 && CoreAudio.read(device, kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeInput, default: UInt32(0)) != 0

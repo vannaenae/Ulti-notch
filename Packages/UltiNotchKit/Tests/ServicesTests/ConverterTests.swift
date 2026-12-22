@@ -42,6 +42,8 @@ struct ConverterTests {
     @Test func lyricsRequestSendsOnlyTheSong() throws {
         let request = try #require(LyricsFetcher.request(for: MediaTrack(title: "A+B", artist: "Me & You", isPlaying: true, duration: 61.7)))
         #expect(request.url?.absoluteString == "https://lrclib.net/api/get?track_name=A%2BB&artist_name=Me%20%26%20You&duration=61")
+        let search = LyricsFetcher.searchRequest(for: MediaTrack(title: "A - Remastered 2011", artist: "Me", album: "X", isPlaying: true, duration: 61))
+        #expect(search?.url?.absoluteString == "https://lrclib.net/api/search?track_name=A&artist_name=Me")
         #expect(LyricsFetcher.request(for: MediaTrack(title: "Untitled video", isPlaying: true)) == nil)
     }
 }

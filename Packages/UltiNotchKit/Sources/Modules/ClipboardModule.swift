@@ -107,7 +107,13 @@ struct ClipboardView: View {
                 if module.canUndo { Button("Undo") { module.undo() }.buttonStyle(PillStyle()) }
                 Button("Clear") { module.clear() }.buttonStyle(PillStyle())
             }
-            if module.filtered.isEmpty {
+            if ClipboardService.access == .blocked {
+                VStack(spacing: 8) {
+                    Text("macOS is blocking Ulti Notch from seeing what you copy").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                    Button("Allow in System Settings") { ClipboardService.openAccessSettings() }.buttonStyle(PillStyle())
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if module.filtered.isEmpty {
                 Text(module.items.isEmpty ? "Copy something and it appears here" : "No matches")
                     .font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -13,7 +13,8 @@ struct SettingsView: View {
     private static let tints: [Color] = [.pink, .red, .blue, .indigo, .purple, .green, .orange, .teal, .gray, .cyan, .brown, .mint, .blue, .red, .green]
 
     var body: some View {
-        NavigationSplitView {
+        // Not NavigationSplitView: it ignored the width and cut names short.
+        HStack(spacing: 0) {
             List(selection: $page) {
                 row("general", "General", "gearshape.fill", .gray)
                 row("look", "Appearance", "paintbrush.fill", .blue)
@@ -25,16 +26,15 @@ struct SettingsView: View {
                 }
                 Section { row("about", "About", "info.circle.fill", .gray) }
             }
-            .navigationSplitViewColumnWidth(230)
-            .toolbar(removing: .sidebarToggle)
-        } detail: {
-            detail.navigationTitle(title)
+            .listStyle(.sidebar)
+            .frame(width: 230)
+            Divider()
+            detail.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(width: 760, height: 560)
     }
 
     private var feature: ModuleDescriptor? { model.descriptors.first { $0.id.rawValue == page } }
-    private var title: String { feature?.name ?? ["look": "Appearance", "shortcuts": "Shortcuts", "about": "About"][page ?? ""] ?? "General" }
 
     @ViewBuilder
     private var detail: some View {
@@ -116,7 +116,7 @@ private struct AppearanceSettings: View {
                     Text("MacBook only").tag(IslandPreferences.Displays.builtIn)
                 } label: { Explained(title: "Show on", detail: "Screens without a notch get a matching island.") }
                 Toggle(isOn: $preferences.hidesInFullScreen) {
-                    Explained(title: "Hide in full screen", detail: "Stay out of the way of films, games and slides.")
+                    Explained(title: "Hide in full screen", detail: "Off keeps it small, beside the camera. Screens without a notch always hide it.")
                 }
             }
         }
@@ -164,57 +164,5 @@ private struct AboutView: View {
             if let url = URL(string: "https://github.com/vannaenae/Ulti-notch") { Link("View on GitHub", destination: url) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-/// One screen: what it is, the three gestures, and the one feature that needs a permission.
-struct WelcomeView: View {
-    let model: AppModel
-    let close: () -> Void
-
-    var body: some View {
-        VStack(spacing: 22) {
-            VStack(spacing: 8) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 84, height: 84)
-                Text("Your notch does things now").font(.title.bold())
-            }
-            VStack(alignment: .leading, spacing: 16) {
-                tip("cursorarrow.motionlines", "Point at the notch", "It opens. Move away and it closes.")
-                tip("tray.and.arrow.down.fill", "Drag a file to it", "It holds the file until you need it.")
-                tip("keyboard", "Press \(model.shortcuts.shortcuts[.palette]?.label ?? "⌥Space")", "Type what you want to do.")
-                tip("hand.draw.fill", "Swipe with two fingers", "Left and right to change page.")
-            }
-            Toggle(isOn: Binding(
-                get: { model.isOn(HUDModule.descriptor.id) },
-                set: { on in Task { await model.setEnabled(on, HUDModule.descriptor.id) } }
-            )) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Replace the volume and brightness pop-up").fontWeight(.medium)
-                    Text("Optional. macOS will ask you to allow Accessibility.").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            .toggleStyle(.switch)
-            .padding(12)
-            .background(RoundedRectangle(cornerRadius: 12).fill(.quaternary.opacity(0.5)))
-            Button {
-                close()
-                model.openIsland()
-            } label: { Text("Try it").frame(maxWidth: .infinity) }
-            .controlSize(.large)
-            .buttonStyle(.borderedProminent)
-            .keyboardShortcut(.defaultAction)
-        }
-        .padding(28)
-        .frame(width: 400)
-    }
-
-    private func tip(_ symbol: String, _ title: String, _ detail: String) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: symbol).font(.title2).foregroundStyle(Color.accentColor).frame(width: 32)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).fontWeight(.semibold)
-                Text(detail).foregroundStyle(.secondary)
-            }
-        }
     }
 }

@@ -28,8 +28,14 @@ struct LyricsView: View {
             }
             .clipped()
             .mask(LinearGradient(stops: [.init(color: .black, location: 0.75), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+        } else if module.track != nil, let plain = module.plainLyrics {
+            ScrollView(showsIndicators: false) {
+                Text(plain).font(.system(size: size, weight: .medium)).foregroundStyle(.white.opacity(0.8))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         } else {
-            Text(module.track == nil ? "Play a song for lyrics" : module.isLoadingLyrics ? "Finding lyrics…" : "No synced lyrics for this song")
+            Text(module.track == nil ? "Play a song for lyrics" : module.isLoadingLyrics ? "Finding lyrics…"
+                : module.lyricsFailed ? "Couldn't reach the lyrics site" : "No lyrics for this song")
                 .font(.system(size: 11)).foregroundStyle(.white.opacity(0.45)).multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

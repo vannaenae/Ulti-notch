@@ -5,6 +5,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- Welcome guide has a second step for connecting Calendar, lyrics, Accessibility, the clipboard and open at login.
+
+### Changed
+- In full screen the island gets smaller and stays inside the black strip beside the camera. Hiding it is a choice in Settings; screens without a notch always hide it.
+- The mute button shows only during a meeting, not whenever something uses the microphone.
+- The closed island is exactly the MacBook notch's size, on every screen, and no longer swells when you point at it.
+- Artwork and sound bars sit closer together, side by side on screens without a notch.
+
+### Fixed
+- Lyrics: finds many more songs (remasters, other albums), and shows the words when nobody has timed them.
+- Clipboard: a copy could be missed when an app was slow to fill the clipboard. Says so when macOS is blocking access.
+- Full-screen apps such as Calendar weren't always noticed.
+- Settings: names in the sidebar were cut short.
+
+## [0.3.0-preview.2] - 2026-12-22
+
+### Added
 - New Settings window: a sidebar with a page for each feature. New choices for timer lengths and sound, meeting countdown, clipboard size and low-battery level.
 - Settings opens once after an update, so it's clear the new version is running.
 

@@ -84,9 +84,9 @@ final class AppModel {
             await apply(true, descriptor.id)
         }
         shortcuts.apply()
-        if !UserDefaults.standard.bool(forKey: "welcomeShown") { windows.showWelcome() }
+        if !UserDefaults.standard.bool(forKey: "onboarded") { windows.showWelcome() }
         // A new version says it's here: a closed notch looks like nothing happened.
-        else if UserDefaults.standard.string(forKey: "lastVersion") != Self.version { windows.showSettings() }
+        else if let last = UserDefaults.standard.string(forKey: "lastVersion"), last != Self.version { windows.showSettings() }
         UserDefaults.standard.set(Self.version, forKey: "lastVersion")
     }
 

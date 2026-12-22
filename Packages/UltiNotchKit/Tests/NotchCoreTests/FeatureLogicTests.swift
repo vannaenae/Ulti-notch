@@ -74,6 +74,29 @@ struct FeatureLogicTests {
         #expect(Agenda.nextCheck([e], now: t0, lead: 300) == t0.addingTimeInterval(600))
     }
 
+    @Test func onlyMeetingAppsCountAsMeetings() {
+        #expect(MeetingApps.contains("us.zoom.xos"))
+        #expect(MeetingApps.contains("com.google.Chrome.helper"))
+        #expect(MeetingApps.contains("com.apple.WebKit.GPU"))
+        #expect(!MeetingApps.contains("com.electron.wispr-flow"))
+        #expect(!MeetingApps.contains("com.granola.app"))
+        #expect(!MeetingApps.contains(""))
+    }
+
+    @Test func lyricsSurviveRemastersAndOtherAlbums() {
+        #expect(Lyrics.plainTitle("Yellow - Remastered 2011") == "Yellow")
+        #expect(Lyrics.plainTitle("Stay (feat. Someone) [Official Video]") == "Stay")
+        #expect(Lyrics.plainTitle("Alive (Again)") == "Alive (Again)")
+        #expect(Lyrics.plainTitle("(Live)") == "(Live)")
+        #expect(Lyrics.plainArtist("Coldplay - Topic") == "Coldplay")
+        #expect(Lyrics.plainArtist("A, B") == "A")
+        func entry(_ d: Double, _ synced: String?, _ plain: String? = nil) -> LyricsEntry { LyricsEntry(duration: d, syncedLyrics: synced, plainLyrics: plain) }
+        let all = [entry(300, "[00:01.00] live"), entry(201, "[00:01.00] right"), entry(200, nil, "words")]
+        #expect(Lyrics.pick(all, duration: 200).lines.map(\.text) == ["right"])
+        #expect(Lyrics.pick(all, duration: 250) == FoundLyrics(plain: "words"))
+        #expect(Lyrics.pick([], duration: 200) == FoundLyrics())
+    }
+
     @Test func findsMeetingLinks() {
         #expect(Agenda.joinURL(in: [nil, "Docs https://example.com/a then https://us02web.zoom.us/j/123?pwd=x."])?.host == "us02web.zoom.us")
         #expect(Agenda.joinURL(in: ["https://meet.google.com/abc-defg-hij"]) != nil)

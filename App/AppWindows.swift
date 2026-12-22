@@ -18,7 +18,7 @@ final class AppWindows {
     }
 
     func showWelcome() {
-        UserDefaults.standard.set(true, forKey: "welcomeShown")
+        UserDefaults.standard.set(true, forKey: "onboarded")
         let window = welcome ?? make("Welcome", WelcomeView(model: model) { [weak self] in self?.welcome?.close() })
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
