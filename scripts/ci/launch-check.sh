@@ -9,6 +9,10 @@ run() { "$BIN" "$@" > app.log 2>&1 & pid=$!; sleep 6; kill -0 $pid || { cat app.
 stop() { kill $pid; wait $pid 2>/dev/null; sleep 1; }
 
 codesign --verify --strict "$APP" || fail "bad signature"
+# These test Macs may not enforce this, but people's Macs do: hardened without a team can't load Sparkle.
+csrutil status
+flags=$(codesign -dv "$APP" 2>&1 | grep -E '^(CodeDirectory|TeamIdentifier)'); echo "$flags"
+grep -q 'flags=.*runtime' <<<"$flags" && grep -q 'TeamIdentifier=not set' <<<"$flags" && fail "would quit at launch on a normal Mac: hardened runtime without a Developer ID"
 osascript -e 'tell application "System Events" to tell every desktop to set picture to "/System/Library/Desktop Pictures/Solid Colors/Teal.png"' || true
 
 # A player to follow.
@@ -34,6 +38,8 @@ run -welcomeShown YES -demoOpen YES; shot open; stop
 run -welcomeShown YES -demoOpen YES -island.style glass; shot glass; stop
 run -welcomeShown NO; shot welcome; stop
 run -welcomeShown YES -demoSettings YES; shot settings; stop
+run -welcomeShown YES -demoSettings YES -demoTab app.ultinotch.timer -timer.focus 40; shot settings-timer; stop
+run -welcomeShown YES -demoSettings YES -demoTab app.ultinotch.calendar; shot settings-calendar; stop
 run -welcomeShown YES -module.app.ultinotch.lockscreen.enabled YES -demoLockScreen YES; sleep 1; shot lockcard; stop
 
 # --- A real mouse on the real app ---
@@ -103,6 +109,7 @@ hook UserPromptSubmit; hook PermissionRequest > answer.json & asked=$!; sleep 1;
 ./drag click $((C+190)) 124; wait $asked; cat answer.json; echo
 grep -q '"allow"' answer.json && echo "PASS approve from the notch" || bad="$bad approve"
 ./drag move $C 600; sleep 1; hook Stop; sleep 1; shot agent-done; stop
+run -welcomeShown YES -module.app.ultinotch.agents.enabled YES -demoSettings YES -demoTab app.ultinotch.agents; shot settings-agents; stop
 run -welcomeShown YES -demoSettings YES -demoTab shortcuts; shot shortcuts; stop
 echo "== lyrics service"
 curl -s -m 15 -A UltiNotch 'https://lrclib.net/api/get?track_name=Bohemian%20Rhapsody&artist_name=Queen&album_name=A%20Night%20at%20the%20Opera&duration=354' | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS lyrics service, synced lines:", (d.get("syncedLyrics") or "").count("["))' || echo "lyrics service did not answer"

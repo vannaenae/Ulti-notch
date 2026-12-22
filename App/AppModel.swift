@@ -85,7 +85,15 @@ final class AppModel {
         }
         shortcuts.apply()
         if !UserDefaults.standard.bool(forKey: "welcomeShown") { windows.showWelcome() }
+        // A new version says it's here: a closed notch looks like nothing happened.
+        else if UserDefaults.standard.string(forKey: "lastVersion") != Self.version { windows.showSettings() }
+        UserDefaults.standard.set(Self.version, forKey: "lastVersion")
     }
+
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+
+    /// The running feature, for buttons on its settings page.
+    func instance(_ id: ModuleID) -> AnyObject? { enabled.contains(id) ? host.instance(of: id) : nil }
 
     func openIsland() { displays?.open() }
 

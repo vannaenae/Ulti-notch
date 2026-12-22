@@ -44,6 +44,7 @@ public final class MediaModule: NotchModule {
             loadLyrics()
         }
     }
+    @ObservationIgnored private var settings: SettingsObserver?
     @ObservationIgnored private var lyricsTask: Task<Void, Never>?
 
     public private(set) var track: MediaTrack?
@@ -63,9 +64,14 @@ public final class MediaModule: NotchModule {
         self.service = service
         subscription = service.changes.subscribe { [weak self] in self?.update($0) }
         update(service.track)
+        settings = SettingsObserver { [weak self] in
+            let on = UserDefaults.standard.bool(forKey: Self.lyricsKey)
+            if let self, on != showsLyrics { showsLyrics = on }
+        }
     }
 
     public func deactivate() async {
+        settings = nil
         if let subscription { service?.changes.unsubscribe(subscription) }
         pauseTask?.cancel()
         subscription = nil

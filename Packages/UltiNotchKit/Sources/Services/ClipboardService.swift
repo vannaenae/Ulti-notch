@@ -32,7 +32,8 @@ public final class ClipboardService: ServiceLifecycle {
     private var timer: Timer?
     private var lastChangeCount = 0
     private var beforeLastClear: [Item]?
-    private let limit = 50
+    /// How many unpinned copies to keep. A lower number applies at the next copy.
+    public static let limit = NumberSetting("clipboard.limit", 50)
 
     /// nspasteboard.org markers used by 1Password, Bitwarden, Keychain and others.
     private static let secretTypes: Set<String> = [
@@ -128,6 +129,7 @@ public final class ClipboardService: ServiceLifecycle {
         }
         // Keep every pinned item plus the newest unpinned ones up to the limit.
         var unpinned = 0
+        let limit = Self.limit.value
         items = items.filter { $0.isPinned || { unpinned += 1; return unpinned <= limit }() }
         changes.send(items)
     }

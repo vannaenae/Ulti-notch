@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- New Settings window: a sidebar with a page for each feature. New choices for timer lengths and sound, meeting countdown, clipboard size and low-battery level.
+- Settings opens once after an update, so it's clear the new version is running.
+
+### Fixed
+- 0.3.0-preview.1 could quit as soon as it opened: macOS refused to load the updater in a build without a Developer ID.
+
+## [0.3.0-preview.1] - 2026-12-22
+
+### Added
 - Window Snap: drag a window to the notch and let go on a layout (halves, thirds, wide, quarters, full), with a preview of where it will land. Off by default; needs Accessibility.
 - Drop actions: hold a file over the notch and choose Tray, AirDrop, Convert or Compress.
 - File conversion: images to JPG, PNG or HEIC, video to MP4 or audio, sound to M4A. Originals are never changed.

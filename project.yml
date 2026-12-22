@@ -50,7 +50,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.vannaenae.UltiNotch
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_USER_SCRIPT_SANDBOXING: NO
-        ENABLE_HARDENED_RUNTIME: YES
+        # Off here, on in scripts/sign-and-notarise.sh. With it on and no Developer ID, macOS
+        # refuses to load Sparkle and the app quits as it opens.
+        ENABLE_HARDENED_RUNTIME: NO
         # Ad-hoc signing until a Developer ID is available (ARCHITECTURE §12).
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
