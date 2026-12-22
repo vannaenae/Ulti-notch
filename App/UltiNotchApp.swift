@@ -8,6 +8,7 @@ struct UltiNotchApp: App {
     var body: some Scene {
         MenuBarExtra("Ulti Notch", systemImage: "capsule.fill") {
             Button("Open Island") { delegate.model.openIsland() }
+            Button("Command Palette") { delegate.model.togglePalette() }
             Button("Settings…") { delegate.model.windows.showSettings() }.keyboardShortcut(",")
             Button("Welcome Guide") { delegate.model.windows.showWelcome() }
             if delegate.model.updater.isAvailable {

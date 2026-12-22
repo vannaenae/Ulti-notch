@@ -13,6 +13,7 @@ public final class MicModule: NotchModule {
         summary: "Shows when an app is using your microphone. Open the notch to mute it in any call.",
         symbolName: "mic.fill",
         surfaces: [.compact],
+        commands: [CommandDescriptor(id: "mute", title: "Mute or unmute the microphone", keywords: ["call", "meeting", "silence"], symbolName: "mic.slash.fill")],
         services: [MicService.key.name],
         defaultPriority: .high,
         enabledByDefault: true
@@ -77,6 +78,21 @@ public final class MicModule: NotchModule {
     }
 
     func toggleMute() { service?.toggleMute() }
+
+    /// From the keyboard there's no button to look at, so say what happened.
+    public func perform(command id: String) async {
+        guard id == "mute" else { return }
+        let text: String
+        if state.isLive {
+            toggleMute()
+            text = state.isMuted ? "Microphone muted" : "Microphone on"
+        } else {
+            text = "Nothing is using the microphone"
+        }
+        context?.publish(key: "report", content: ActivityContent(
+            leading: state.isMuted ? .symbol("mic.slash.fill", tint: .critical) : .symbol("mic.fill"), trailing: .none,
+            accessibilityLabel: text, headline: text), priority: .high, lifetime: .transient(seconds: 2), requestsPeek: true)
+    }
 
     /// Mute button in the open island's header, there only while the microphone is in use.
     public func headerView() -> AnyView { AnyView(MicButton(module: self)) }

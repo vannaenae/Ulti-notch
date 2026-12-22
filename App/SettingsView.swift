@@ -6,19 +6,22 @@ import SwiftUI
 
 struct SettingsView: View {
     let model: AppModel
+    /// `-demoTab shortcuts` picks one at launch, for screenshots.
+    @State private var tab = UserDefaults.standard.string(forKey: "demoTab") ?? "general"
 
     var body: some View {
-        TabView {
-            GeneralSettings(preferences: model.preferences, updater: model.updater).tabItem { Label("General", systemImage: "gearshape") }
-            FeatureSettings(model: model).tabItem { Label("Features", systemImage: "square.grid.2x2") }
-            AboutView().tabItem { Label("About", systemImage: "info.circle") }
+        TabView(selection: $tab) {
+            GeneralSettings(preferences: model.preferences, updater: model.updater).tabItem { Label("General", systemImage: "gearshape") }.tag("general")
+            FeatureSettings(model: model).tabItem { Label("Features", systemImage: "square.grid.2x2") }.tag("features")
+            ShortcutSettings(store: model.shortcuts).tabItem { Label("Shortcuts", systemImage: "keyboard") }.tag("shortcuts")
+            AboutView().tabItem { Label("About", systemImage: "info.circle") }.tag("about")
         }
         .frame(width: 500, height: 520)
     }
 }
 
 /// Every setting explains itself in one line.
-private struct Explained: View {
+struct Explained: View {
     let title: String
     let detail: String
 
@@ -138,6 +141,7 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 16) {
                 tip("cursorarrow.motionlines", "Point at the notch", "It opens. Move away and it closes.")
                 tip("tray.and.arrow.down.fill", "Drag a file to it", "It holds the file until you need it.")
+                tip("keyboard", "Press \(model.shortcuts.shortcuts[.palette]?.label ?? "⌥Space")", "Type what you want to do.")
                 tip("hand.draw.fill", "Swipe with two fingers", "Left and right to change page.")
             }
             Toggle(isOn: Binding(

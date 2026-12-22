@@ -74,6 +74,19 @@ public final class ClipboardService: ServiceLifecycle {
         moveToTop(item.id)
     }
 
+    /// Rewrites the text on the clipboard, dropping its fonts and colours. False if there's
+    /// no text, or `change` can't make sense of it.
+    public func rewrite(_ change: (String) -> String?) -> Bool {
+        let pasteboard = NSPasteboard.general
+        guard let text = pasteboard.string(forType: .string), let new = change(text) else { return false }
+        // Leave lastChangeCount alone: the result belongs in the history too, unless it's a secret.
+        let secrets = (pasteboard.types ?? []).filter { Self.secretTypes.contains($0.rawValue) }
+        pasteboard.clearContents()
+        pasteboard.setString(new, forType: .string)
+        for type in secrets { pasteboard.setString("", forType: type) }
+        return true
+    }
+
     public func togglePin(_ item: Item) {
         guard let i = items.firstIndex(where: { $0.id == item.id }) else { return }
         items[i].isPinned.toggle()

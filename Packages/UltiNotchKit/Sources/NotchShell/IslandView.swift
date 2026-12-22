@@ -12,7 +12,7 @@ final class IslandModel {
     var isHinting = false
     var isDropTarget = false
     /// What replaces the page while something is dragged to the island.
-    enum Overlay { case none, drop, snap }
+    enum Overlay { case none, drop, snap, palette }
     var overlay = Overlay.none
     var snapTile: Int?
     var snapZone: CGRect?
@@ -50,6 +50,7 @@ struct IslandView: View {
     let preferences: IslandPreferences
     let onTap: () -> Void
     let onDragTargetChanged: (Bool) -> Void
+    var onPaletteItem: (PaletteItem) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -142,6 +143,9 @@ struct IslandView: View {
                 if model.overlay == .drop {
                     DropActionsView(actions: content.dropActions, onTargetChanged: onDragTargetChanged)
                         .padding(EdgeInsets(top: 6, leading: 16, bottom: 14, trailing: 16))
+                } else if model.overlay == .palette {
+                    PaletteView(items: content.palette, onRun: onPaletteItem)
+                        .padding(EdgeInsets(top: 2, leading: 14, bottom: 10, trailing: 14))
                 } else if model.overlay == .none {
                     page.padding(EdgeInsets(top: 6, leading: 16, bottom: 14, trailing: 16))
                 } else {
@@ -258,7 +262,8 @@ private struct TabButton: View {
             Image(systemName: page.symbol)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white.opacity(isSelected ? 1 : isHovering ? 0.8 : 0.45))
-                .frame(width: 25, height: 20)
+                // Narrows when many features are on, so tabs never slide under the camera.
+                .frame(minWidth: 15, maxWidth: 25).frame(height: 20)
                 .background(Capsule().fill(.white.opacity(isSelected ? 0.16 : 0)))
                 .contentShape(Capsule())
         }

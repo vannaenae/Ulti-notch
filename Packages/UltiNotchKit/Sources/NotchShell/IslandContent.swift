@@ -22,6 +22,10 @@ public final class IslandContent {
     @ObservationIgnored public var snapWindow: (@MainActor (CGRect) -> Void)?
     /// A module's own compact view for an activity, if it has one.
     @ObservationIgnored public var compactView: (@MainActor (LiveActivity, CompactSide) -> AnyView?)?
+    /// What the command palette offers.
+    public var palette: [PaletteItem] = []
+    /// A page that needs the user now, so the island opens on it.
+    @ObservationIgnored public var urgentPage: (@MainActor () -> ModuleID?)?
     @ObservationIgnored public var openSettings: (@MainActor () -> Void)?
 
     public init() {}

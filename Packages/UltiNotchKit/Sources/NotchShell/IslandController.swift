@@ -43,8 +43,12 @@ final class IslandController {
     private var isFileDragNear = false
     private var isDropTargeted = false
     private var announced: LiveActivity?
+    private var isPaletteOpen: Bool { model.overlay == .palette && machine.state.isOpen }
+    /// The island came out over a full-screen app for the palette and should hide again after.
+    private let onClosed: () -> Void
 
-    init(screen: NSScreen, content: IslandContent, preferences: IslandPreferences) {
+    init(screen: NSScreen, content: IslandContent, preferences: IslandPreferences, onClosed: @escaping () -> Void) {
+        self.onClosed = onClosed
         displayID = screen.displayID
         self.content = content
         self.preferences = preferences
@@ -59,6 +63,10 @@ final class IslandController {
             onDragTargetChanged: { [weak self] targeted in
                 self?.isDropTargeted = targeted
                 self?.dragChanged()
+            },
+            onPaletteItem: { [weak self] item in
+                self?.send(.escapePressed)
+                item.run()
             }
         ))
         hosting.sizingOptions = []
@@ -101,8 +109,31 @@ final class IslandController {
 
     /// Opens on a given page. Used by the welcome guide and for screenshots.
     func open(page: ModuleID?) {
-        model.pageID = page
-        if !machine.state.isOpen { send(.clicked) }
+        if model.overlay == .palette { model.overlay = .none }
+        if !machine.state.isOpen { show() }
+        if let page { model.pageID = page }
+    }
+
+    // MARK: Keyboard
+
+    /// Opens a page ready for typing. The same shortcut again closes it.
+    func toggle(page: ModuleID) {
+        if machine.state.isOpen, !isPaletteOpen, model.pageID == page { return send(.escapePressed) }
+        open(page: page)
+        panel.makeKey()
+    }
+
+    func togglePalette() {
+        if isPaletteOpen { return send(.escapePressed) }
+        model.overlay = .palette
+        machine.behavior.collapsesOnPointerExit = false
+        if !machine.state.isOpen { show() }
+        panel.makeKey()
+    }
+
+    private func show() {
+        if machine.isSuppressed { send(.suppressionChanged(false)) }
+        send(.shortcut(.toggleExpanded))
     }
 
     func close() {
@@ -142,8 +173,17 @@ final class IslandController {
             if isOpen, preferences.haptics {
                 NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
             }
+            if isOpen, model.pageID == nil { model.pageID = content.urgentPage?() }
             if !isOpen {
                 model.pageID = nil
+                machine.behavior.collapsesOnPointerExit = true
+                onClosed()
+                // Keep the palette up while the island shrinks around it.
+                Task { [weak self] in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard let self, !self.machine.state.isOpen, self.model.overlay == .palette else { return }
+                    self.model.overlay = .none
+                }
                 if panel.isKeyWindow { returnKeyboard() }
             }
         }
@@ -315,7 +355,7 @@ final class IslandController {
             scrollHandled = true
             // Inside an open page, vertical scrolling belongs to its list.
             if !machine.state.isOpen || isOverHeader { send(scroll.height > 0 ? .swipedDown : .swipedUp) }
-        } else if abs(scroll.width) > threshold, machine.state.isOpen, content.pages.count > 1 {
+        } else if abs(scroll.width) > threshold, machine.state.isOpen, !isPaletteOpen, content.pages.count > 1 {
             scrollHandled = true
             let index = content.pages.firstIndex { $0.id == model.pageID } ?? 0
             let next = index + (scroll.width < 0 ? 1 : -1)

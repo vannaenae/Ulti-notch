@@ -35,10 +35,15 @@ public final class DisplayManager {
         rebuild()
     }
 
-    /// Opens the island on the main display.
-    public func open(page: ModuleID? = nil) {
-        guard let screen = NSScreen.screens.first else { return }
-        islands[screen.displayID]?.open(page: page)
+    public func open(page: ModuleID? = nil) { islandAtPointer?.open(page: page) }
+
+    public func toggle(page: ModuleID) { islandAtPointer?.toggle(page: page) }
+    public func togglePalette() { islandAtPointer?.togglePalette() }
+
+    /// Where the user is working, or any island if that screen has none.
+    private var islandAtPointer: IslandController? {
+        let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
+        return screen.flatMap { islands[$0.displayID] } ?? islands.values.first
     }
 
     private func rebuild() {
@@ -55,7 +60,7 @@ public final class DisplayManager {
             if let island = islands[id] {
                 island.update(screen: screen)
             } else {
-                islands[id] = IslandController(screen: screen, content: content, preferences: preferences)
+                islands[id] = IslandController(screen: screen, content: content, preferences: preferences) { [weak self] in self?.scheduleSuppressionCheck() }
             }
         }
         for (id, island) in islands where !seen.contains(id) {

@@ -15,6 +15,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Microphone: shows when an app is using it, with a mute button that works in every call app.
 - Granola Notes: sign in to Granola, read meeting notes in the notch, start a new note. Off by default; talks to Granola only.
 - Automatic updates (Sparkle), active once releases are signed.
+- AI Coding: see when Claude Code or Codex is working, done or waiting, and allow or deny from the notch. Off by default; adds hooks to the tool's settings only when you press Connect.
+- Command palette (⌥Space): open any page, run any command, find and stop local dev servers, tidy JSON.
+- Shortcuts for clipboard history, mute, window halves and pages, all changeable in Settings.
 - CI drives a real mouse against the built app.
 
 ## [0.2.0-preview.3] - 2026-12-22

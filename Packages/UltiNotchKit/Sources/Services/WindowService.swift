@@ -34,6 +34,15 @@ public final class WindowService: ServiceLifecycle {
         }
     }
 
+    /// Moves the frontmost app's window to part of the screen it's on.
+    public func snapFrontWindow(to zone: CGRect) {
+        guard let window = Self.focusedWindow(), let origin = Self.origin(of: window) else { return }
+        // Just inside the corner, so a window that hangs off an edge still finds its screen.
+        let corner = Self.flip(CGPoint(x: origin.x + 40, y: origin.y + 10))
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(corner) }) ?? NSScreen.main else { return }
+        Self.move(window, to: snappedFrame(zone: zone, usable: screen.visibleFrame))
+    }
+
     private static func move(_ window: AXUIElement, to frame: CGRect) {
         var origin = flip(CGPoint(x: frame.minX, y: frame.maxY)), size = frame.size
         guard let position = AXValueCreate(.cgPoint, &origin), let extent = AXValueCreate(.cgSize, &size) else { return }

@@ -12,8 +12,10 @@ public final class ClipboardModule: NotchModule {
         name: "Clipboard History",
         summary: "Keeps your last 50 copies in memory. Passwords are never saved.",
         symbolName: "doc.on.clipboard",
-        surfaces: [.expanded],
+        surfaces: [.compact, .expanded],
         commands: [
+            CommandDescriptor(id: "json", title: "Tidy JSON on the clipboard", keywords: ["format", "pretty", "copy"], symbolName: "curlybraces"),
+            CommandDescriptor(id: "plain", title: "Make the clipboard plain text", keywords: ["paste", "formatting", "copy"], symbolName: "textformat"),
             CommandDescriptor(id: "clear", title: "Clear clipboard history", keywords: ["copy", "paste", "history"], symbolName: "trash"),
         ],
         services: [ClipboardService.key.name],
@@ -27,12 +29,16 @@ public final class ClipboardModule: NotchModule {
     public private(set) var items: [ClipboardService.Item] = []
     public private(set) var canUndo = false
     public var query = ""
+    /// Put the keyboard in the search field the next time the page appears.
+    @ObservationIgnored public var startsInSearch = false
+    @ObservationIgnored private var context: ModuleContext?
     @ObservationIgnored private var service: ClipboardService?
     @ObservationIgnored private var subscription: Int?
 
     public init() {}
 
     public func activate(context: ModuleContext) async throws {
+        self.context = context
         guard let service = context.acquire(ClipboardService.key) else { return }
         self.service = service
         subscription = service.changes.subscribe { [weak self] in self?.update($0) }
@@ -43,6 +49,7 @@ public final class ClipboardModule: NotchModule {
         if let subscription { service?.changes.unsubscribe(subscription) }
         subscription = nil
         service = nil
+        context = nil
         items = []
     }
 
@@ -58,7 +65,19 @@ public final class ClipboardModule: NotchModule {
     public func undo() { service?.undo() }
 
     public func perform(command id: String) async {
-        if id == "clear" { clear() }
+        switch id {
+        case "clear": clear()
+        case "json": report(service?.rewrite(tidyJSON) ?? false, "JSON tidied, ready to paste", "The clipboard isn't valid JSON")
+        case "plain": report(service?.rewrite { $0 } ?? false, "Plain text, ready to paste", "No text on the clipboard")
+        default: break
+        }
+    }
+
+    private func report(_ worked: Bool, _ success: String, _ failure: String) {
+        let text = worked ? success : failure
+        context?.publish(key: "report", content: ActivityContent(
+            leading: .symbol("doc.on.clipboard"), trailing: worked ? .symbol("checkmark", tint: .positive) : .symbol("xmark", tint: .warning),
+            accessibilityLabel: text, headline: text), priority: .high, lifetime: .transient(seconds: 2.5), requestsPeek: true)
     }
 
     private func update(_ new: [ClipboardService.Item]) {
@@ -71,6 +90,7 @@ public final class ClipboardModule: NotchModule {
 
 struct ClipboardView: View {
     @Bindable var module: ClipboardModule
+    @FocusState private var isSearching: Bool
 
     var body: some View {
         VStack(spacing: 6) {
@@ -78,6 +98,8 @@ struct ClipboardView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
                     TextField("Search", text: $module.query).textFieldStyle(.plain).font(.system(size: 12))
+                        .focused($isSearching)
+                        .onSubmit { if let first = module.filtered.first { module.copy(first) } }
                 }
                 .padding(.horizontal, 10)
                 .frame(height: 23)
@@ -96,6 +118,10 @@ struct ClipboardView: View {
                     }
                 }
             }
+        }
+        .onAppear {
+            isSearching = module.startsInSearch
+            module.startsInSearch = false
         }
     }
 }

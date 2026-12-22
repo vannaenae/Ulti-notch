@@ -46,6 +46,8 @@ struct SnapshotTests {
         let content = IslandContent()
         content.dropActions = [("Tray", "tray.and.arrow.down.fill"), ("AirDrop", "airplayaudio"), ("Convert", "arrow.triangle.2.circlepath"), ("Compress", "doc.zipper")]
             .map { DropAction(id: $0.0, title: $0.0, symbol: $0.1) { _ in } }
+        content.palette = [("Open localhost:3000", "my-app · node", "network"), ("Tidy JSON on the clipboard", "", "curlybraces"), ("Start 25-minute focus", "", "timer"), ("Mute or unmute the microphone", "", "mic.slash.fill")]
+            .map { PaletteItem(id: $0.0, title: $0.0, detail: $0.1, symbol: $0.2) {} }
         let power = BatteryModule()
         content.status = power.headerView()
         let player = media()
@@ -202,6 +204,24 @@ struct SnapshotTests {
                             NoteLine(.heading, "Next steps"), NoteLine(.bullet(level: 0), "Send the pricing page to Sam"), NoteLine(.bullet(level: 0), "Book the photographer")]
         try await snapshot("G-granola", state: .expanded, page: page(notes))
     }
+
+    @Test func agents() async throws {
+        let page = { (m: AgentsModule) in ModulePage(id: TimerModule.descriptor.id, title: "AI Coding", symbol: "terminal.fill", view: AnyView(AgentsView(module: m))) }
+        let new = AgentsModule()
+        new.tools = [.claude: false, .codex: false]
+        try await snapshot("H-agents-connect", state: .expanded, page: page(new))
+        let busy = AgentsModule()
+        _ = busy.board.handle(AgentEvent(tool: .codex, session: "1", name: "Stop", project: "landing-page"))
+        _ = busy.board.handle(AgentEvent(tool: .claude, session: "2", name: "PostToolUse", project: "api", toolName: "Bash", detail: "npm run lint"))
+        try await snapshot("I-agents", state: .expanded, page: page(busy))
+        let ask = AgentEvent(tool: .claude, session: "3", name: "PermissionRequest", project: "my-app", toolName: "Bash", detail: "git push origin main")
+        _ = busy.board.handle(ask, request: UUID())
+        try await snapshot("J-agents-ask", state: .expanded, page: page(busy))
+        let current = try #require(busy.currentRequest)
+        try await snapshot("K-agents-alert", state: .peek, activity: AgentsModule.asking(current.session, current.request), attention: true)
+    }
+
+    @Test func palette() async throws { try await snapshot("L-palette", state: .expanded, overlay: .palette) }
 
     @Test func timer() async throws {
         let page = { (m: TimerModule) in ModulePage(id: TimerModule.descriptor.id, title: "Timer", symbol: "timer", view: AnyView(TimerView(module: m))) }

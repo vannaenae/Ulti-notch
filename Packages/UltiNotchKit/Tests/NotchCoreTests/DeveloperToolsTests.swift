@@ -1,0 +1,133 @@
+import Foundation
+import Testing
+@testable import NotchCore
+
+@Suite("Developer tools")
+struct DeveloperToolsTests {
+    private func event(_ name: String, _ tool: String? = nil, _ detail: String = "", session: String = "s") -> AgentEvent {
+        AgentEvent(tool: .claude, session: session, name: name, project: "my-app", app: "com.apple.Terminal", toolName: tool, detail: detail)
+    }
+
+    @Test func aSessionFromStartToFinish() {
+        var board = AgentBoard()
+        let request = UUID()
+        #expect(board.handle(event("UserPromptSubmit")).isEmpty)
+        #expect(board.sessions.first?.status == .working)
+        #expect(board.handle(event("PermissionRequest", "Bash", "npm test"), request: request).isEmpty)
+        #expect(board.sessions.first?.status == .needsApproval)
+        board.close(request)
+        #expect(board.sessions.first?.status == .working)
+        _ = board.handle(event("Stop"))
+        #expect(board.sessions.first?.status == .done)
+        _ = board.handle(event("SessionEnd"))
+        #expect(board.sessions.isEmpty)
+    }
+
+    @Test func approvingInTheTerminalClearsOnlyThatRequest() {
+        var board = AgentBoard()
+        let a = UUID(), b = UUID()
+        _ = board.handle(event("PermissionRequest", "Bash", "one"), request: a)
+        _ = board.handle(event("PermissionRequest", "Bash", "two"), request: b)
+        #expect(board.handle(event("PostToolUse", "Read", "file")).isEmpty)
+        #expect(board.sessions[0].requests.map(\.id) == [a, b])
+        #expect(board.handle(event("PostToolUse", "Bash", "two")) == [b])
+        #expect(board.handle(event("Stop")) == [a])
+    }
+
+    @Test func questionsAreLeftToTheTerminal() {
+        var board = AgentBoard()
+        let request = UUID()
+        #expect(board.handle(event("PermissionRequest", "AskUserQuestion"), request: request) == [request])
+        #expect(board.sessions[0].status == .asking)
+        _ = board.handle(event("PostToolUse", "AskUserQuestion"))
+        #expect(board.sessions[0].status == .working)
+    }
+
+    @Test func escapeAndForgottenSessions() {
+        var board = AgentBoard()
+        _ = board.handle(event("UserPromptSubmit"), now: Date(timeIntervalSince1970: 0))
+        var idle = event("Notification")
+        idle.notification = "idle_prompt"
+        _ = board.handle(idle, now: Date(timeIntervalSince1970: 60))
+        #expect(board.sessions[0].status == .idle)
+        _ = board.handle(event("UserPromptSubmit", session: "new"), now: Date(timeIntervalSince1970: 30_000))
+        #expect(board.sessions.map(\.id) == ["new"])
+    }
+
+    @Test func seenOnlyInItsOwnApp() {
+        var board = AgentBoard()
+        _ = board.handle(event("PermissionRequest", "Bash", "x"), request: UUID())
+        board.markSeen(app: "com.apple.Safari")
+        #expect(!board.sessions[0].requests[0].isSeen)
+        board.markSeen(app: "com.apple.Terminal")
+        #expect(board.sessions[0].requests[0].isSeen)
+    }
+
+    @Test func readsHookInput() throws {
+        let json = #"{"session_id":"1","hook_event_name":"PermissionRequest","cwd":"/Users/me/my-app","tool_name":"Bash","tool_input":{"command":"rm -rf build","description":"Clean"}}"#
+        let event = try #require(AgentEvent(tool: .codex, app: "", json: Data(json.utf8)))
+        #expect(event.project == "my-app" && event.detail == "rm -rf build" && event.app == nil)
+        #expect(AgentEvent.describe(["file_path": "/a.txt", "new_string": "hi"]) == "/a.txt\nhi")
+        #expect(AgentEvent.describe(["b": 1, "a": "x/y"]) == #"{"a":"x/y","b":1}"#)
+        #expect(AgentEvent(tool: .claude, app: nil, json: Data("[]".utf8)) == nil)
+        for answer in [AgentAnswer.allow, .deny] {
+            #expect((try? JSONSerialization.jsonObject(with: Data(answer.reply.utf8))) != nil)
+        }
+    }
+
+    @Test func hooksKeepTheUsersSettings() throws {
+        let mine = Data(#"{"model":"opus","hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}"#.utf8)
+        let added = try AgentHooks.adding(.claude, to: mine, socket: "/tmp/it's here/a.sock")
+        #expect(AgentHooks.isInstalled(in: added) && !AgentHooks.isInstalled(in: mine))
+        #expect(try AgentHooks.adding(.claude, to: added, socket: "/tmp/it's here/a.sock") == added)
+        let before = try JSONSerialization.jsonObject(with: mine) as? NSDictionary
+        #expect(try JSONSerialization.jsonObject(with: AgentHooks.removing(from: added)) as? NSDictionary == before)
+        #expect(throws: AgentHooks.NotReadable.self) { try AgentHooks.adding(.claude, to: Data("{ // comment".utf8), socket: "") }
+        #expect(AgentHooks.isInstalled(in: try AgentHooks.adding(.codex, to: nil, socket: "/s")))
+    }
+
+    @Test func requestArrivesInPieces() {
+        let whole = Data("POST /claude HTTP/1.1\r\nHost: x\r\nX-App: com.apple.Terminal\r\nContent-Length: 5\r\n\r\nhello".utf8)
+        for n in 0..<whole.count { #expect(HookRequest(whole.prefix(n)) == nil) }
+        let request = HookRequest(whole)
+        #expect(request?.path == "/claude" && request?.app == "com.apple.Terminal" && request?.body == Data("hello".utf8))
+    }
+
+    @Test func paletteFindsThings() {
+        #expect(paletteRank("", title: "Anything", keywords: []) == 0)
+        #expect(paletteRank("st foc", title: "Start 25-minute focus", keywords: []) != nil)
+        #expect(paletteRank("pomo", title: "Start 25-minute focus", keywords: ["pomodoro"]) == 10)
+        #expect(paletteRank("xyz", title: "Start", keywords: ["go"]) == nil)
+        let title = paletteRank("clip", title: "Clipboard", keywords: []) ?? 99
+        #expect(title < paletteRank("clip", title: "Open Clipboard", keywords: []) ?? 0)
+    }
+
+    @Test func jsonKeepsOrderAndNumbers() {
+        #expect(tidyJSON(#"{"b":1.0,"a":[1,{"x":"a, {b}\" :"}],"e":{},"f":[]}"#) == """
+        {
+          "b": 1.0,
+          "a": [
+            1,
+            {
+              "x": "a, {b}\\" :"
+            }
+          ],
+          "e": {},
+          "f": []
+        }
+        """)
+        #expect(tidyJSON("{oops}") == nil && tidyJSON("hello") == nil)
+    }
+
+    @Test func serversTheUserStarted() {
+        let listening = "p10\ncnode\nf20\nn*:3000\nf21\nn[::1]:3000\np11\ncControlCenter\nf9\nn*:5000\np12\ncpython3\nf3\nn127.0.0.1:8000\n"
+        let folders = "p10\ncnode\nfcwd\nn/Users/me/my-app\np11\ncControlCenter\nfcwd\nn/\np12\ncpython3\nfcwd\nn/Users/me/api\n"
+        #expect(LocalServer.list(listening: listening, folders: folders).map { "\($0.port) \($0.command) \($0.project)" } == ["3000 node my-app", "8000 python3 api"])
+    }
+
+    @Test func shortcutLabels() {
+        #expect(Shortcut(49, [.option], "Space").label == "⌥Space")
+        #expect(Shortcut(9, [.command, .control, .option], "V").label == "⌃⌥⌘V")
+        #expect(!Shortcut(9, [.shift], "V").isUsable)
+    }
+}

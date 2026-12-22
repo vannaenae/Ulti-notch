@@ -1,0 +1,115 @@
+import Foundation
+import NotchCore
+import Testing
+@testable import Services
+
+/// Runs the very commands the app writes into a tool's settings, against the real listener.
+@Suite("Coding tools", .serialized)
+@MainActor
+struct AgentServiceTests {
+    private let home = URL(fileURLWithPath: "/tmp/un-\(UUID().uuidString.prefix(8))/it's home")
+
+    private func command(for event: String, in settings: Data) throws -> String {
+        let root = try #require(JSONSerialization.jsonObject(with: settings) as? [String: Any])
+        let groups = try #require((root["hooks"] as? [String: Any])?[event] as? [[String: Any]])
+        return try #require((groups.last?["hooks"] as? [[String: Any]])?.first?["command"] as? String)
+    }
+
+    private nonisolated func run(_ command: String, _ input: String) async -> (String, Int32) {
+        await Task.detached {
+            let process = Process(), out = Pipe(), stdin = Pipe()
+            process.executableURL = URL(fileURLWithPath: "/bin/sh")
+            process.arguments = ["-c", command]
+            process.environment = ["__CFBundleIdentifier": "com.example.terminal"]
+            process.standardOutput = out
+            process.standardInput = stdin
+            try? process.run()
+            try? stdin.fileHandleForWriting.write(contentsOf: Data(input.utf8))
+            try? stdin.fileHandleForWriting.close()
+            let data = out.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            return (String(decoding: data, as: UTF8.self), process.terminationStatus)
+        }.value
+    }
+
+    private func json(_ event: String, padding: Int = 0) -> String {
+        #"{"session_id":"s","hook_event_name":"\#(event)","cwd":"/x/my-app","tool_name":"Bash","tool_input":{"command":"ls"},"extra":"\#(String(repeating: "a", count: padding))"}"#
+    }
+
+    @Test func connectAskAnswerDisconnect() async throws {
+        try FileManager.default.createDirectory(at: home.appending(path: ".claude"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home.deletingLastPathComponent()) }
+        let file = home.appending(path: ".claude/settings.json")
+        try Data(#"{"model":"opus"}"#.utf8).write(to: file)
+        let service = AgentService(folder: home.appending(path: "s"), home: home)
+        #expect(service.isInstalled(.claude) && !service.isInstalled(.codex) && !service.isConnected(.claude))
+        try service.setConnected(true, .claude)
+        #expect(service.isConnected(.claude))
+        let settings = try Data(contentsOf: file)
+        let ask = try command(for: "PermissionRequest", in: settings), stop = try command(for: "Stop", in: settings)
+
+        // App not running: silent, quick, and never an error.
+        #expect(await run(ask, json("PermissionRequest")) == ("", 0))
+
+        var heard: [AgentEvent] = []
+        var answer = AgentAnswer.allow
+        service.messages.subscribe { message in
+            guard case .event(let event, let request) = message else { return }
+            heard.append(event)
+            if let request { service.answer(request, answer) }
+        }
+        service.start()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(await run(ask, json("PermissionRequest")) == (AgentAnswer.allow.reply, 0))
+        answer = .deny
+        #expect(await run(ask, json("PermissionRequest")) == (AgentAnswer.deny.reply, 0))
+        #expect(await run(stop, json("Stop", padding: 3_000_000)) == ("", 0))
+        #expect(heard.map(\.name) == ["PermissionRequest", "PermissionRequest", "Stop"])
+        #expect(heard.first?.app == "com.example.terminal" && heard.first?.detail == "ls")
+        service.stop()
+
+        try service.setConnected(false, .claude)
+        #expect(!service.isConnected(.claude))
+        #expect(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: String] == ["model": "opus"])
+        #expect(try Data(contentsOf: file.appendingPathExtension("before-ulti-notch")) == Data(#"{"model":"opus"}"#.utf8))
+    }
+
+    @Test func noticesWhenTheToolStopsWaiting() async throws {
+        try FileManager.default.createDirectory(at: home.appending(path: ".codex"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home.deletingLastPathComponent()) }
+        let service = AgentService(folder: home.appending(path: "s"), home: home)
+        try service.setConnected(true, .codex)
+        let ask = try command(for: "PermissionRequest", in: Data(contentsOf: home.appending(path: ".codex/hooks.json")))
+        var asked: UUID?, hungUp: UUID?
+        service.messages.subscribe {
+            switch $0 {
+            case .event(_, let request): asked = request
+            case .hungUp(let request): hungUp = request
+            }
+        }
+        service.start()
+        defer { service.stop() }
+        try await Task.sleep(for: .milliseconds(300))
+        _ = await run(ask.replacingOccurrences(of: "-m 60", with: "-m 1"), json("PermissionRequest"))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(asked != nil && asked == hungUp)
+    }
+
+    @Test func findsARealServer() async throws {
+        let folder = home.appending(path: "my-site")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home.deletingLastPathComponent()) }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/nc")
+        process.arguments = ["-l", "127.0.0.1", "48213"]
+        process.currentDirectoryURL = folder
+        try process.run()
+        defer { process.terminate() }
+        try await Task.sleep(for: .milliseconds(500))
+        let server = try #require(await LocalServers.list().first { $0.port == 48213 })
+        #expect(server.project == "my-site" && server.command == "nc")
+        await LocalServers.stop(server)
+        process.waitUntilExit()
+        #expect(process.terminationReason == .uncaughtSignal)
+    }
+}

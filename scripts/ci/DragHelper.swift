@@ -1,6 +1,7 @@
 // CI only. "window": shows a window whose body drags a file, and prints its frame when it
 // moves. "drag x1 y1 viaX viaY x2 y2 hold": drags
 // the real mouse, by way of the notch. "move x y". "key n": media key.
+// "press code modifiers": an ordinary key. "type text".
 // Mouse coordinates have their origin at the top-left of the main screen.
 import AppKit
 
@@ -74,6 +75,24 @@ case "key":
         NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
                            subtype: 8, data1: (Int(args[2])! << 16) | (state << 8), data2: -1)?.cgEvent?.post(tap: .cghidEventTap)
         usleep(60_000)
+    }
+case "press": // press <keycode> <none|option|control-option>
+    let flags: CGEventFlags = args[3] == "option" ? .maskAlternate : args[3] == "control-option" ? [.maskAlternate, .maskControl] : []
+    for down in [true, false] {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(args[2])!, keyDown: down)
+        event?.flags = flags
+        event?.post(tap: .cghidEventTap)
+        usleep(60_000)
+    }
+case "type":
+    for c in args[2].utf16 {
+        for down in [true, false] {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
+            event?.keyboardSetUnicodeString(stringLength: 1, unicodeString: [c])
+            event?.flags = []
+            event?.post(tap: .cghidEventTap)
+            usleep(20_000)
+        }
     }
 default: exit(1)
 }

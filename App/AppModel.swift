@@ -15,6 +15,7 @@ final class AppModel {
         CalendarModule.registration,
         ShelfModule.registration,
         ClipboardModule.registration,
+        AgentsModule.registration,
         GranolaModule.registration,
         TimerModule.registration,
         MirrorModule.registration,
@@ -30,11 +31,12 @@ final class AppModel {
     /// Switched on but waiting for the user to allow Accessibility.
     private(set) var waiting: Set<ModuleID> = []
     let preferences = IslandPreferences()
+    let shortcuts = ShortcutStore()
     @ObservationIgnored let updater = Updater()
     @ObservationIgnored let host: ModuleHost
     @ObservationIgnored let content = IslandContent()
     @ObservationIgnored private(set) lazy var windows = AppWindows(model: self)
-    @ObservationIgnored private var displays: DisplayManager?
+    @ObservationIgnored private(set) var displays: DisplayManager?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var accessibilityTask: Task<Void, Never>?
 
@@ -51,6 +53,7 @@ final class AppModel {
         services.register(DownloadService.key) { DownloadService() }
         services.register(MicService.key) { MicService() }
         services.register(GranolaService.key) { GranolaService() }
+        services.register(AgentService.key) { AgentService() }
         host = ModuleHost(services: services)
         for registration in registrations {
             // First-party descriptors are validated by unit tests; a failure here is a programmer error.
@@ -61,6 +64,15 @@ final class AppModel {
             (self?.host.instance(of: activity.id.module) as? any NotchModule)?.compactView(for: activity, side: side)
         }
         content.openSettings = { [weak self] in self?.windows.showSettings() }
+        content.urgentPage = { [weak self] in
+            self?.module(AgentsModule.self, AgentsModule.descriptor.id)?.needsAnswer == true ? AgentsModule.descriptor.id : nil
+        }
+        shortcuts.perform = { [weak self] in self?.perform($0) }
+        shortcuts.isAvailable = { [weak self] in self?.isAvailable($0) ?? false }
+        shortcuts.openPage = { [weak self] index in
+            guard let self, content.pages.indices.contains(index) else { return }
+            displays?.toggle(page: content.pages[index].id)
+        }
         preferences.onChange = { [weak self] in self?.displays?.preferencesChanged() }
     }
 
@@ -71,6 +83,7 @@ final class AppModel {
         for descriptor in descriptors where isOnInSettings(descriptor) {
             await apply(true, descriptor.id)
         }
+        shortcuts.apply()
         if !UserDefaults.standard.bool(forKey: "welcomeShown") { windows.showWelcome() }
     }
 
@@ -84,6 +97,7 @@ final class AppModel {
     func setEnabled(_ on: Bool, _ id: ModuleID) async {
         UserDefaults.standard.set(on, forKey: Self.key(id))
         await apply(on, id)
+        shortcuts.apply()
         waiting.remove(id)
         let needsAccessibility = host.descriptors.first { $0.id == id }?.permissions.contains { $0.kind == .accessibility && $0.isRequired } ?? false
         guard on, needsAccessibility, !enabled.contains(id) else { return }
@@ -102,6 +116,7 @@ final class AppModel {
                 guard !Task.isCancelled else { return }
                 guard HUDService.isTrusted else { continue }
                 for id in self?.waiting ?? [] { await self?.apply(true, id) }
+                self?.shortcuts.apply()
                 break
             }
             self?.waiting = []
