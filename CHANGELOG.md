@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### Added
 - Shuffle button for Spotify and Music. macOS asks once for permission to control the player.
 - Like button for Spotify. Needs connecting once in Settings with your own Spotify developer app (Premium).
+- Automatic updates no longer wait for an Apple certificate, only for an update key (`scripts/setup-updates.sh`).
 
 ### Changed
 - On screens without a notch, artwork and sound bars sit at the edges of a notch-sized island.

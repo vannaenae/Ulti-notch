@@ -70,3 +70,6 @@ jobs:
             -derivedDataPath build -destination 'platform=macOS' -quiet build
       - name: Launch check
         run: scripts/ci/launch-check.sh "build/Build/Products/Release/Ulti Notch.app"
+      - name: Update check
+        if: always()
+        run: scripts/ci/update-check.sh "build/Build/Products/Release/Ulti Notch.app"
