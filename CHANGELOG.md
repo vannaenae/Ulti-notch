@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Fixed
+- 0.3.0-preview.1 could quit as soon as it opened: macOS refused to load the updater in a build without a Developer ID.
+
+## [0.3.0-preview.1] - 2026-12-22
+
 ### Added
 - Window Snap: drag a window to the notch and let go on a layout (halves, thirds, wide, quarters, full), with a preview of where it will land. Off by default; needs Accessibility.
 - Drop actions: hold a file over the notch and choose Tray, AirDrop, Convert or Compress.

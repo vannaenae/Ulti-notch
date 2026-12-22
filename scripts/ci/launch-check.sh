@@ -9,6 +9,10 @@ run() { "$BIN" "$@" > app.log 2>&1 & pid=$!; sleep 6; kill -0 $pid || { cat app.
 stop() { kill $pid; wait $pid 2>/dev/null; sleep 1; }
 
 codesign --verify --strict "$APP" || fail "bad signature"
+# These test Macs may not enforce this, but people's Macs do: hardened without a team can't load Sparkle.
+csrutil status
+flags=$(codesign -dv "$APP" 2>&1 | grep -E '^(CodeDirectory|TeamIdentifier)'); echo "$flags"
+grep -q 'flags=.*runtime' <<<"$flags" && grep -q 'TeamIdentifier=not set' <<<"$flags" && fail "would quit at launch on a normal Mac: hardened runtime without a Developer ID"
 osascript -e 'tell application "System Events" to tell every desktop to set picture to "/System/Library/Desktop Pictures/Solid Colors/Teal.png"' || true
 
 # A player to follow.
