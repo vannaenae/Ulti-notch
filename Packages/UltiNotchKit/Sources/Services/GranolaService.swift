@@ -290,7 +290,7 @@ final class SignInCallback {
 
 /// One item in the login Keychain.
 private enum TokenStore {
-    private static let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "Ulti Notch", kSecAttrAccount: "Granola"]
+    private static var query: [CFString: Any] { [kSecClass: kSecClassGenericPassword, kSecAttrService: "Ulti Notch", kSecAttrAccount: "Granola"] }
 
     static func load() -> Data? {
         var result: CFTypeRef?
