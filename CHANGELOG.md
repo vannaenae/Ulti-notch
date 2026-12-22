@@ -10,6 +10,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - File conversion: images to JPG, PNG or HEIC, video to MP4 or audio, sound to M4A. Originals are never changed.
 - Synced lyrics beside the player. Off by default; looks songs up on lrclib.net.
 - Lock screen player (experimental, off by default; uses private macOS calls).
+- Headphones: AirPods and other Bluetooth headphones show their name and battery when they connect.
+- Downloads: a progress ring while browsers or AirDrop save to Downloads. Off by default.
+- Microphone: shows when an app is using it, with a mute button that works in every call app.
+- Automatic updates (Sparkle), active once releases are signed.
 - CI drives a real mouse against the built app.
 
 ## [0.2.0-preview.3] - 2026-12-22

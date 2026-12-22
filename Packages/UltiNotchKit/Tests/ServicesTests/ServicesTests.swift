@@ -25,6 +25,18 @@ struct ServicesTests {
         #expect(buffer.append(Data("}\n".utf8)) == [Data("{}".utf8)])
     }
 
+    @Test func headphoneBatteryIsTheLowerBud() {
+        let json = Data(#"{"SPBluetoothDataType":[{"device_connected":[{"Mouse":{"device_batteryLevelMain":"10%"}},{"AirPods Pro":{"device_batteryLevelLeft":"80%","device_batteryLevelRight":"74%","device_batteryLevelCase":"30%"}}]}]}"#.utf8)
+        #expect(HeadphonesService.parseBattery(json, name: "AirPods Pro") == 0.74)
+        #expect(HeadphonesService.parseBattery(json, name: "Other") == nil)
+        #expect(HeadphonesService.parseBattery(Data(), name: "AirPods Pro") == nil)
+    }
+
+    @Test func downloadNames() {
+        #expect(DownloadService.displayName(URL(fileURLWithPath: "/d/film.mp4.crdownload")) == "film.mp4")
+        #expect(DownloadService.displayName(URL(fileURLWithPath: "/d/notes.pdf")) == "notes.pdf")
+    }
+
     @Test func batteryDescription() {
         let s = PowerService.parse([
             kIOPSCurrentCapacityKey: 42,

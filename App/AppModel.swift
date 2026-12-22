@@ -20,6 +20,9 @@ final class AppModel {
         HUDModule.registration,
         WindowSnapModule.registration,
         LockScreenModule.registration,
+        HeadphonesModule.registration,
+        DownloadsModule.registration,
+        MicModule.registration,
         BatteryModule.registration,
     ]
     private(set) var enabled: Set<ModuleID> = []
@@ -43,6 +46,9 @@ final class AppModel {
         services.register(CalendarService.key) { CalendarService() }
         services.register(HUDService.key) { HUDService() }
         services.register(WindowService.key) { WindowService() }
+        services.register(HeadphonesService.key) { HeadphonesService() }
+        services.register(DownloadService.key) { DownloadService() }
+        services.register(MicService.key) { MicService() }
         host = ModuleHost(services: services)
         for registration in registrations {
             // First-party descriptors are validated by unit tests; a failure here is a programmer error.
@@ -123,7 +129,9 @@ final class AppModel {
                                     scrollsSideways: [ShelfModule.descriptor.id, ClipboardModule.descriptor.id].contains(descriptor.id)))
         }
         content.pages = pages
-        content.status = module(BatteryModule.self, BatteryModule.descriptor.id)?.headerView()
+        let mic = module(MicModule.self, MicModule.descriptor.id)?.headerView()
+        let battery = module(BatteryModule.self, BatteryModule.descriptor.id)?.headerView()
+        content.status = AnyView(HStack(spacing: 2) { mic; battery })
 
         // Files dropped on the island go to the File Tray, when it's on.
         if let shelf = module(ShelfModule.self, ShelfModule.descriptor.id) {

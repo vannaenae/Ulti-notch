@@ -147,6 +147,12 @@ struct SnapshotTests {
         try await snapshot("4-meeting", state: .peek, activity: ActivityContent(leading: .symbol("video.fill", tint: .positive), trailing: .countdown(to: Date().addingTimeInterval(272), tint: .positive), accessibilityLabel: ""))
     }
 
+    @Test func arrivals() async throws {
+        try await snapshot("D-headphones", state: .peek, activity: HeadphonesModule.content(for: .init(name: "AirPods Pro", battery: 0.82)), attention: true)
+        try await snapshot("E-download", state: .peek, activity: ActivityContent(leading: .symbol("arrow.down.circle.fill"), trailing: .progress(0.6), accessibilityLabel: ""))
+        try await snapshot("F-mic-muted", state: .peek, activity: MicModule.content(for: .init(isLive: true, isMuted: true)))
+    }
+
     @Test func dragging() async throws {
         try await snapshot("A-drop-actions", state: .expanded, overlay: .drop)
         try await snapshot("B-window-snap", state: .expanded, overlay: .snap)

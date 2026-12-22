@@ -43,7 +43,7 @@ W=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.screens.js[0].
 echo "screen width $W"
 mkdir -p files; sips -s format png "$APP/Contents/Resources/AppIcon.icns" --out files/photo.png >/dev/null; FILE="$PWD/files/photo.png"
 defaults delete $ID shelf.items 2>/dev/null
-run -welcomeShown YES -module.app.ultinotch.snap.enabled YES -module.app.ultinotch.hud.enabled YES
+run -welcomeShown YES -module.app.ultinotch.snap.enabled YES -module.app.ultinotch.hud.enabled YES -module.app.ultinotch.downloads.enabled YES
 ./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; cat window.log
 read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 
@@ -66,6 +66,10 @@ read -r _ X2 _ W2 _ < <(grep '^frame' window.log | tail -1)
 [ "$X2" -le 1 ] && [ $((W2 - C)) -le 2 ] && [ $((C - W2)) -le 2 ] && echo "PASS window snap" || bad="$bad snap"
 
 echo "== volume key"; ./drag key 0; sleep 0.5; shot volume
+
+echo "== a download"
+swiftc -swift-version 5 -o download "$(dirname "$0")/FakeDownload.swift" || fail "fake download"
+./download & sleep 4; shot download; wait $!; sleep 1; shot downloaded
 kill $helper; stop
 echo "== lyrics service"
 curl -s -m 15 -A UltiNotch 'https://lrclib.net/api/get?track_name=Bohemian%20Rhapsody&artist_name=Queen&album_name=A%20Night%20at%20the%20Opera&duration=354' | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS lyrics service, synced lines:", (d.get("syncedLyrics") or "").count("["))' || echo "lyrics service did not answer"
