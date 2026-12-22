@@ -26,7 +26,7 @@ final class AppModel {
         DownloadsModule.registration,
         MicModule.registration,
         BatteryModule.registration,
-    ].filter { !Edition.isAppStore || !Self.notInAppStore.contains($0.descriptor.id) }
+    ].filter { !Edition.isAppStore || !AppModel.notInAppStore.contains($0.descriptor.id) }
 
     /// The sandbox or App Review rules out all but Granola, which waits for a demo account to
     /// give the reviewer.
