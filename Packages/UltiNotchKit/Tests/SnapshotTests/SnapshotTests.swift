@@ -42,11 +42,20 @@ struct SnapshotTests {
     }
 
     private func snapshot(_ name: String, state: IslandState, activity: ActivityContent? = nil, page: ModulePage? = nil,
-                          attention: Bool = false, compact: MediaModule? = nil, style: IslandPreferences.Style = .black) async throws {
+                          attention: Bool = false, overlay: IslandModel.Overlay = .none, showsLyrics: Bool = false, compact: MediaModule? = nil, style: IslandPreferences.Style = .black) async throws {
         let content = IslandContent()
+        content.dropActions = [("Tray", "tray.and.arrow.down.fill"), ("AirDrop", "airplayaudio"), ("Convert", "arrow.triangle.2.circlepath"), ("Compress", "doc.zipper")]
+            .map { DropAction(id: $0.0, title: $0.0, symbol: $0.1) { _ in } }
         let power = BatteryModule()
         content.status = power.headerView()
-        let home = ModulePage(id: "a.b.home", title: "Home", symbol: "house.fill", view: AnyView(HomeView(media: media(), calendar: calendar())))
+        let player = media()
+        let savedLyrics = player.showsLyrics
+        if showsLyrics {
+            player.showsLyrics = true
+            player.setLyrics([(70, "Headlights on the water"), (80, "Midnight drive, no destination"), (90, "Every street a new conversation"), (99, "Stay a while"), (105, "Stay a while")].map { LyricLine(time: $0.0, text: $0.1) })
+        }
+        defer { player.showsLyrics = savedLyrics }
+        let home = ModulePage(id: "a.b.home", title: "Home", symbol: "house.fill", view: AnyView(HomeView(media: player, calendar: calendar())))
         content.pages = [home,
             ModulePage(id: ShelfModule.descriptor.id, title: "Tray", symbol: "tray.full", view: AnyView(ShelfView(module: ShelfModule()))),
             ModulePage(id: ClipboardModule.descriptor.id, title: "Clipboard", symbol: "doc.on.clipboard", view: AnyView(EmptyView())),
@@ -64,6 +73,11 @@ struct SnapshotTests {
         let model = IslandModel(display: display)
         model.state = state
         model.isAttention = attention
+        model.overlay = overlay
+        if overlay == .snap {
+            model.snapTile = 0
+            model.snapZone = SnapLayout.all[0].zones[0]
+        }
         model.pageID = page?.id
         let frame = model.windowFrame
         let view = ZStack(alignment: .top) {
@@ -106,6 +120,13 @@ struct SnapshotTests {
         try await snapshot("3-volume", state: .peek, activity: ActivityContent(leading: .symbol("speaker.wave.2.fill"), trailing: .level(0.6), accessibilityLabel: ""))
         try await snapshot("4-meeting", state: .peek, activity: ActivityContent(leading: .symbol("video.fill", tint: .positive), trailing: .countdown(to: Date().addingTimeInterval(272), tint: .positive), accessibilityLabel: ""))
     }
+
+    @Test func dragging() async throws {
+        try await snapshot("A-drop-actions", state: .expanded, overlay: .drop)
+        try await snapshot("B-window-snap", state: .expanded, overlay: .snap)
+    }
+
+    @Test func lyrics() async throws { try await snapshot("C-lyrics", state: .expanded, showsLyrics: true) }
 
     @Test func home() async throws { try await snapshot("5-home", state: .expanded) }
 

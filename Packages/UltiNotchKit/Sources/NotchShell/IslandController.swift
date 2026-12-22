@@ -26,6 +26,9 @@ extension NSScreen {
 @MainActor
 final class IslandController {
     private let panel: IslandPanel
+    private let displayID: CGDirectDisplayID
+    private let snapPreview = SnapPreview()
+    private var isSnapping = false
     private let model: IslandModel
     private let content: IslandContent
     private let preferences: IslandPreferences
@@ -42,6 +45,7 @@ final class IslandController {
     private var announced: LiveActivity?
 
     init(screen: NSScreen, content: IslandContent, preferences: IslandPreferences) {
+        displayID = screen.displayID
         self.content = content
         self.preferences = preferences
         model = IslandModel(display: DisplayGeometry(screen))
@@ -106,6 +110,7 @@ final class IslandController {
         monitors = []
         timers.values.forEach { $0.cancel() }
         timers = [:]
+        snapPreview.hide()
         panel.orderOut(nil)
     }
 
@@ -167,8 +172,14 @@ final class IslandController {
             if let monitor { monitors.append(monitor) }
         }
         onGlobal(.mouseMoved) { $0.pointerMoved() }
-        onGlobal(.leftMouseDragged) { $0.fileDragMoved() }
-        onGlobal(.leftMouseUp) { $0.fileDragEnded() }
+        onGlobal(.leftMouseDragged) {
+            $0.fileDragMoved()
+            $0.windowDragMoved()
+        }
+        onGlobal(.leftMouseUp) {
+            $0.fileDragEnded()
+            $0.windowDragEnded()
+        }
         onGlobal(.leftMouseDown) {
             $0.dragBaseline = NSPasteboard(name: .drag).changeCount
             $0.send(.clickedOutside)
@@ -225,8 +236,62 @@ final class IslandController {
         }
     }
 
+    /// Offers window layouts while a window is held under the notch.
+    private func windowDragMoved() {
+        guard let isDraggingWindow = content.isDraggingWindow, !isFileDragNear else { return }
+        let mouse = NSEvent.mouseLocation
+        let frame = model.islandFrame(for: content)
+        let near = frame.insetBy(dx: isSnapping ? -30 : -60, dy: isSnapping ? -30 : -36).contains(mouse)
+        guard near else {
+            if isSnapping { endSnapping() }
+            return
+        }
+        guard isSnapping || isDraggingWindow() else { return }
+        if !isSnapping {
+            isSnapping = true
+            model.overlay = .snap
+            send(.dragEntered)
+        }
+        let point = CGPoint(x: mouse.x - frame.minX, y: frame.maxY - mouse.y)
+        let area = model.snapArea(islandSize: frame.size)
+        let zone = SnapPicker.zone(at: point, in: area)
+        model.snapZone = zone
+        model.snapTile = zone == nil ? nil : SnapLayout.all.indices.first {
+            SnapPicker.tileFrame($0, in: area).insetBy(dx: -6, dy: -12).contains(point)
+        }
+        if let zone, let screen = NSScreen.screens.first(where: { $0.displayID == displayID }) {
+            snapPreview.show(snappedFrame(zone: zone, usable: screen.visibleFrame))
+        } else {
+            snapPreview.hide()
+        }
+    }
+
+    private func windowDragEnded() {
+        defer { content.windowDragEnded?() }
+        guard isSnapping else { return }
+        if let zone = model.snapZone, let screen = NSScreen.screens.first(where: { $0.displayID == displayID }) {
+            content.snapWindow?(snappedFrame(zone: zone, usable: screen.visibleFrame))
+        }
+        endSnapping()
+    }
+
+    private func endSnapping() {
+        isSnapping = false
+        model.snapZone = nil
+        model.snapTile = nil
+        snapPreview.hide()
+        send(.dragExited)
+        // Close straight away; keep the pictures up while it shrinks.
+        send(.escapePressed)
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(350))
+            if self?.isSnapping == false, self?.isFileDragNear == false { self?.model.overlay = .none }
+        }
+    }
+
     private func dragChanged() {
         let active = isFileDragNear || isDropTargeted
+        if !isSnapping { model.overlay = active && !content.dropActions.isEmpty ? .drop : .none }
         if active { panel.ignoresMouseEvents = false }
         if active, let page = content.dropPageID { model.pageID = page }
         withAnimation(.easeOut(duration: 0.15)) { model.isDropTarget = isDropTargeted && content.onFileDrop != nil }

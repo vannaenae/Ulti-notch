@@ -95,7 +95,7 @@ private struct FeatureSettings: View {
     }
 
     private func detail(_ descriptor: ModuleDescriptor) -> String {
-        if descriptor.id == HUDModule.descriptor.id, model.isWaitingForAccessibility {
+        if model.waiting.contains(descriptor.id) {
             return "Waiting: allow Ulti Notch in System Settings → Privacy & Security → Accessibility."
         }
         return descriptor.summary

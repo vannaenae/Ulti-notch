@@ -33,4 +33,37 @@ run -welcomeShown YES -demoOpen YES; shot open; stop
 run -welcomeShown YES -demoOpen YES -island.style glass; shot glass; stop
 run -welcomeShown NO; shot welcome; stop
 run -welcomeShown YES -demoSettings YES; shot settings; stop
+run -welcomeShown YES -module.app.ultinotch.lockscreen.enabled YES -demoLockScreen YES; sleep 1; shot lockcard; stop
+
+# --- A real mouse on the real app ---
+ID=io.github.vannaenae.UltiNotch
+swiftc -swift-version 5 -o drag "$(dirname "$0")/DragHelper.swift" || fail "drag helper"
+W=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.screens.js[0].frame.size.width'); C=$((${W%.*} / 2))
+echo "screen width $W"
+mkdir -p files; sips -s format png "$APP/Contents/Resources/AppIcon.icns" --out files/photo.png >/dev/null; FILE="$PWD/files/photo.png"
+defaults delete $ID shelf.items 2>/dev/null
+run -welcomeShown YES -module.app.ultinotch.snap.enabled YES -module.app.ultinotch.hud.enabled YES
+./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; cat window.log
+read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
+
+echo "== hover"; ./drag move $C 6; sleep 1; shot hover; ./drag move $C 600; sleep 1
+
+echo "== drop a file on Tray"
+./drag drag $((X+200)) $((Y+150)) $((C-163)) 85 3 & sleep 3.5; shot filedrag; wait $!; sleep 1.5
+defaults read $ID shelf.items; tail -1 window.log
+defaults read $ID shelf.items 2>/dev/null | grep -q photo.png && echo "PASS file tray" || echo "::error::FAIL file tray"
+
+echo "== drop a file on Convert"
+./drag drag $((X+200)) $((Y+150)) $((C+54)) 85 1; sleep 1.2; shot convert; ./drag move $C 600; sleep 1
+
+echo "== snap a window to the left half"
+./drag drag $((X+200)) $((Y+12)) $((C-190)) 89 3 & sleep 3.5; shot snapping; wait $!; sleep 1.5
+grep '^frame' window.log | tail -2; shot snapped
+read -r _ X2 _ W2 _ < <(grep '^frame' window.log | tail -1)
+[ "$X2" -le 1 ] && [ $((W2 - C)) -le 2 ] && [ $((C - W2)) -le 2 ] && echo "PASS window snap" || echo "::error::FAIL window snap"
+
+echo "== volume key"; ./drag key 0; sleep 0.5; shot volume
+kill $helper; stop
+echo "== lyrics service"
+curl -s -m 15 -A UltiNotch 'https://lrclib.net/api/get?track_name=Bohemian%20Rhapsody&artist_name=Queen&album_name=A%20Night%20at%20the%20Opera&duration=354' | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS lyrics service, synced lines:", (d.get("syncedLyrics") or "").count("["))' || echo "lyrics service did not answer"
 kill $player

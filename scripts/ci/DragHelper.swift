@@ -1,0 +1,66 @@
+// CI only. "window": shows a window whose body drags a file, and prints its frame when it
+// moves. "drag x1 y1 x2 y2 hold": drags the real mouse. "move x y". "key n": media key.
+// Mouse coordinates have their origin at the top-left of the main screen.
+import AppKit
+
+setvbuf(stdout, nil, _IOLBF, 0)
+let args = CommandLine.arguments
+
+func post(_ type: CGEventType, _ p: CGPoint) {
+    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
+    usleep(15_000)
+}
+
+final class DragView: NSView, NSDraggingSource {
+    let file = URL(fileURLWithPath: args.count > 2 ? args[2] : "/etc/hosts")
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseDragged(with event: NSEvent) {
+        let item = NSDraggingItem(pasteboardWriter: file as NSURL)
+        item.setDraggingFrame(CGRect(x: 0, y: 0, width: 48, height: 48), contents: NSWorkspace.shared.icon(forFile: file.path))
+        beginDraggingSession(with: [item], event: event, source: self)
+    }
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
+    func draggingSession(_ session: NSDraggingSession, endedAt p: NSPoint, operation: NSDragOperation) { print("drag ended operation=\(operation.rawValue)") }
+}
+
+switch args[1] {
+case "window":
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    let top = NSScreen.screens[0].frame.maxY
+    let window = NSWindow(contentRect: CGRect(x: 120, y: top - 620, width: 420, height: 260), styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
+    window.title = "Drag me"
+    window.contentView = DragView()
+    window.makeKeyAndOrderFront(nil)
+    app.activate(ignoringOtherApps: true)
+    var last = CGRect.zero
+    Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { _ in
+        guard window.frame != last else { return }
+        last = window.frame
+        print("frame \(Int(last.minX)) \(Int(top - last.maxY)) \(Int(last.width)) \(Int(last.height))")
+    }
+    app.run()
+case "drag":
+    let n = args[2...6].map { Double($0)! }
+    let a = CGPoint(x: n[0], y: n[1]), b = CGPoint(x: n[2], y: n[3])
+    post(.mouseMoved, a)
+    usleep(200_000)
+    post(.leftMouseDown, a)
+    usleep(100_000)
+    for i in 1...60 {
+        let t = Double(i) / 60
+        post(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
+    }
+    // Keep nudging while held: real hands are never perfectly still.
+    for i in 0..<Int(n[4] * 20) { post(.leftMouseDragged, CGPoint(x: b.x + Double(i % 2), y: b.y)); usleep(35_000) }
+    post(.leftMouseUp, b)
+case "move":
+    for i in 1...20 { post(.mouseMoved, CGPoint(x: Double(args[2])!, y: Double(args[3])! + Double(20 - i) * 8)) }
+case "key":
+    for state in [0x0A, 0x0B] {
+        NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                           subtype: 8, data1: (Int(args[2])! << 16) | (state << 8), data2: -1)?.cgEvent?.post(tap: .cghidEventTap)
+        usleep(60_000)
+    }
+default: exit(1)
+}

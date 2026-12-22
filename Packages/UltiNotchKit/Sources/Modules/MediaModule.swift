@@ -32,6 +32,20 @@ public final class MediaModule: NotchModule {
     /// Settings key: show the title under the notch when the song changes. Off by default.
     public static let announceKey = "media.announceSongs"
 
+    /// Settings key: synced lyrics from lrclib.net. Off until the user turns it on, because
+    /// it sends the song's title and artist to that site.
+    public static let lyricsKey = "media.lyrics"
+
+    public private(set) var lyrics: [LyricLine] = []
+    public private(set) var isLoadingLyrics = false
+    public var showsLyrics = UserDefaults.standard.bool(forKey: lyricsKey) {
+        didSet {
+            UserDefaults.standard.set(showsLyrics, forKey: Self.lyricsKey)
+            loadLyrics()
+        }
+    }
+    @ObservationIgnored private var lyricsTask: Task<Void, Never>?
+
     public private(set) var track: MediaTrack?
     public private(set) var artwork: NSImage?
     public private(set) var accent: Color = .white
@@ -78,6 +92,7 @@ public final class MediaModule: NotchModule {
             artwork = new?.artwork.flatMap(NSImage.init(data:))
             accent = artwork.flatMap(ArtworkTools.accent) ?? .white
         }
+        if new?.isSameSong(as: old) != true { loadLyrics() }
         pauseTask?.cancel()
         guard let context else { return }
         guard let new else { return hide() }
@@ -94,6 +109,27 @@ public final class MediaModule: NotchModule {
                 self?.hide()
             }
         }
+    }
+
+    private func loadLyrics() {
+        lyricsTask?.cancel()
+        lyrics = []
+        isLoadingLyrics = false
+        guard showsLyrics, let track else { return }
+        isLoadingLyrics = true
+        lyricsTask = Task { [weak self] in
+            // Skipping through songs shouldn't look up each one.
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            let found = await LyricsFetcher.fetch(track)
+            guard !Task.isCancelled else { return }
+            self?.setLyrics(found)
+        }
+    }
+
+    func setLyrics(_ lines: [LyricLine]) {
+        lyrics = lines
+        isLoadingLyrics = false
     }
 
     private func hide() {
@@ -178,11 +214,16 @@ struct MediaView: View {
                     Spacer(minLength: 2)
                     ScrubBar(track: track, tint: module.accent) { module.send(.seek($0)) }
                     HStack(spacing: 8) {
+                        Color.clear.frame(width: 23, height: 1)
                         Spacer()
                         IslandButton("backward.fill", label: "Previous", size: 11) { module.send(.previous) }
                         IslandButton(track.isPlaying ? "pause.fill" : "play.fill", label: track.isPlaying ? "Pause" : "Play", size: 14) { module.send(.playPause) }
                         IslandButton("forward.fill", label: "Next", size: 11) { module.send(.next) }
                         Spacer()
+                        IslandButton(module.showsLyrics ? "quote.bubble.fill" : "quote.bubble",
+                                     label: module.showsLyrics ? "Hide lyrics" : "Show lyrics (looks the song up on lrclib.net)", size: 11) {
+                            module.showsLyrics.toggle()
+                        }
                     }
                 }
                 .frame(height: 88)

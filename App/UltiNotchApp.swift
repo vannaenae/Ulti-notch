@@ -25,6 +25,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await model.start()
             // `--args -demoOpen YES` opens the island at launch, for screenshots.
             if UserDefaults.standard.bool(forKey: "demoOpen") { model.openIsland() }
+            if UserDefaults.standard.bool(forKey: "demoLockScreen") {
+                try? await Task.sleep(for: .seconds(2))
+                model.demoLockScreen()
+            }
             if UserDefaults.standard.bool(forKey: "demoSettings") { model.windows.showSettings() }
         }
     }

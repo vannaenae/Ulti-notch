@@ -11,6 +11,11 @@ final class IslandModel {
     /// Pointer rests on the closed island: it swells slightly to say "I'm clickable".
     var isHinting = false
     var isDropTarget = false
+    /// What replaces the page while something is dragged to the island.
+    enum Overlay { case none, drop, snap }
+    var overlay = Overlay.none
+    var snapTile: Int?
+    var snapZone: CGRect?
     var display: DisplayGeometry
     var pageID: ModuleID?
     let layout = IslandLayout()
@@ -19,6 +24,13 @@ final class IslandModel {
 
     var notch: NotchShape { NotchGeometry.notch(on: display, layout: layout) }
     var windowFrame: CGRect { NotchGeometry.windowFrame(on: display, layout: layout) }
+
+    var headerHeight: CGFloat { max(30, notch.rect.height) }
+
+    /// Layout pictures' area, measured from the island's top-left corner.
+    func snapArea(islandSize: CGSize) -> CGRect {
+        CGRect(x: 0, y: headerHeight, width: islandSize.width, height: islandSize.height - headerHeight)
+    }
 
     func islandFrame(for content: IslandContent) -> CGRect {
         let primary = content.resolution.primary?.content
@@ -82,7 +94,7 @@ struct IslandView: View {
         .clipShape(shape)
         .contentShape(shape)
         .overlay {
-            if model.isDropTarget {
+            if model.isDropTarget && model.overlay != .drop {
                 shape.stroke(Color.accentColor, lineWidth: 2).transition(.opacity)
             }
         }
@@ -126,8 +138,22 @@ struct IslandView: View {
             }
         case .expanded, .panel:
             VStack(spacing: 0) {
-                header.frame(height: max(30, model.notch.rect.height))
-                page.padding(EdgeInsets(top: 6, leading: 16, bottom: 14, trailing: 16))
+                if model.overlay == .none { header.frame(height: model.headerHeight) } else { Color.clear.frame(height: model.headerHeight) }
+                if model.overlay == .drop {
+                    DropActionsView(actions: content.dropActions, onTargetChanged: onDragTargetChanged)
+                        .padding(EdgeInsets(top: 6, leading: 16, bottom: 14, trailing: 16))
+                } else if model.overlay == .none {
+                    page.padding(EdgeInsets(top: 6, leading: 16, bottom: 14, trailing: 16))
+                } else {
+                    Spacer(minLength: 0)
+                }
+            }
+            .overlay {
+                if model.overlay == .snap {
+                    GeometryReader { geo in
+                        SnapPickerView(area: model.snapArea(islandSize: geo.size), selected: model.snapZone, selectedTile: model.snapTile)
+                    }
+                }
             }
             .foregroundStyle(.white)
             .transition(reduceMotion ? .opacity : .melt)
