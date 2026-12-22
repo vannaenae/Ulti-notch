@@ -1,3 +1,4 @@
+import Foundation
 import NotchModuleKit
 import Services
 
