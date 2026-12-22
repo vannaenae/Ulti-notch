@@ -123,3 +123,10 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Join a Zoom or Meet call: microphone appears after a few seconds. Open the notch, mute: the other side can't hear you. Unmute works.
 - [ ] Mute, then leave the call: microphone works again. Same when quitting Ulti Notch while muted.
 - [ ] Mute with AirPods as the microphone, then switch to the built-in one.
+
+## Granola Notes
+- [ ] Turn it on in Settings, open its page, Sign in: Granola's page opens in the browser, then the notch shows your meetings
+- [ ] Pick a meeting: its notes appear and scroll
+- [ ] New note opens a note in the Granola app, and it starts recording
+- [ ] Quit and reopen: still signed in. Right-click New note > Sign out: signed out
+- [ ] Close the browser tab half-way, press Start again: works

@@ -15,6 +15,7 @@ final class AppModel {
         CalendarModule.registration,
         ShelfModule.registration,
         ClipboardModule.registration,
+        GranolaModule.registration,
         TimerModule.registration,
         MirrorModule.registration,
         HUDModule.registration,
@@ -49,6 +50,7 @@ final class AppModel {
         services.register(HeadphonesService.key) { HeadphonesService() }
         services.register(DownloadService.key) { DownloadService() }
         services.register(MicService.key) { MicService() }
+        services.register(GranolaService.key) { GranolaService() }
         host = ModuleHost(services: services)
         for registration in registrations {
             // First-party descriptors are validated by unit tests; a failure here is a programmer error.

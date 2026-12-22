@@ -13,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Headphones: AirPods and other Bluetooth headphones show their name and battery when they connect.
 - Downloads: a progress ring while browsers or AirDrop save to Downloads. Off by default.
 - Microphone: shows when an app is using it, with a mute button that works in every call app.
+- Granola Notes: sign in to Granola, read meeting notes in the notch, start a new note. Off by default; talks to Granola only.
 - Automatic updates (Sparkle), active once releases are signed.
 - CI drives a real mouse against the built app.
 

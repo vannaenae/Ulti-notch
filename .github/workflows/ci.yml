@@ -30,7 +30,11 @@ jobs:
         run: xcodebuild -version && swift --version
       - name: Test
         working-directory: Packages/UltiNotchKit
-        run: SNAPSHOT_DIR="$RUNNER_TEMP/snapshots" WEBSITE_DIR="$RUNNER_TEMP/website" swift test
+        # The time zone where it's 9 in the morning, so the sample day looks like a day.
+        run: |
+          hours=$(( (9 - 10#$(date -u +%H) + 36) % 24 - 12 )); [ $hours -ge 0 ] && hours="+$hours"
+          export TZ="Etc/GMT$(echo $hours | tr '+-' '-+')"
+          SNAPSHOT_DIR="$RUNNER_TEMP/snapshots" WEBSITE_DIR="$RUNNER_TEMP/website" swift test
       # Printed as base64 so the images can be read from the log as well as downloaded.
       - name: Snapshots
         if: always()

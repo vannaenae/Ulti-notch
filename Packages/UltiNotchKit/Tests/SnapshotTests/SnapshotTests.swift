@@ -30,11 +30,6 @@ struct SnapshotTests {
         return module
     }
 
-    /// Runs as if it were 9 in the morning, so the day's sample events are always still to come.
-    init() {
-        NSTimeZone.default = TimeZone(secondsFromGMT: (9 - Int(Date().timeIntervalSince1970) / 3600 % 24) * 3600) ?? .current
-    }
-
     private func calendar() -> CalendarModule {
         let module = CalendarModule()
         let day = Calendar.current.startOfDay(for: Date())
@@ -188,6 +183,19 @@ struct SnapshotTests {
         service.insert(.init(kind: .image, imageData: sampleArtwork(), imageType: "public.tiff"))
         try await snapshot("7-clipboard", state: .expanded, page: ModulePage(id: ClipboardModule.descriptor.id, title: "Clipboard", symbol: "doc.on.clipboard", view: AnyView(ClipboardView(module: clipboard))))
         await host.instance(of: ClipboardModule.descriptor.id)?.deactivate()
+    }
+
+    @Test func granola() async throws {
+        let page = { (m: GranolaModule) in ModulePage(id: TimerModule.descriptor.id, title: "Granola Notes", symbol: "note.text", view: AnyView(GranolaView(module: m))) }
+        try await snapshot("G-granola-sign-in", state: .expanded, page: page(GranolaModule()))
+        let notes = GranolaModule()
+        let day = Calendar.current.startOfDay(for: Date())
+        notes.phase = .ready
+        notes.meetings = [("a", "Launch planning", 10.0), ("b", "Design review", -8), ("c", "Weekly catch-up", -14)].map { MeetingNote(id: $0.0, title: $0.1, date: day.addingTimeInterval($0.2 * 3600)) }
+        notes.selected = "a"
+        notes.notes["a"] = [NoteLine(.heading, "Decisions"), NoteLine(.bullet(level: 0), "Launch moves to the second week of March"), NoteLine(.bullet(level: 1), "Gives support a week to prepare"),
+                            NoteLine(.heading, "Next steps"), NoteLine(.bullet(level: 0), "Send the pricing page to Sam"), NoteLine(.bullet(level: 0), "Book the photographer")]
+        try await snapshot("G-granola", state: .expanded, page: page(notes))
     }
 
     @Test func timer() async throws {

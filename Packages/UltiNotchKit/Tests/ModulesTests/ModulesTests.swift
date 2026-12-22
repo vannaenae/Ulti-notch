@@ -9,7 +9,7 @@ struct ModulesTests {
         let all = [MediaModule.descriptor, BatteryModule.descriptor, ShelfModule.descriptor, ClipboardModule.descriptor,
                    CalendarModule.descriptor, TimerModule.descriptor, MirrorModule.descriptor, HUDModule.descriptor,
                    WindowSnapModule.descriptor, LockScreenModule.descriptor, HeadphonesModule.descriptor,
-                   DownloadsModule.descriptor, MicModule.descriptor]
+                   DownloadsModule.descriptor, MicModule.descriptor, GranolaModule.descriptor]
         for descriptor in all {
             #expect(descriptor.validationIssues.isEmpty, "\(descriptor.id)")
         }
