@@ -59,7 +59,7 @@ public final class CalendarModule: NotchModule {
         context = nil
     }
 
-    func requestAccess() {
+    public func requestAccess() {
         Task {
             await service?.requestAccess()
             update(service?.events ?? [])
