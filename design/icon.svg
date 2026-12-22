@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="plate" x2="0" y2="1"><stop stop-color="#1d1417"/><stop offset="1" stop-color="#0c0709"/></linearGradient><linearGradient id="hot" x2="0" y2="1"><stop stop-color="#ff9a6b"/><stop offset="1" stop-color="#ff5a3c"/></linearGradient><clipPath id="shut"><path d="M340 400H512V480H340Z"/></clipPath><clipPath id="up"><path d="M512 359L684 340V480H512Z"/></clipPath></defs>
+<path d="M292 100H732C868 100 924 156 924 292V732C924 868 868 924 732 924H292C156 924 100 868 100 732V292C100 156 156 100 292 100Z" fill="url(#plate)"/>
+<path d="M254 226H292Q322 226 322 256V441Q322 566 447 566H577Q702 566 702 441V256Q702 226 732 226H770Q818 226 818 274V637Q818 802 653 802H371Q206 802 206 637V274Q206 226 254 226Z" fill="url(#hot)"/>
+<g clip-path="url(#shut)"><circle cx="428" cy="396" r="76" fill="#fff"/><circle cx="444" cy="409" r="38" fill="#170f12"/></g>
+<g clip-path="url(#up)"><circle cx="596" cy="396" r="76" fill="#fff"/><circle cx="612" cy="409" r="38" fill="#170f12"/></g></svg>

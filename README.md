@@ -1,3 +1,5 @@
+<img src="App/Assets.xcassets/AppIcon.appiconset/icon_128@2x.png" width="128" alt="">
+
 # Ulti Notch
 
 Free, open source (MIT) macOS app that turns the MacBook notch into a Dynamic Island style command surface. Live activities, widgets and utilities in one quiet, fast app. Non-notch displays get a floating island.
