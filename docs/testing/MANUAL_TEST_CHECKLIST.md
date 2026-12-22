@@ -108,3 +108,25 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Closed island is invisible against the notch
 - [ ] Full-screen video hides it; leaving full screen brings it back
 - [ ] After typing in clipboard search and closing, typing goes to the app you were in
+
+## Window Snap, drop actions, lyrics, lock screen
+- [ ] Drag a window to the notch: layouts appear, the preview matches, the window lands there
+- [ ] Moving away without letting go on a layout leaves the window alone
+- [ ] Hold a file over the notch: Tray, AirDrop, Convert and Compress each work
+- [ ] Convert a HEIC photo to JPG: right way up, original untouched
+- [ ] Lyrics button: lines follow the song, and scrubbing keeps them in step
+- [ ] Lock screen player on: lock the Mac while music plays, card appears, buttons work, card goes on unlock
+
+## Headphones, downloads, microphone
+- [ ] Connect AirPods: name appears within a second or so, then the battery. No Bluetooth permission prompt.
+- [ ] Turn on Downloads in Settings, download a large file in Safari and in Chrome: ring moves, then the file name. **Note whether macOS asks for access to Downloads.**
+- [ ] Join a Zoom or Meet call: microphone appears after a few seconds. Open the notch, mute: the other side can't hear you. Unmute works.
+- [ ] Mute, then leave the call: microphone works again. Same when quitting Ulti Notch while muted.
+- [ ] Mute with AirPods as the microphone, then switch to the built-in one.
+
+## Granola Notes
+- [ ] Turn it on in Settings, open its page, Sign in: Granola's page opens in the browser, then the notch shows your meetings
+- [ ] Pick a meeting: its notes appear and scroll
+- [ ] New note opens a note in the Granola app, and it starts recording
+- [ ] Quit and reopen: still signed in. Right-click New note > Sign out: signed out
+- [ ] Close the browser tab half-way, press Start again: works

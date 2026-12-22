@@ -26,6 +26,9 @@ extension NSScreen {
 @MainActor
 final class IslandController {
     private let panel: IslandPanel
+    private let displayID: CGDirectDisplayID
+    private let snapPreview = SnapPreview()
+    private var isSnapping = false
     private let model: IslandModel
     private let content: IslandContent
     private let preferences: IslandPreferences
@@ -40,8 +43,13 @@ final class IslandController {
     private var isFileDragNear = false
     private var isDropTargeted = false
     private var announced: LiveActivity?
+    private var isPaletteOpen: Bool { model.overlay == .palette && machine.state.isOpen }
+    /// The island came out over a full-screen app for the palette and should hide again after.
+    private let onClosed: () -> Void
 
-    init(screen: NSScreen, content: IslandContent, preferences: IslandPreferences) {
+    init(screen: NSScreen, content: IslandContent, preferences: IslandPreferences, onClosed: @escaping () -> Void) {
+        self.onClosed = onClosed
+        displayID = screen.displayID
         self.content = content
         self.preferences = preferences
         model = IslandModel(display: DisplayGeometry(screen))
@@ -55,6 +63,10 @@ final class IslandController {
             onDragTargetChanged: { [weak self] targeted in
                 self?.isDropTargeted = targeted
                 self?.dragChanged()
+            },
+            onPaletteItem: { [weak self] item in
+                self?.send(.escapePressed)
+                item.run()
             }
         ))
         hosting.sizingOptions = []
@@ -97,8 +109,31 @@ final class IslandController {
 
     /// Opens on a given page. Used by the welcome guide and for screenshots.
     func open(page: ModuleID?) {
-        model.pageID = page
-        if !machine.state.isOpen { send(.clicked) }
+        if model.overlay == .palette { model.overlay = .none }
+        if !machine.state.isOpen { show() }
+        if let page { model.pageID = page }
+    }
+
+    // MARK: Keyboard
+
+    /// Opens a page ready for typing. The same shortcut again closes it.
+    func toggle(page: ModuleID) {
+        if machine.state.isOpen, !isPaletteOpen, model.pageID == page { return send(.escapePressed) }
+        open(page: page)
+        panel.makeKey()
+    }
+
+    func togglePalette() {
+        if isPaletteOpen { return send(.escapePressed) }
+        model.overlay = .palette
+        machine.behavior.collapsesOnPointerExit = false
+        if !machine.state.isOpen { show() }
+        panel.makeKey()
+    }
+
+    private func show() {
+        if machine.isSuppressed { send(.suppressionChanged(false)) }
+        send(.shortcut(.toggleExpanded))
     }
 
     func close() {
@@ -106,6 +141,7 @@ final class IslandController {
         monitors = []
         timers.values.forEach { $0.cancel() }
         timers = [:]
+        snapPreview.hide()
         panel.orderOut(nil)
     }
 
@@ -137,8 +173,17 @@ final class IslandController {
             if isOpen, preferences.haptics {
                 NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
             }
+            if isOpen, model.pageID == nil { model.pageID = content.urgentPage?() }
             if !isOpen {
                 model.pageID = nil
+                machine.behavior.collapsesOnPointerExit = true
+                onClosed()
+                // Keep the palette up while the island shrinks around it.
+                Task { [weak self] in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard let self, !self.machine.state.isOpen, self.model.overlay == .palette else { return }
+                    self.model.overlay = .none
+                }
                 if panel.isKeyWindow { returnKeyboard() }
             }
         }
@@ -167,8 +212,14 @@ final class IslandController {
             if let monitor { monitors.append(monitor) }
         }
         onGlobal(.mouseMoved) { $0.pointerMoved() }
-        onGlobal(.leftMouseDragged) { $0.fileDragMoved() }
-        onGlobal(.leftMouseUp) { $0.fileDragEnded() }
+        onGlobal(.leftMouseDragged) {
+            $0.fileDragMoved()
+            $0.windowDragMoved()
+        }
+        onGlobal(.leftMouseUp) {
+            $0.fileDragEnded()
+            $0.windowDragEnded()
+        }
         onGlobal(.leftMouseDown) {
             $0.dragBaseline = NSPasteboard(name: .drag).changeCount
             $0.send(.clickedOutside)
@@ -208,7 +259,7 @@ final class IslandController {
         guard content.onFileDrop != nil else { return }
         let pasteboard = NSPasteboard(name: .drag)
         guard pasteboard.changeCount != dragBaseline, pasteboard.types?.contains(.fileURL) == true else { return }
-        let near = model.islandFrame(for: content).insetBy(dx: -70, dy: -50).contains(NSEvent.mouseLocation)
+        let near = model.islandFrame(for: content).insetBy(dx: -90, dy: -70).contains(NSEvent.mouseLocation)
         guard near != isFileDragNear else { return }
         isFileDragNear = near
         dragChanged()
@@ -225,11 +276,68 @@ final class IslandController {
         }
     }
 
+    /// Offers window layouts while a window is held under the notch.
+    private func windowDragMoved() {
+        guard let isDraggingWindow = content.isDraggingWindow, !isFileDragNear else { return }
+        let mouse = NSEvent.mouseLocation
+        let frame = model.islandFrame(for: content)
+        let near = frame.insetBy(dx: isSnapping ? -30 : -60, dy: isSnapping ? -30 : -50).contains(mouse)
+        guard near else {
+            if isSnapping { endSnapping() }
+            return
+        }
+        guard isSnapping || isDraggingWindow() else { return }
+        if !isSnapping {
+            isSnapping = true
+            model.overlay = .snap
+            send(.dragEntered)
+        }
+        let point = CGPoint(x: mouse.x - frame.minX, y: frame.maxY - mouse.y)
+        let area = model.snapArea(islandSize: frame.size)
+        let zone = SnapPicker.zone(at: point, in: area)
+        model.snapZone = zone
+        model.snapTile = zone == nil ? nil : SnapLayout.all.indices.first {
+            SnapPicker.tileFrame($0, in: area).insetBy(dx: -6, dy: -12).contains(point)
+        }
+        if let zone, let screen = NSScreen.screens.first(where: { $0.displayID == displayID }) {
+            snapPreview.show(snappedFrame(zone: zone, usable: screen.visibleFrame))
+        } else {
+            snapPreview.hide()
+        }
+    }
+
+    private func windowDragEnded() {
+        defer { content.windowDragEnded?() }
+        guard isSnapping else { return }
+        if let zone = model.snapZone, let screen = NSScreen.screens.first(where: { $0.displayID == displayID }) {
+            content.snapWindow?(snappedFrame(zone: zone, usable: screen.visibleFrame))
+        }
+        endSnapping()
+    }
+
+    private func endSnapping() {
+        isSnapping = false
+        model.snapZone = nil
+        model.snapTile = nil
+        snapPreview.hide()
+        send(.dragExited)
+        // Close straight away; keep the pictures up while it shrinks.
+        send(.escapePressed)
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(350))
+            if self?.isSnapping == false, self?.isFileDragNear == false { self?.model.overlay = .none }
+        }
+    }
+
     private func dragChanged() {
         let active = isFileDragNear || isDropTargeted
+        if !isSnapping { model.overlay = active && !content.dropActions.isEmpty ? .drop : .none }
         if active { panel.ignoresMouseEvents = false }
         if active, let page = content.dropPageID { model.pageID = page }
         withAnimation(.easeOut(duration: 0.15)) { model.isDropTarget = isDropTargeted && content.onFileDrop != nil }
+        // No mouse-moved events arrive during a drag. Catch up, or the island thinks the pointer
+        // is elsewhere and closes on whoever just dropped something.
+        if !active { pointerMoved() }
         if active != machine.isDragging { send(active ? .dragEntered : .dragExited) }
     }
 
@@ -247,7 +355,7 @@ final class IslandController {
             scrollHandled = true
             // Inside an open page, vertical scrolling belongs to its list.
             if !machine.state.isOpen || isOverHeader { send(scroll.height > 0 ? .swipedDown : .swipedUp) }
-        } else if abs(scroll.width) > threshold, machine.state.isOpen, content.pages.count > 1 {
+        } else if abs(scroll.width) > threshold, machine.state.isOpen, !isPaletteOpen, content.pages.count > 1 {
             scrollHandled = true
             let index = content.pages.firstIndex { $0.id == model.pageID } ?? 0
             let next = index + (scroll.width < 0 ? 1 : -1)

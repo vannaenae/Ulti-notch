@@ -9,9 +9,14 @@ settings:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.2.0"
     CURRENT_PROJECT_VERSION: "1"
+    # Set by the release workflow. Empty means this build does not look for updates.
+    SPARKLE_PUBLIC_KEY: ""
 packages:
   UltiNotchKit:
     path: Packages/UltiNotchKit
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.8.1
 targets:
   UltiNotch:
     type: application
@@ -25,6 +30,9 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
+        SUFeedURL: https://github.com/vannaenae/Ulti-notch/releases/download/updates/appcast.xml
+        SUPublicEDKey: $(SPARKLE_PUBLIC_KEY)
+        SUEnableAutomaticChecks: true
         LSApplicationCategoryType: public.app-category.utilities
         NSHumanReadableCopyright: MIT License
         NSCalendarsFullAccessUsageDescription: Shows your events in the notch and counts down to meetings. Nothing leaves your Mac.
@@ -47,6 +55,7 @@ targets:
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
     dependencies:
+      - package: Sparkle
       - package: UltiNotchKit
         product: NotchShell
       - package: UltiNotchKit

@@ -13,7 +13,12 @@ public final class TimerModule: NotchModule {
         summary: "Focus and break timers that count down beside the notch.",
         symbolName: "timer",
         surfaces: [.compact, .expanded],
-        commands: [CommandDescriptor(id: "focus", title: "Start 25-minute focus", keywords: ["pomodoro", "timer"], symbolName: "timer")],
+        commands: [
+            CommandDescriptor(id: "focus", title: "Start 25-minute focus", keywords: ["pomodoro", "timer"], symbolName: "timer"),
+            CommandDescriptor(id: "break", title: "Start 5-minute timer", keywords: ["break", "quick"], symbolName: "cup.and.saucer.fill"),
+            CommandDescriptor(id: "deep", title: "Start 50-minute timer", keywords: ["deep", "focus"], symbolName: "moon.stars.fill"),
+            CommandDescriptor(id: "cancel", title: "Stop the timer", keywords: ["cancel", "end"], symbolName: "stop.fill"),
+        ],
         enabledByDefault: true
     )
 
@@ -38,7 +43,13 @@ public final class TimerModule: NotchModule {
     }
 
     public func perform(command id: String) async {
-        if id == "focus" { start(minutes: 25) }
+        switch id {
+        case "focus": start(minutes: 25)
+        case "break": start(minutes: 5)
+        case "deep": start(minutes: 50)
+        case "cancel": cancel()
+        default: break
+        }
     }
 
     public func start(minutes: Double) {

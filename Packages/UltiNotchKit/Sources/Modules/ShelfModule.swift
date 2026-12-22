@@ -28,6 +28,8 @@ public final class ShelfModule: NotchModule {
     public private(set) var items: [URL] = []
     public private(set) var canUndo = false
     public private(set) var status: String?
+    /// Files waiting for the user to pick a format.
+    public private(set) var pendingConversion: [URL] = []
     @ObservationIgnored private var context: ModuleContext?
     @ObservationIgnored private var store: ShelfStore?
     @ObservationIgnored private var subscription: Int?
@@ -64,6 +66,28 @@ public final class ShelfModule: NotchModule {
             status = "Couldn't compress \(url.lastPathComponent)"
         }
     }
+
+    /// Converts files and puts the results in the tray.
+    public func convert(_ urls: [URL], to format: ConversionFormat) async {
+        status = "Converting…"
+        pendingConversion = []
+        var failed = 0
+        for url in urls {
+            if let result = try? await FileConverter.convert(url, to: format) { store?.add([result]) } else { failed += 1 }
+        }
+        status = failed == 0 ? nil : "Couldn't convert \(failed) \(failed == 1 ? "file" : "files")"
+    }
+
+    /// Holds the files and asks which format, right in the tray.
+    public func askToConvert(_ urls: [URL]) {
+        add(urls)
+        pendingConversion = ConversionFormat.common(to: urls).isEmpty ? [] : urls
+        status = pendingConversion.isEmpty ? "These can't be converted" : nil
+    }
+
+    public func compressAll(_ urls: [URL]) { Task { for url in urls { await compress(url) } } }
+
+    func cancelConversion() { pendingConversion = [] }
 
     public func perform(command id: String) async {
         if id == "clear" { clear() }
@@ -121,6 +145,22 @@ struct ShelfView: View {
                     ForEach(module.items, id: \.self) { ShelfItemView(url: $0, module: module) }
                 }
             }
+            if !module.pendingConversion.isEmpty { formats } else { footer }
+        }
+    }
+
+    private var formats: some View {
+        HStack(spacing: 6) {
+            Text("Convert to").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+            ForEach(ConversionFormat.common(to: module.pendingConversion)) { format in
+                Button(format.label) { Task { await module.convert(module.pendingConversion, to: format) } }.buttonStyle(PillStyle(tint: .accentColor))
+            }
+            Spacer()
+            Button("Not now") { module.cancelConversion() }.buttonStyle(PillStyle())
+        }
+    }
+
+    private var footer: some View {
             HStack(spacing: 8) {
                 Text(module.status ?? "\(module.items.count) \(module.items.count == 1 ? "file" : "files")")
                     .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
@@ -129,7 +169,6 @@ struct ShelfView: View {
                 Button("AirDrop all") { FileActions.airDrop(module.items) }.buttonStyle(PillStyle())
                 Button("Clear") { module.clear() }.buttonStyle(PillStyle())
             }
-        }
     }
 }
 
@@ -159,6 +198,12 @@ struct ShelfItemView: View {
             Button("Open") { FileActions.open(url) }
             Button("Quick Look") { FileActions.quickLook(url) }
             Button("AirDrop") { FileActions.airDrop([url]) }
+            let formats = ConversionFormat.options(forExtension: url.pathExtension)
+            if !formats.isEmpty {
+                Menu("Convert to") {
+                    ForEach(formats) { format in Button(format.label) { Task { await module.convert([url], to: format) } } }
+                }
+            }
             Button("Compress") { Task { await module.compress(url) } }
             Button("Show in Finder") { FileActions.revealInFinder(url) }
             Divider()

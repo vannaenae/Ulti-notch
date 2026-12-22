@@ -15,19 +15,28 @@ final class AppModel {
         CalendarModule.registration,
         ShelfModule.registration,
         ClipboardModule.registration,
+        AgentsModule.registration,
+        GranolaModule.registration,
         TimerModule.registration,
         MirrorModule.registration,
         HUDModule.registration,
+        WindowSnapModule.registration,
+        LockScreenModule.registration,
+        HeadphonesModule.registration,
+        DownloadsModule.registration,
+        MicModule.registration,
         BatteryModule.registration,
     ]
     private(set) var enabled: Set<ModuleID> = []
     /// Switched on but waiting for the user to allow Accessibility.
-    private(set) var isWaitingForAccessibility = false
+    private(set) var waiting: Set<ModuleID> = []
     let preferences = IslandPreferences()
+    let shortcuts = ShortcutStore()
+    @ObservationIgnored let updater = Updater()
     @ObservationIgnored let host: ModuleHost
     @ObservationIgnored let content = IslandContent()
     @ObservationIgnored private(set) lazy var windows = AppWindows(model: self)
-    @ObservationIgnored private var displays: DisplayManager?
+    @ObservationIgnored private(set) var displays: DisplayManager?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var accessibilityTask: Task<Void, Never>?
 
@@ -39,6 +48,12 @@ final class AppModel {
         services.register(ClipboardService.key) { ClipboardService() }
         services.register(CalendarService.key) { CalendarService() }
         services.register(HUDService.key) { HUDService() }
+        services.register(WindowService.key) { WindowService() }
+        services.register(HeadphonesService.key) { HeadphonesService() }
+        services.register(DownloadService.key) { DownloadService() }
+        services.register(MicService.key) { MicService() }
+        services.register(GranolaService.key) { GranolaService() }
+        services.register(AgentService.key) { AgentService() }
         host = ModuleHost(services: services)
         for registration in registrations {
             // First-party descriptors are validated by unit tests; a failure here is a programmer error.
@@ -49,6 +64,15 @@ final class AppModel {
             (self?.host.instance(of: activity.id.module) as? any NotchModule)?.compactView(for: activity, side: side)
         }
         content.openSettings = { [weak self] in self?.windows.showSettings() }
+        content.urgentPage = { [weak self] in
+            self?.module(AgentsModule.self, AgentsModule.descriptor.id)?.needsAnswer == true ? AgentsModule.descriptor.id : nil
+        }
+        shortcuts.perform = { [weak self] in self?.perform($0) }
+        shortcuts.isAvailable = { [weak self] in self?.isAvailable($0) ?? false }
+        shortcuts.openPage = { [weak self] index in
+            guard let self, content.pages.indices.contains(index) else { return }
+            displays?.toggle(page: content.pages[index].id)
+        }
         preferences.onChange = { [weak self] in self?.displays?.preferencesChanged() }
     }
 
@@ -59,6 +83,7 @@ final class AppModel {
         for descriptor in descriptors where isOnInSettings(descriptor) {
             await apply(true, descriptor.id)
         }
+        shortcuts.apply()
         if !UserDefaults.standard.bool(forKey: "welcomeShown") { windows.showWelcome() }
     }
 
@@ -66,34 +91,35 @@ final class AppModel {
 
     /// What the switch shows: on also while waiting for a permission.
     func isOn(_ id: ModuleID) -> Bool {
-        enabled.contains(id) || (id == HUDModule.descriptor.id && isWaitingForAccessibility)
+        enabled.contains(id) || waiting.contains(id)
     }
 
     func setEnabled(_ on: Bool, _ id: ModuleID) async {
         UserDefaults.standard.set(on, forKey: Self.key(id))
         await apply(on, id)
-        guard id == HUDModule.descriptor.id else { return }
-        accessibilityTask?.cancel()
-        isWaitingForAccessibility = on && !enabled.contains(id)
-        if isWaitingForAccessibility {
-            HUDService.requestTrust()
-            waitForAccessibility(id)
-        }
+        shortcuts.apply()
+        waiting.remove(id)
+        let needsAccessibility = host.descriptors.first { $0.id == id }?.permissions.contains { $0.kind == .accessibility && $0.isRequired } ?? false
+        guard on, needsAccessibility, !enabled.contains(id) else { return }
+        waiting.insert(id)
+        HUDService.requestTrust()
+        waitForAccessibility()
     }
 
     /// macOS sends no notification when Accessibility is granted, so check once a second
     /// for a few minutes, only while the user is in the middle of granting it.
-    private func waitForAccessibility(_ id: ModuleID) {
+    private func waitForAccessibility() {
+        accessibilityTask?.cancel()
         accessibilityTask = Task { [weak self] in
             for _ in 0..<300 {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
-                if HUDService.isTrusted {
-                    await self?.apply(true, id)
-                    break
-                }
+                guard HUDService.isTrusted else { continue }
+                for id in self?.waiting ?? [] { await self?.apply(true, id) }
+                self?.shortcuts.apply()
+                break
             }
-            self?.isWaitingForAccessibility = false
+            self?.waiting = []
         }
     }
 
@@ -101,6 +127,7 @@ final class AppModel {
         try? await host.setEnabled(on, for: id)
         enabled = host.activeModules
         rebuildPages()
+        connectDragAndLock()
     }
 
     private func module<M: NotchModule>(_ type: M.Type, _ id: ModuleID) -> M? { host.instance(of: id) as? M }
@@ -119,20 +146,49 @@ final class AppModel {
                                     scrollsSideways: [ShelfModule.descriptor.id, ClipboardModule.descriptor.id].contains(descriptor.id)))
         }
         content.pages = pages
-        content.status = module(BatteryModule.self, BatteryModule.descriptor.id)?.headerView()
+        let mic = module(MicModule.self, MicModule.descriptor.id)?.headerView()
+        let battery = module(BatteryModule.self, BatteryModule.descriptor.id)?.headerView()
+        content.status = AnyView(HStack(spacing: 2) { mic; battery })
 
         // Files dropped on the island go to the File Tray, when it's on.
         if let shelf = module(ShelfModule.self, ShelfModule.descriptor.id) {
             content.onFileDrop = { [weak shelf] in shelf?.add($0) }
             content.dropPageID = ShelfModule.descriptor.id
+            content.dropActions = [
+                DropAction(id: "tray", title: "Tray", symbol: "tray.and.arrow.down.fill") { [weak shelf] in shelf?.add($0) },
+                DropAction(id: "airdrop", title: "AirDrop", symbol: "airplayaudio") { FileActions.airDrop($0) },
+                DropAction(id: "convert", title: "Convert", symbol: "arrow.triangle.2.circlepath") { [weak shelf] in shelf?.askToConvert($0) },
+                DropAction(id: "zip", title: "Compress", symbol: "doc.zipper") { [weak shelf] in shelf?.compressAll($0) },
+            ]
         } else {
+            content.dropActions = []
             content.onFileDrop = nil
             content.dropPageID = nil
         }
     }
 
+    private func connectDragAndLock() {
+        if let snap = module(WindowSnapModule.self, WindowSnapModule.descriptor.id) {
+            content.isDraggingWindow = { [weak snap] in snap?.isDraggingWindow() ?? false }
+            content.windowDragEnded = { [weak snap] in snap?.dragEnded() }
+            content.snapWindow = { [weak snap] in snap?.snap(to: $0) }
+        } else {
+            content.isDraggingWindow = nil
+            content.windowDragEnded = nil
+            content.snapWindow = nil
+        }
+        module(LockScreenModule.self, LockScreenModule.descriptor.id)?.media = { [weak self] in
+            self?.module(MediaModule.self, MediaModule.descriptor.id)
+        }
+    }
+
+    /// Shows the lock screen card without locking, for screenshots.
+    func demoLockScreen() { module(LockScreenModule.self, LockScreenModule.descriptor.id)?.show() }
+
     private func isOnInSettings(_ descriptor: ModuleDescriptor) -> Bool {
-        UserDefaults.standard.object(forKey: Self.key(descriptor.id)) as? Bool ?? descriptor.enabledByDefault
+        // bool(forKey:) also understands launch arguments, which arrive as text.
+        let key = Self.key(descriptor.id)
+        return UserDefaults.standard.object(forKey: key) == nil ? descriptor.enabledByDefault : UserDefaults.standard.bool(forKey: key)
     }
 
     private static func key(_ id: ModuleID) -> String { "module.\(id.rawValue).enabled" }

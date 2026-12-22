@@ -1,0 +1,108 @@
+// CI only. "window": shows a window whose body drags a file, and prints its frame when it
+// moves. "drag x1 y1 viaX viaY x2 y2 hold": drags
+// the real mouse, by way of the notch. "move x y". "key n": media key.
+// "press code modifiers": an ordinary key. "type text".
+// Mouse coordinates have their origin at the top-left of the main screen.
+import AppKit
+
+setvbuf(stdout, nil, _IOLBF, 0)
+let args = CommandLine.arguments
+
+func post(_ type: CGEventType, _ p: CGPoint) {
+    let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)
+    event?.flags = []
+    event?.post(tap: .cghidEventTap)
+    usleep(15_000)
+}
+
+final class DragView: NSView, NSDraggingSource {
+    let file = URL(fileURLWithPath: args.count > 2 ? args[2] : "/etc/hosts")
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseDragged(with event: NSEvent) {
+        let item = NSDraggingItem(pasteboardWriter: file as NSURL)
+        item.setDraggingFrame(CGRect(x: 0, y: 0, width: 48, height: 48), contents: NSWorkspace.shared.icon(forFile: file.path))
+        beginDraggingSession(with: [item], event: event, source: self)
+    }
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
+    func draggingSession(_ session: NSDraggingSession, endedAt p: NSPoint, operation: NSDragOperation) { print("drag ended operation=\(operation.rawValue)") }
+}
+
+switch args[1] {
+case "window":
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    let top = NSScreen.screens[0].frame.maxY
+    let window = NSWindow(contentRect: CGRect(x: 120, y: top - 620, width: 420, height: 260), styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
+    window.title = "Drag me"
+    window.contentView = DragView()
+    window.makeKeyAndOrderFront(nil)
+    app.activate(ignoringOtherApps: true)
+    var last = CGRect.zero
+    Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { _ in
+        guard window.frame != last else { return }
+        last = window.frame
+        print("frame \(Int(last.minX)) \(Int(top - last.maxY)) \(Int(last.width)) \(Int(last.height))")
+    }
+    app.run()
+case "drag":
+    let n = args[2...8].map { Double($0)! }
+    let a = CGPoint(x: n[0], y: n[1]), via = CGPoint(x: n[2], y: n[3]), b = CGPoint(x: n[4], y: n[5])
+    post(.mouseMoved, a)
+    usleep(200_000)
+    post(.leftMouseDown, a)
+    usleep(100_000)
+    func travel(_ from: CGPoint, _ to: CGPoint) {
+        for i in 1...50 {
+            let t = Double(i) / 50
+            post(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t))
+        }
+    }
+    travel(a, via)
+    usleep(500_000)
+    travel(via, b)
+    // Keep nudging while held: real hands are never perfectly still.
+    for i in 0..<Int(n[6] * 20) { post(.leftMouseDragged, CGPoint(x: b.x + Double(i % 2), y: b.y)); usleep(35_000) }
+    post(.leftMouseUp, b)
+case "move":
+    for i in 1...20 { post(.mouseMoved, CGPoint(x: Double(args[2])!, y: Double(args[3])! + Double(20 - i) * 8)) }
+case "click":
+    let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!)
+    post(.mouseMoved, p)
+    usleep(150_000)
+    post(.leftMouseDown, p)
+    usleep(60_000)
+    post(.leftMouseUp, p)
+case "key":
+    for state in [0x0A, 0x0B] {
+        NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                           subtype: 8, data1: (Int(args[2])! << 16) | (state << 8), data2: -1)?.cgEvent?.post(tap: .cghidEventTap)
+        usleep(60_000)
+    }
+case "press": // press <keycode> <none|option|control-option>
+    // Holds and lets go of the modifier keys like a hand does, or macOS thinks they're still down.
+    let held: [(CGKeyCode, CGEventFlags)] = args[3] == "option" ? [(58, .maskAlternate)] : args[3] == "control-option" ? [(59, .maskControl), (58, .maskAlternate)] : []
+    var flags: CGEventFlags = []
+    func press(_ key: CGKeyCode, _ down: Bool, _ extra: CGEventFlags = []) {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)
+        event?.flags = flags.union(extra)
+        event?.post(tap: .cghidEventTap)
+        usleep(40_000)
+    }
+    let key = CGKeyCode(args[2])!
+    let arrow: CGEventFlags = (123...126).contains(key) ? [.maskSecondaryFn, .maskNumericPad] : []
+    for (code, flag) in held { flags.insert(flag); press(code, true) }
+    press(key, true, arrow)
+    press(key, false, arrow)
+    for (code, flag) in held.reversed() { flags.remove(flag); press(code, false) }
+case "type":
+    for c in args[2].utf16 {
+        for down in [true, false] {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
+            event?.keyboardSetUnicodeString(stringLength: 1, unicodeString: [c])
+            event?.flags = []
+            event?.post(tap: .cghidEventTap)
+            usleep(20_000)
+        }
+    }
+default: exit(1)
+}

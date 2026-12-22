@@ -1,6 +1,7 @@
 #!/bin/bash
 # CI only: runs the built app for real and prints screenshots as base64 "IMG" lines.
 set -uo pipefail
+bad=""
 APP="$1"; BIN="$APP/Contents/MacOS/Ulti Notch"; bridge="$APP/Contents/Resources/MediaBridge"
 fail() { echo "::error::$1"; exit 1; }
 shot() { screencapture -x s.png && sips -s format jpeg -s formatOptions 70 -Z 1600 s.png --out s.jpg >/dev/null; echo "IMG app-$1 $(base64 -i s.jpg | tr -d '\n')"; }
@@ -33,4 +34,77 @@ run -welcomeShown YES -demoOpen YES; shot open; stop
 run -welcomeShown YES -demoOpen YES -island.style glass; shot glass; stop
 run -welcomeShown NO; shot welcome; stop
 run -welcomeShown YES -demoSettings YES; shot settings; stop
+run -welcomeShown YES -module.app.ultinotch.lockscreen.enabled YES -demoLockScreen YES; sleep 1; shot lockcard; stop
+
+# --- A real mouse on the real app ---
+ID=io.github.vannaenae.UltiNotch
+swiftc -swift-version 5 -o drag "$(dirname "$0")/DragHelper.swift" || fail "drag helper"
+W=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.screens.js[0].frame.size.width'); C=$((${W%.*} / 2))
+echo "screen width $W"
+mkdir -p files; sips -s format png "$APP/Contents/Resources/AppIcon.icns" --out files/photo.png >/dev/null; FILE="$PWD/files/photo.png"
+defaults delete $ID shelf.items 2>/dev/null
+run -welcomeShown YES -module.app.ultinotch.snap.enabled YES -module.app.ultinotch.hud.enabled YES -module.app.ultinotch.downloads.enabled YES
+./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; cat window.log
+read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
+
+echo "== hover"; ./drag move $C 6; sleep 1; shot hover; ./drag move $C 600; sleep 1
+
+echo "== drop a file on Tray"
+./drag drag $((X+200)) $((Y+150)) $C 24 $((C-163)) 85 4 & sleep 5.5; shot filedrag; wait $!; sleep 1.5
+defaults read $ID shelf.items; tail -1 window.log
+defaults read $ID shelf.items 2>/dev/null | grep -q photo.png && echo "PASS file tray" || bad="$bad tray"
+
+echo "== drop a file on Convert"
+./drag drag $((X+200)) $((Y+150)) $C 24 $((C+54)) 85 1; sleep 1.5; shot convert
+./drag click $((C-128)) 122; sleep 2; ls files; [ -s files/photo.jpg ] && echo "PASS convert" || bad="$bad convert"
+./drag move $C 600; sleep 1
+
+echo "== snap a window to the left half"
+./drag drag $((X+200)) $((Y+12)) $C 45 $((C-190)) 89 4 & sleep 5.5; shot snapping; wait $!; sleep 1.5
+grep '^frame' window.log | tail -2; shot snapped
+read -r _ X2 _ W2 _ < <(grep '^frame' window.log | tail -1)
+[ "$X2" -le 1 ] && [ $((W2 - C)) -le 2 ] && [ $((C - W2)) -le 2 ] && echo "PASS window snap" || bad="$bad snap"
+
+echo "== volume key"; ./drag key 0; sleep 0.5; shot volume
+
+echo "== a download"
+swiftc -swift-version 5 -o download "$(dirname "$0")/FakeDownload.swift" || fail "fake download"
+./download & sleep 4; shot download; wait $!; sleep 1; shot downloaded
+
+echo "== command palette: tidy JSON"
+mkdir -p site; (cd site && exec python3 -m http.server 48123 >/dev/null 2>&1) & web=$!; sleep 1
+printf '{"b":1,"a":[2]}' | pbcopy
+./drag press 49 option; sleep 1.5; shot palette
+./drag type "48123"; sleep 0.7; shot palette-port; for _ in 1 2 3 4 5; do ./drag press 51 none; done
+./drag type "tidy"; sleep 0.5; ./drag press 36 none; sleep 0.8; shot tidied; pbpaste
+[ "$(pbpaste | wc -l | tr -d ' ')" = 5 ] && echo "PASS palette" || bad="$bad palette"
+echo "== palette: arrows and stopping a server"
+./drag press 49 option; sleep 1; ./drag type "48123"; sleep 0.5; ./drag press 125 none; sleep 0.3; ./drag press 36 none; sleep 2
+kill -0 $web 2>/dev/null && { bad="$bad stop-server"; kill $web; } || echo "PASS stop server"
+
+echo "== shortcuts"
+./drag press 9 control-option; sleep 1; shot clipboard; ./drag press 53 none; sleep 1; shot closed
+read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1); ./drag click $((X+200)) $((Y+120)); sleep 0.5
+./drag press 49 option; sleep 1; ./drag type "right half"; sleep 0.5; ./drag press 36 none; sleep 1.5; shot snap-palette
+read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1); echo "from the palette: x=$X3"
+[ $((X3 - C)) -le 2 ] && [ $((C - X3)) -le 2 ] && echo "PASS snap from palette" || bad="$bad snap-palette"
+./drag press 123 control-option; sleep 1; read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1); [ "$X3" -le 1 ] || bad="$bad snap-left"
+./drag press 124 control-option; sleep 1; shot snap-shortcut; grep '^frame' window.log | tail -1
+read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1)
+[ $((X3 - C)) -le 2 ] && [ $((C - X3)) -le 2 ] && echo "PASS snap shortcut" || bad="$bad snap-shortcut"
+kill $helper; stop
+
+echo "== an AI tool asks"
+run -welcomeShown YES -module.app.ultinotch.agents.enabled YES
+sock="$HOME/Library/Application Support/Ulti Notch/agents.sock"
+hook() { printf '{"session_id":"1","hook_event_name":"%s","cwd":"/x/my-app","tool_name":"Bash","tool_input":{"command":"git push origin main"}}' "$1" | curl -s -m 20 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude; }
+hook UserPromptSubmit; hook PermissionRequest > answer.json & asked=$!; sleep 1; shot agent-alert
+./drag move $C 6; sleep 1.5; shot agent-ask
+./drag click $((C+190)) 124; wait $asked; cat answer.json; echo
+grep -q '"allow"' answer.json && echo "PASS approve from the notch" || bad="$bad approve"
+./drag move $C 600; sleep 1; hook Stop; sleep 1; shot agent-done; stop
+run -welcomeShown YES -demoSettings YES -demoTab shortcuts; shot shortcuts; stop
+echo "== lyrics service"
+curl -s -m 15 -A UltiNotch 'https://lrclib.net/api/get?track_name=Bohemian%20Rhapsody&artist_name=Queen&album_name=A%20Night%20at%20the%20Opera&duration=354' | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS lyrics service, synced lines:", (d.get("syncedLyrics") or "").count("["))' || echo "lyrics service did not answer"
 kill $player
+[ -z "$bad" ] || fail "FAIL:$bad"

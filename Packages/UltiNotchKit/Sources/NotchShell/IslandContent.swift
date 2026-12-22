@@ -14,11 +14,35 @@ public final class IslandContent {
     public var dropPageID: ModuleID?
     /// Receives files dropped on the island. Nil when no module accepts drops.
     @ObservationIgnored public var onFileDrop: (@MainActor ([URL]) -> Void)?
+    /// Choices shown while a file is held over the island. Empty means the tray takes it.
+    public var dropActions: [DropAction] = []
+    /// Set while window snapping is on. The first answers "is a window being dragged?".
+    @ObservationIgnored public var isDraggingWindow: (@MainActor () -> Bool)?
+    @ObservationIgnored public var windowDragEnded: (@MainActor () -> Void)?
+    @ObservationIgnored public var snapWindow: (@MainActor (CGRect) -> Void)?
     /// A module's own compact view for an activity, if it has one.
     @ObservationIgnored public var compactView: (@MainActor (LiveActivity, CompactSide) -> AnyView?)?
+    /// What the command palette offers.
+    public var palette: [PaletteItem] = []
+    /// A page that needs the user now, so the island opens on it.
+    @ObservationIgnored public var urgentPage: (@MainActor () -> ModuleID?)?
     @ObservationIgnored public var openSettings: (@MainActor () -> Void)?
 
     public init() {}
+}
+
+public struct DropAction: Identifiable {
+    public let id: String
+    public let title: String
+    public let symbol: String
+    public let run: @MainActor ([URL]) -> Void
+
+    public init(id: String, title: String, symbol: String, run: @escaping @MainActor ([URL]) -> Void) {
+        self.id = id
+        self.title = title
+        self.symbol = symbol
+        self.run = run
+    }
 }
 
 public struct ModulePage: Identifiable {

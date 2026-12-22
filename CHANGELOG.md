@@ -5,6 +5,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- Window Snap: drag a window to the notch and let go on a layout (halves, thirds, wide, quarters, full), with a preview of where it will land. Off by default; needs Accessibility.
+- Drop actions: hold a file over the notch and choose Tray, AirDrop, Convert or Compress.
+- File conversion: images to JPG, PNG or HEIC, video to MP4 or audio, sound to M4A. Originals are never changed.
+- Synced lyrics beside the player. Off by default; looks songs up on lrclib.net.
+- Lock screen player (experimental, off by default; uses private macOS calls).
+- Headphones: AirPods and other Bluetooth headphones show their name and battery when they connect.
+- Downloads: a progress ring while browsers or AirDrop save to Downloads. Off by default.
+- Microphone: shows when an app is using it, with a mute button that works in every call app.
+- Granola Notes: sign in to Granola, read meeting notes in the notch, start a new note. Off by default; talks to Granola only.
+- Automatic updates (Sparkle), active once releases are signed.
+- AI Coding: see when Claude Code or Codex is working, done or waiting, and allow or deny from the notch. Off by default; adds hooks to the tool's settings only when you press Connect.
+- Command palette (⌥Space): open any page, run any command, find and stop local dev servers, tidy JSON.
+- Shortcuts for clipboard history, mute, window halves and pages, all changeable in Settings.
+- CI drives a real mouse against the built app.
+
+## [0.2.0-preview.3] - 2026-12-22
+
+### Added
 - System-wide Now Playing: any app or browser tab that shows in Control Center (YouTube, YouTube Music, Podcasts, ...), with artwork, colour from the artwork, a draggable position bar, and click-to-open player.
 - Volume & Brightness beside the notch instead of the macOS pop-up. Off by default; needs Accessibility.
 - Calendar: week strip, agenda, countdown ten minutes before meetings, Join button for Zoom, Meet, Teams and Webex.

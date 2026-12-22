@@ -35,18 +35,29 @@ struct SnapshotTests {
         let day = Calendar.current.startOfDay(for: Date())
         module.hasAccess = true
         module.events = [
-            AgendaEvent(id: "1", title: "Design review", start: day.addingTimeInterval(86_000), end: day.addingTimeInterval(86_300), joinURL: URL(string: "https://zoom.us/j/1"), color: [1, 0.5, 0.2]),
-            AgendaEvent(id: "2", title: "Dinner with Sam", start: day.addingTimeInterval(86_100), end: day.addingTimeInterval(86_390), color: [0.4, 0.7, 1]),
+            AgendaEvent(id: "1", title: "Design review", start: day.addingTimeInterval(10.5 * 3600), end: day.addingTimeInterval(11 * 3600), joinURL: URL(string: "https://zoom.us/j/1"), color: [1, 0.5, 0.2]),
+            AgendaEvent(id: "2", title: "Dinner with Sam", start: day.addingTimeInterval(19 * 3600), end: day.addingTimeInterval(21 * 3600), color: [0.4, 0.7, 1]),
         ]
         return module
     }
 
     private func snapshot(_ name: String, state: IslandState, activity: ActivityContent? = nil, page: ModulePage? = nil,
-                          attention: Bool = false, compact: MediaModule? = nil, style: IslandPreferences.Style = .black) async throws {
+                          attention: Bool = false, overlay: IslandModel.Overlay = .none, showsLyrics: Bool = false, compact: MediaModule? = nil, style: IslandPreferences.Style = .black) async throws {
         let content = IslandContent()
+        content.dropActions = [("Tray", "tray.and.arrow.down.fill"), ("AirDrop", "airplayaudio"), ("Convert", "arrow.triangle.2.circlepath"), ("Compress", "doc.zipper")]
+            .map { DropAction(id: $0.0, title: $0.0, symbol: $0.1) { _ in } }
+        content.palette = [("Open localhost:3000", "my-app · node", "network"), ("Tidy JSON on the clipboard", "", "curlybraces"), ("Start 25-minute focus", "", "timer"), ("Mute or unmute the microphone", "", "mic.slash.fill")]
+            .map { PaletteItem(id: $0.0, title: $0.0, detail: $0.1, symbol: $0.2) {} }
         let power = BatteryModule()
         content.status = power.headerView()
-        let home = ModulePage(id: "a.b.home", title: "Home", symbol: "house.fill", view: AnyView(HomeView(media: media(), calendar: calendar())))
+        let player = media()
+        let savedLyrics = player.showsLyrics
+        if showsLyrics {
+            player.showsLyrics = true
+            player.setLyrics([(70, "Headlights on the water"), (80, "Midnight drive, no destination"), (90, "Every street a new conversation"), (99, "Stay a while"), (105, "Stay a while")].map { LyricLine(time: $0.0, text: $0.1) })
+        }
+        defer { player.showsLyrics = savedLyrics }
+        let home = ModulePage(id: "a.b.home", title: "Home", symbol: "house.fill", view: AnyView(HomeView(media: player, calendar: calendar())))
         content.pages = [home,
             ModulePage(id: ShelfModule.descriptor.id, title: "Tray", symbol: "tray.full", view: AnyView(ShelfView(module: ShelfModule()))),
             ModulePage(id: ClipboardModule.descriptor.id, title: "Clipboard", symbol: "doc.on.clipboard", view: AnyView(EmptyView())),
@@ -64,6 +75,11 @@ struct SnapshotTests {
         let model = IslandModel(display: display)
         model.state = state
         model.isAttention = attention
+        model.overlay = overlay
+        if overlay == .snap {
+            model.snapTile = 0
+            model.snapZone = SnapLayout.all[0].zones[0]
+        }
         model.pageID = page?.id
         let frame = model.windowFrame
         let view = ZStack(alignment: .top) {
@@ -74,6 +90,7 @@ struct SnapshotTests {
             UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10).fill(.black).frame(width: 186, height: 32)
         }
         .frame(width: frame.width, height: frame.height)
+        try saveForWebsite(name, IslandView(model: model, content: content, preferences: preferences, onTap: {}, onDragTargetChanged: { _ in }), size: frame.size)
 
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: frame.size), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -92,6 +109,26 @@ struct SnapshotTests {
         }
     }
 
+    /// The island alone, three times size on a clear background, for the website.
+    private func saveForWebsite(_ name: String, _ view: some View, size: CGSize) throws {
+        guard let folder = ProcessInfo.processInfo.environment["WEBSITE_DIR"] else { return }
+        let window = SharpWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        let hosting = NSHostingView(rootView: view)
+        window.contentView = hosting
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 3, pixelsHigh: Int(size.height) * 3, bitsPerSample: 8,
+                                               samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        rep.size = size
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        window.orderOut(nil)
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
+    }
+
     @Test func panelSitsAboveTheMenuBar() {
         #expect(IslandPanel(frame: CGRect(x: 0, y: 0, width: 10, height: 10)).level > .mainMenu)
     }
@@ -107,6 +144,19 @@ struct SnapshotTests {
         try await snapshot("4-meeting", state: .peek, activity: ActivityContent(leading: .symbol("video.fill", tint: .positive), trailing: .countdown(to: Date().addingTimeInterval(272), tint: .positive), accessibilityLabel: ""))
     }
 
+    @Test func arrivals() async throws {
+        try await snapshot("D-headphones", state: .peek, activity: HeadphonesModule.content(for: .init(name: "AirPods Pro", battery: 0.82)), attention: true)
+        try await snapshot("E-download", state: .peek, activity: ActivityContent(leading: .symbol("arrow.down.circle.fill"), trailing: .progress(0.6), accessibilityLabel: ""))
+        try await snapshot("F-mic-muted", state: .peek, activity: MicModule.content(for: .init(isLive: true, isMuted: true)))
+    }
+
+    @Test func dragging() async throws {
+        try await snapshot("A-drop-actions", state: .expanded, overlay: .drop)
+        try await snapshot("B-window-snap", state: .expanded, overlay: .snap)
+    }
+
+    @Test func lyrics() async throws { try await snapshot("C-lyrics", state: .expanded, showsLyrics: true) }
+
     @Test func home() async throws { try await snapshot("5-home", state: .expanded) }
 
     @Test func tray() async throws {
@@ -117,7 +167,12 @@ struct SnapshotTests {
         let shelf = ShelfModule()
         try host.register(ModuleRegistration(descriptor: ShelfModule.descriptor) { shelf })
         try await host.setEnabled(true, for: ShelfModule.descriptor.id)
-        store.add(["/Applications", "/etc/hosts", "/System/Library/CoreServices/Finder.app"].map { URL(fileURLWithPath: $0) })
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tray-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let files = ["photo.jpg", "Contract.pdf", "Launch film.mp4"].map { folder.appendingPathComponent($0) }
+        for file in files { try Data([0]).write(to: file) }
+        store.add(files)
         try await snapshot("6-tray", state: .expanded, page: ModulePage(id: ShelfModule.descriptor.id, title: "Tray", symbol: "tray.full", view: AnyView(ShelfView(module: shelf))))
     }
 
@@ -137,6 +192,37 @@ struct SnapshotTests {
         await host.instance(of: ClipboardModule.descriptor.id)?.deactivate()
     }
 
+    @Test func granola() async throws {
+        let page = { (m: GranolaModule) in ModulePage(id: TimerModule.descriptor.id, title: "Granola Notes", symbol: "note.text", view: AnyView(GranolaView(module: m))) }
+        try await snapshot("G-granola-sign-in", state: .expanded, page: page(GranolaModule()))
+        let notes = GranolaModule()
+        let day = Calendar.current.startOfDay(for: Date())
+        notes.phase = .ready
+        notes.meetings = [("a", "Launch planning", 10.0), ("b", "Design review", -8), ("c", "Weekly catch-up", -14)].map { MeetingNote(id: $0.0, title: $0.1, date: day.addingTimeInterval($0.2 * 3600)) }
+        notes.selected = "a"
+        notes.notes["a"] = [NoteLine(.heading, "Decisions"), NoteLine(.bullet(level: 0), "Launch moves to the second week of March"), NoteLine(.bullet(level: 1), "Gives support a week to prepare"),
+                            NoteLine(.heading, "Next steps"), NoteLine(.bullet(level: 0), "Send the pricing page to Sam"), NoteLine(.bullet(level: 0), "Book the photographer")]
+        try await snapshot("G-granola", state: .expanded, page: page(notes))
+    }
+
+    @Test func agents() async throws {
+        let page = { (m: AgentsModule) in ModulePage(id: TimerModule.descriptor.id, title: "AI Coding", symbol: "terminal.fill", view: AnyView(AgentsView(module: m))) }
+        let new = AgentsModule()
+        new.tools = [.claude: false, .codex: false]
+        try await snapshot("H-agents-connect", state: .expanded, page: page(new))
+        let busy = AgentsModule()
+        _ = busy.board.handle(AgentEvent(tool: .codex, session: "1", name: "Stop", project: "landing-page"))
+        _ = busy.board.handle(AgentEvent(tool: .claude, session: "2", name: "PostToolUse", project: "api", toolName: "Bash", detail: "npm run lint"))
+        try await snapshot("I-agents", state: .expanded, page: page(busy))
+        let ask = AgentEvent(tool: .claude, session: "3", name: "PermissionRequest", project: "my-app", toolName: "Bash", detail: "git push origin main")
+        _ = busy.board.handle(ask, request: UUID())
+        try await snapshot("J-agents-ask", state: .expanded, page: page(busy))
+        let current = try #require(busy.currentRequest)
+        try await snapshot("K-agents-alert", state: .peek, activity: AgentsModule.asking(current.session, current.request), attention: true)
+    }
+
+    @Test func palette() async throws { try await snapshot("L-palette", state: .expanded, overlay: .palette) }
+
     @Test func timer() async throws {
         let page = { (m: TimerModule) in ModulePage(id: TimerModule.descriptor.id, title: "Timer", symbol: "timer", view: AnyView(TimerView(module: m))) }
         try await snapshot("8-timer", state: .expanded, page: page(TimerModule()))
@@ -145,4 +231,9 @@ struct SnapshotTests {
         try await snapshot("9-timer-running", state: .expanded, page: page(running))
         running.cancel()
     }
+}
+
+/// Makes text and symbols draw at three times size, whatever the test machine's screen.
+private final class SharpWindow: NSWindow {
+    override var backingScaleFactor: CGFloat { 3 }
 }

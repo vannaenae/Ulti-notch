@@ -6,19 +6,22 @@ import SwiftUI
 
 struct SettingsView: View {
     let model: AppModel
+    /// `-demoTab shortcuts` picks one at launch, for screenshots.
+    @State private var tab = UserDefaults.standard.string(forKey: "demoTab") ?? "general"
 
     var body: some View {
-        TabView {
-            GeneralSettings(preferences: model.preferences).tabItem { Label("General", systemImage: "gearshape") }
-            FeatureSettings(model: model).tabItem { Label("Features", systemImage: "square.grid.2x2") }
-            AboutView().tabItem { Label("About", systemImage: "info.circle") }
+        TabView(selection: $tab) {
+            GeneralSettings(preferences: model.preferences, updater: model.updater).tabItem { Label("General", systemImage: "gearshape") }.tag("general")
+            FeatureSettings(model: model).tabItem { Label("Features", systemImage: "square.grid.2x2") }.tag("features")
+            ShortcutSettings(store: model.shortcuts).tabItem { Label("Shortcuts", systemImage: "keyboard") }.tag("shortcuts")
+            AboutView().tabItem { Label("About", systemImage: "info.circle") }.tag("about")
         }
         .frame(width: 500, height: 520)
     }
 }
 
 /// Every setting explains itself in one line.
-private struct Explained: View {
+struct Explained: View {
     let title: String
     let detail: String
 
@@ -32,6 +35,8 @@ private struct Explained: View {
 
 private struct GeneralSettings: View {
     @Bindable var preferences: IslandPreferences
+    let updater: Updater
+    @State private var checksForUpdates = false
     @AppStorage(MediaModule.announceKey) private var announcesSongs = false
     @State private var launchesAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -43,6 +48,11 @@ private struct GeneralSettings: View {
                         do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch {}
                         launchesAtLogin = SMAppService.mainApp.status == .enabled
                     }
+                if updater.isAvailable {
+                    Toggle(isOn: $checksForUpdates) { Explained(title: "Update automatically", detail: "Checks once a day and asks before installing.") }
+                        .onAppear { checksForUpdates = updater.checksAutomatically }
+                        .onChange(of: checksForUpdates) { _, on in updater.checksAutomatically = on }
+                }
             }
             Section("Look") {
                 Picker(selection: $preferences.style) {
@@ -95,7 +105,7 @@ private struct FeatureSettings: View {
     }
 
     private func detail(_ descriptor: ModuleDescriptor) -> String {
-        if descriptor.id == HUDModule.descriptor.id, model.isWaitingForAccessibility {
+        if model.waiting.contains(descriptor.id) {
             return "Waiting: allow Ulti Notch in System Settings → Privacy & Security → Accessibility."
         }
         return descriptor.summary
@@ -131,6 +141,7 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 16) {
                 tip("cursorarrow.motionlines", "Point at the notch", "It opens. Move away and it closes.")
                 tip("tray.and.arrow.down.fill", "Drag a file to it", "It holds the file until you need it.")
+                tip("keyboard", "Press \(model.shortcuts.shortcuts[.palette]?.label ?? "⌥Space")", "Type what you want to do.")
                 tip("hand.draw.fill", "Swipe with two fingers", "Left and right to change page.")
             }
             Toggle(isOn: Binding(
