@@ -74,23 +74,25 @@ struct ClipboardView: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search clipboard", text: $module.query)
-                    .textFieldStyle(.plain)
-                if module.canUndo { Button("Undo") { module.undo() }.buttonStyle(.plain).font(.caption) }
-                Button("Clear") { module.clear() }.buttonStyle(.plain).font(.caption)
+            HStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+                    TextField("Search", text: $module.query).textFieldStyle(.plain).font(.system(size: 12))
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 23)
+                .background(Capsule().fill(.white.opacity(0.09)))
+                if module.canUndo { Button("Undo") { module.undo() }.buttonStyle(PillStyle()) }
+                Button("Clear") { module.clear() }.buttonStyle(PillStyle())
             }
             if module.filtered.isEmpty {
                 Text(module.items.isEmpty ? "Copy something and it appears here" : "No matches")
-                    .foregroundStyle(.secondary)
-                    .frame(maxHeight: .infinity)
+                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 2) {
-                        ForEach(module.filtered) { item in
-                            ClipboardRow(item: item, module: module)
-                        }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 8) {
+                        ForEach(module.filtered) { ClipboardCard(item: $0, module: module) }
                     }
                 }
             }
@@ -98,26 +100,44 @@ struct ClipboardView: View {
     }
 }
 
-struct ClipboardRow: View {
+/// One copied item as a card. Click copies it again.
+struct ClipboardCard: View {
     let item: ClipboardService.Item
     let module: ClipboardModule
+    @State private var isHovering = false
+    @State private var wasCopied = false
 
     var body: some View {
-        HStack(spacing: 8) {
-            preview
-            Spacer(minLength: 4)
-            Button { module.togglePin(item) } label: {
-                Image(systemName: item.isPinned ? "pin.fill" : "pin").font(.caption)
+        preview
+            .frame(width: 104, alignment: .topLeading)
+            .frame(maxHeight: .infinity, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(isHovering ? 0.14 : 0.07)))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                if isHovering || item.isPinned {
+                    IslandButton(item.isPinned ? "pin.fill" : "pin", label: item.isPinned ? "Unpin" : "Pin", size: 10) { module.togglePin(item) }
+                }
             }
-            .buttonStyle(.plain)
-            .help(item.isPinned ? "Unpin" : "Pin")
-        }
-        .padding(.vertical, 3)
-        .padding(.horizontal, 6)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
-        .contentShape(Rectangle())
-        .onTapGesture { module.copy(item) }
-        .help("Click to copy")
+            .overlay {
+                if wasCopied {
+                    Label("Copied", systemImage: "checkmark").font(.system(size: 11, weight: .semibold))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.8)))
+                        .transition(.opacity)
+                }
+            }
+            .contentShape(Rectangle())
+            .onHover { isHovering = $0 }
+            .onTapGesture {
+                module.copy(item)
+                withAnimation(.easeOut(duration: 0.12)) { wasCopied = true }
+                Task {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    withAnimation { wasCopied = false }
+                }
+            }
+            .help("Click to copy")
+            .accessibilityAddTraits(.isButton)
     }
 
     @ViewBuilder
@@ -125,17 +145,21 @@ struct ClipboardRow: View {
         switch item.kind {
         case .image:
             if let data = item.imageData, let image = NSImage(data: data) {
-                Image(nsImage: image).resizable().scaledToFit().frame(height: 28)
+                Image(nsImage: image).resizable().scaledToFill().frame(width: 104).clipped()
             }
         case .color:
-            HStack(spacing: 6) {
-                RoundedRectangle(cornerRadius: 3).fill(Color(hex: item.text ?? "") ?? .clear).frame(width: 14, height: 14)
-                Text(item.text ?? "").font(.callout.monospaced())
+            VStack(alignment: .leading, spacing: 0) {
+                Color(hex: item.text ?? "") ?? .clear
+                Text(item.text ?? "").font(.system(size: 11, design: .monospaced)).padding(5)
             }
         case .link:
-            Label(item.text ?? "", systemImage: "link").lineLimit(1).font(.callout)
+            VStack(alignment: .leading, spacing: 4) {
+                Image(systemName: "link").font(.system(size: 12, weight: .semibold)).foregroundStyle(.blue)
+                Text(item.text ?? "").font(.system(size: 10.5)).lineLimit(2)
+            }
+            .padding(8)
         case .text:
-            Text(item.text ?? "").lineLimit(1).font(.callout)
+            Text((item.text ?? "").prefix(300)).font(.system(size: 10.5)).lineLimit(4).padding(8)
         }
     }
 }

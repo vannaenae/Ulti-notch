@@ -85,3 +85,26 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Pin keeps an item at the top and through Clear
 - [ ] Clear, then Undo restores
 - [ ] Toggle off: history is wiped from memory
+
+## Now Playing (system-wide)
+- [ ] Play a YouTube video in Safari and Chrome: title, artwork and controls appear
+- [ ] Drag the position bar; the player follows
+- [ ] Pause: the island closes after about 8 seconds
+- [ ] Quit Ulti Notch: no `perl` helper left in Activity Monitor
+
+## Volume & Brightness
+- [ ] Switch on, allow Accessibility: starts working without a relaunch
+- [ ] Keys change the level and the macOS pop-up does not appear; Option-Shift gives fine steps
+- [ ] HDMI output with no volume control: keys still reach macOS
+- [ ] Switch off: the macOS pop-up is back
+
+## Calendar, Timer, Mirror
+- [ ] "Show my events" asks once; events appear without a relaunch
+- [ ] An event with a Zoom/Meet/Teams link shows Join, and counts down in the last 10 minutes
+- [ ] Timer pauses, resumes, cancels, and chimes at the end
+- [ ] Mirror: the camera light is on only while the page is open
+
+## Shell v2
+- [ ] Closed island is invisible against the notch
+- [ ] Full-screen video hides it; leaving full screen brings it back
+- [ ] After typing in clipboard search and closing, typing goes to the app you were in

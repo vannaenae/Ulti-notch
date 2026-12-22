@@ -69,9 +69,9 @@ struct NotchGeometryTests {
     }
 
     @Test func islandNeverWiderThanScreen() {
-        let tiny = DisplayGeometry(frame: CGRect(x: 0, y: 0, width: 600, height: 400))
+        let tiny = DisplayGeometry(frame: CGRect(x: 0, y: 0, width: 480, height: 400))
         let frame = NotchGeometry.islandFrame(for: .panel, on: tiny)
-        #expect(frame.width == 600)
+        #expect(frame.width == 480)
         #expect(frame.minX == 0)
     }
 

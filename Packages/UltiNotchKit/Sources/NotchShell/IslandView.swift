@@ -7,108 +7,239 @@ import SwiftUI
 @Observable
 final class IslandModel {
     var state: IslandState = .collapsed
+    var isAttention = false
+    /// Pointer rests on the closed island: it swells slightly to say "I'm clickable".
+    var isHinting = false
+    var isDropTarget = false
     var display: DisplayGeometry
-    var pageIndex = 0
+    var pageID: ModuleID?
     let layout = IslandLayout()
 
     init(display: DisplayGeometry) { self.display = display }
 
     var notch: NotchShape { NotchGeometry.notch(on: display, layout: layout) }
     var windowFrame: CGRect { NotchGeometry.windowFrame(on: display, layout: layout) }
-    var islandFrame: CGRect { NotchGeometry.islandFrame(for: state, on: display, layout: layout) }
+
+    func islandFrame(for content: IslandContent) -> CGRect {
+        let primary = content.resolution.primary?.content
+        let frame = NotchGeometry.islandFrame(
+            for: state, on: display, layout: layout,
+            wingWidth: primary?.wingWidth,
+            showsHeadline: isAttention && primary?.headline != nil
+        )
+        guard isHinting, !state.isOpen else { return frame }
+        return CGRect(x: frame.minX - 5, y: frame.minY - 3, width: frame.width + 10, height: frame.height + 3)
+    }
 }
 
 struct IslandView: View {
     let model: IslandModel
     let content: IslandContent
+    let preferences: IslandPreferences
     let onTap: () -> Void
     let onDragTargetChanged: (Bool) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var motion: Animation {
+        if reduceMotion { return .easeOut(duration: 0.15) }
+        // Opening has a little life; closing is quick and settles without wobble.
+        return model.state.isOpen ? .spring(duration: 0.42, bounce: 0.22) : .spring(duration: 0.34, bounce: 0.06)
+    }
 
     var body: some View {
         let window = model.windowFrame
-        let frame = model.islandFrame
+        let frame = model.islandFrame(for: content)
         ZStack(alignment: .topLeading) {
             if model.state != .hidden {
-                island(size: frame.size)
-                    .frame(width: frame.width, height: frame.height)
-                    .offset(x: frame.minX - window.minX, y: window.maxY - frame.maxY)
+                island(frame.size)
+                    .offset(x: frame.minX - window.minX - flare, y: window.maxY - frame.maxY)
+                    .transition(.opacity)
             }
         }
         .frame(width: window.width, height: window.height, alignment: .topLeading)
-        .animation(.spring(response: 0.3, dampingFraction: 0.82), value: model.state)
+        .animation(motion, value: model.state)
+        .animation(motion, value: frame)
+        .environment(\.colorScheme, .dark)
     }
 
-    private func island(size: CGSize) -> some View {
-        let isVirtual = model.notch.kind == .virtual
-        let radius: CGFloat = model.state.isOpen ? 22 : (isVirtual && model.layout.virtualTopMargin > 0 ? size.height / 2 : 10)
-        // Flush to the top edge looks like a notch (square top). Floating gets a pill.
-        let top: CGFloat = isVirtual && model.layout.virtualTopMargin > 0 ? radius : 0
-        let shape = UnevenRoundedRectangle(
-            topLeadingRadius: top,
-            bottomLeadingRadius: radius,
-            bottomTrailingRadius: radius,
-            topTrailingRadius: top,
-            style: .continuous
-        )
-        return ZStack(alignment: .top) {
-            shape.fill(Color.black)
-            stateContent(model.state)
+    /// A closed island sits exactly inside the camera housing, so it has no flare to show.
+    private var flare: CGFloat {
+        switch model.state {
+        case .hidden, .collapsed: model.notch.kind == .hardware && !model.isHinting ? 0 : 6
+        case .peek: 6
+        case .expanded, .panel: 12
         }
+    }
+
+    private func island(_ size: CGSize) -> some View {
+        let shape = IslandShape(flare: flare, radius: model.state.isOpen ? 22 : min(12, size.height / 2.4))
+        return ZStack(alignment: .top) {
+            background(shape)
+            stateContent.frame(width: size.width, height: size.height, alignment: .top).clipped()
+        }
+        .frame(width: size.width + 2 * flare, height: size.height)
         .clipShape(shape)
         .contentShape(shape)
+        .overlay {
+            if model.isDropTarget {
+                shape.stroke(Color.accentColor, lineWidth: 2).transition(.opacity)
+            }
+        }
+        .background(shape.fill(.black).shadow(color: .black.opacity(model.state.isOpen ? 0.45 : 0), radius: 14, y: 5).opacity(model.state.isOpen && !isGlass ? 1 : 0))
         .onTapGesture(perform: onTap)
         .dropDestination(for: URL.self) { urls, _ in
             guard let handler = content.onFileDrop else { return false }
             handler(urls)
             return true
-        } isTargeted: { targeted in
-            onDragTargetChanged(targeted)
+        } isTargeted: { onDragTargetChanged($0) }
+        .contextMenu {
+            Button("Settings…") { content.openSettings?() }
+            Button("Quit Ulti Notch") { NSApp.terminate(nil) }
         }
-        .environment(\.colorScheme, .dark)
+    }
+
+    private var isGlass: Bool { preferences.style == .glass && !reduceTransparency }
+
+    /// Glass keeps the top solid black so the camera housing never shows, then melts away.
+    @ViewBuilder
+    private func background(_ shape: IslandShape) -> some View {
+        if isGlass && model.state.isOpen {
+            BehindWindowBlur()
+            LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.18),
+                                   .init(color: .black.opacity(0.62), location: 0.6), .init(color: .black.opacity(0.42), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+            shape.stroke(LinearGradient(colors: [.clear, .white.opacity(0.28)], startPoint: .center, endPoint: .bottom), lineWidth: 1)
+        } else {
+            Color.black
+        }
     }
 
     @ViewBuilder
-    private func stateContent(_ state: IslandState) -> some View {
-        switch state {
+    private var stateContent: some View {
+        switch model.state {
         case .hidden, .collapsed:
-            EmptyView()
+            Color.clear
         case .peek:
             if let primary = content.resolution.primary {
-                HStack(spacing: 0) {
-                    GlyphView(glyph: primary.content.leading).frame(width: CGFloat(model.layout.peekWingWidth))
-                    Spacer(minLength: 0)
-                    GlyphView(glyph: primary.content.trailing).frame(width: CGFloat(model.layout.peekWingWidth))
-                }
-                .frame(height: model.notch.rect.height)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(primary.content.accessibilityLabel)
+                compact(primary).transition(reduceMotion ? .opacity : .melt)
             }
         case .expanded, .panel:
-            expanded
+            VStack(spacing: 0) {
+                header.frame(height: max(30, model.notch.rect.height))
+                page.padding(EdgeInsets(top: 6, leading: 16, bottom: 14, trailing: 16))
+            }
+            .foregroundStyle(.white)
+            .transition(reduceMotion ? .opacity : .melt)
         }
     }
 
-    private var expanded: some View {
-        let pages = content.pages
-        let index = pages.isEmpty ? 0 : min(model.pageIndex, pages.count - 1)
-        return VStack(spacing: 10) {
-            Spacer().frame(height: model.notch.rect.height)
-            if pages.isEmpty {
-                Text("Nothing here yet. Turn on modules in Settings.").foregroundStyle(.secondary)
-            } else {
-                pages[index].view.frame(maxWidth: .infinity, maxHeight: .infinity)
-                if pages.count > 1 {
-                    HStack(spacing: 6) {
-                        ForEach(pages.indices, id: \.self) { i in
-                            Circle().fill(Color.white.opacity(i == index ? 0.9 : 0.3)).frame(width: 6, height: 6)
-                        }
-                    }
-                }
+    // MARK: Compact
+
+    private func compact(_ activity: LiveActivity) -> some View {
+        let wing = CGFloat(activity.content.wingWidth)
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                side(activity, .leading, activity.content.leading).frame(width: wing)
+                Spacer(minLength: 0)
+                side(activity, .trailing, activity.content.trailing).frame(width: wing)
+            }
+            .frame(height: model.notch.rect.height)
+            if model.isAttention, let headline = activity.content.headline {
+                Text(headline)
+                    .font(.system(size: 11.5, weight: .medium)).lineLimit(1)
+                    .foregroundStyle(.white.opacity(0.9))
+                    .padding(.horizontal, 16)
+                    .frame(height: CGFloat(model.layout.headlineHeight) - 4)
+                    .transition(reduceMotion ? .opacity : .melt)
             }
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 14)
-        .foregroundStyle(Color.white)
-        .transition(.opacity)
+        .id(activity.id)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(activity.content.accessibilityLabel)
+    }
+
+    @ViewBuilder
+    private func side(_ activity: LiveActivity, _ side: CompactSide, _ glyph: Glyph) -> some View {
+        if let custom = content.compactView?(activity, side) { custom } else { GlyphView(glyph: glyph) }
+    }
+
+    // MARK: Open
+
+    private var current: ModulePage? {
+        content.pages.first { $0.id == model.pageID } ?? content.pages.first
+    }
+
+    /// Tabs left of the camera, status right of it. The gap in the middle is the notch.
+    private var header: some View {
+        HStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(content.pages) { page in
+                    TabButton(page: page, isSelected: page.id == current?.id) { model.pageID = page.id }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Color.clear.frame(width: model.notch.rect.width)
+            HStack(spacing: 2) {
+                if let status = content.status { status }
+                IslandButton("gearshape.fill", label: "Settings", size: 11) { content.openSettings?() }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(.horizontal, 10)
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        if let current {
+            current.view
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .id(current.id)
+                .transition(reduceMotion ? .opacity : .melt)
+                .animation(.spring(duration: 0.3), value: current.id)
+        } else {
+            VStack(spacing: 8) {
+                Text("Everything is switched off").foregroundStyle(.white.opacity(0.6))
+                Button("Open Settings") { content.openSettings?() }.buttonStyle(PillStyle())
+            }
+            .font(.system(size: 12))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+private struct Melt: ViewModifier {
+    let amount: Double
+
+    func body(content: Content) -> some View {
+        content.blur(radius: 9 * amount).opacity(1 - amount).scaleEffect(1 - 0.08 * amount, anchor: .top)
+    }
+}
+
+extension AnyTransition {
+    /// Content comes into focus as the island grows, instead of popping in.
+    static var melt: AnyTransition { .modifier(active: Melt(amount: 1), identity: Melt(amount: 0)) }
+}
+
+private struct TabButton: View {
+    let page: ModulePage
+    let isSelected: Bool
+    let action: () -> Void
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: page.symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(isSelected ? 1 : isHovering ? 0.8 : 0.45))
+                .frame(width: 25, height: 20)
+                .background(Capsule().fill(.white.opacity(isSelected ? 0.16 : 0)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PressableStyle())
+        .onHover { isHovering = $0 }
+        .help(page.title)
+        .accessibilityLabel(page.title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

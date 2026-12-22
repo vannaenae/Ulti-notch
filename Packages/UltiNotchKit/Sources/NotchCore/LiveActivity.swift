@@ -43,6 +43,18 @@ public enum Glyph: Hashable, Sendable, Codable {
     case equalizer(isPlaying: Bool)
     /// Live countdown rendered by the host, so the module doesn't need a timer.
     case countdown(to: Date, tint: Tint = .primary)
+
+    /// Space this needs beside the notch. The island grows by the wider side only, so a
+    /// single icon barely changes its size while a volume bar gets room to be readable.
+    public var preferredWidth: Double {
+        switch self {
+        case .none: 0
+        case .symbol, .progress, .artwork, .equalizer: 28
+        case .text(let text, _): min(60, 14 + 7.5 * Double(text.count))
+        case .countdown: 48
+        case .level: 66
+        }
+    }
 }
 
 public struct ActivityContent: Hashable, Sendable, Codable {
@@ -52,12 +64,17 @@ public struct ActivityContent: Hashable, Sendable, Codable {
     public var trailing: Glyph
     /// Read by VoiceOver.
     public var accessibilityLabel: String
+    /// One line shown briefly under the notch when the activity asks to be noticed.
+    public var headline: String?
 
-    public init(leading: Glyph, trailing: Glyph, accessibilityLabel: String) {
+    public init(leading: Glyph, trailing: Glyph, accessibilityLabel: String, headline: String? = nil) {
         self.leading = leading
         self.trailing = trailing
         self.accessibilityLabel = accessibilityLabel
+        self.headline = headline
     }
+
+    public var wingWidth: Double { max(leading.preferredWidth, trailing.preferredWidth) }
 }
 
 /// How long an activity lives.

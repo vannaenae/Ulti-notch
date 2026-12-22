@@ -6,7 +6,8 @@ import Testing
 @MainActor
 struct ModulesTests {
     @Test func descriptorsFollowProductRules() {
-        let all = [MediaModule.descriptor, BatteryModule.descriptor, ShelfModule.descriptor, ClipboardModule.descriptor]
+        let all = [MediaModule.descriptor, BatteryModule.descriptor, ShelfModule.descriptor, ClipboardModule.descriptor,
+                   CalendarModule.descriptor, TimerModule.descriptor, MirrorModule.descriptor, HUDModule.descriptor]
         for descriptor in all {
             #expect(descriptor.validationIssues.isEmpty, "\(descriptor.id)")
         }

@@ -7,7 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "0.2.0"
     CURRENT_PROJECT_VERSION: "1"
 packages:
   UltiNotchKit:
@@ -27,15 +27,21 @@ targets:
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
         NSHumanReadableCopyright: MIT License
+        NSCalendarsFullAccessUsageDescription: Shows your events in the notch and counts down to meetings. Nothing leaves your Mac.
+        NSCameraUsageDescription: Shows your camera in the notch so you can check yourself before a call. Nothing is recorded.
         NSAppleEventsUsageDescription: Ulti Notch controls playback in Music and Spotify when you press play, pause or skip in the notch.
     entitlements:
       path: App/UltiNotch.entitlements
       properties:
         com.apple.security.automation.apple-events: true
+        com.apple.security.device.camera: true
+        com.apple.security.personal-information.calendars: true
     settings:
       base:
         PRODUCT_NAME: Ulti Notch
         PRODUCT_BUNDLE_IDENTIFIER: io.github.vannaenae.UltiNotch
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         ENABLE_HARDENED_RUNTIME: YES
         # Ad-hoc signing until a Developer ID is available (ARCHITECTURE §12).
         CODE_SIGN_IDENTITY: "-"
@@ -49,3 +55,8 @@ targets:
         product: Services
       - package: UltiNotchKit
         product: NotchModuleKit
+    postBuildScripts:
+      - name: Build Now Playing bridge
+        script: '"$SRCROOT/scripts/build-bridge.sh" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/MediaBridge"'
+        inputFiles: [$(SRCROOT)/Bridge/UltiMedia.m, $(SRCROOT)/Bridge/media-bridge.pl, $(SRCROOT)/scripts/build-bridge.sh]
+        outputFiles: [$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/MediaBridge/libUltiMedia.dylib]

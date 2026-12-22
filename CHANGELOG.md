@@ -5,6 +5,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- System-wide Now Playing: any app or browser tab that shows in Control Center (YouTube, YouTube Music, Podcasts, ...), with artwork, colour from the artwork, a draggable position bar, and click-to-open player.
+- Volume & Brightness beside the notch instead of the macOS pop-up. Off by default; needs Accessibility.
+- Calendar: week strip, agenda, countdown ten minutes before meetings, Join button for Zoom, Meet, Teams and Webex.
+- Timer with presets, pause, and a countdown beside the notch. Camera mirror.
+- Tabs left of the camera, battery and settings right of it. Glass style. Haptic tap on open.
+- Settings window (open at login, style, displays, full screen, hover delay, haptics), welcome guide, app icon.
+- The tray opens as a dragged file gets close, before it touches the notch.
+- Snapshot tests that draw every screen, and a CI check that launches the real app.
+
+### Fixed
+- The island was drawn underneath the menu bar, hiding its top.
+
+### Changed
+- New island shape with flared top corners, spring motion, and content that comes into focus as it opens.
+- The open island is 460 × 148 points, down from 580 × 188 while in development, and 540 × 180 in preview 2.
+- The island grows only as wide as its content needs. A paused song leaves after 8 seconds.
+- Hides in full screen by default.
+- Clipboard history is a row of cards.
+
+## [0.1.0-preview.2] - 2026-12-01
+
+### Added
 - File Tray: drop files on the notch, drag them out later. Quick Look, AirDrop, Compress, Show in Finder, Remove, Undo. Remembers files across launches (references only, no copies).
 - Clipboard History: last 50 copies in memory, search, pin, click to copy again, Clear with Undo. Password-manager copies are never stored.
 

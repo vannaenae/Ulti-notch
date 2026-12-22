@@ -25,7 +25,7 @@ public protocol NotchModule: ModuleLifecycle {
     /// Content for the full shelf.
     func panelView() -> AnyView?
 
-    /// Small widget the user can place and reorder in the full shelf.
+    /// Widget for the Home page, side by side with other modules' widgets.
     func shelfWidgetView() -> AnyView?
 
     /// Run a command from the descriptor's `commands`. Only called while active; the

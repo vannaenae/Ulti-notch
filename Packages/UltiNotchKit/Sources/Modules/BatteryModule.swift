@@ -13,7 +13,7 @@ public final class BatteryModule: NotchModule {
         name: "Battery",
         summary: "Shows charging and low battery around the notch.",
         symbolName: "battery.100percent.bolt",
-        surfaces: [.compact, .expanded],
+        surfaces: [.compact],
         services: [PowerService.key.name],
         defaultPriority: .low,
         enabledByDefault: true
@@ -57,7 +57,7 @@ public final class BatteryModule: NotchModule {
                 content: ActivityContent(
                     leading: .symbol(new.isPluggedIn ? "bolt.fill" : "battery.75percent", tint: new.isPluggedIn ? .positive : .primary),
                     trailing: .text(pct),
-                    accessibilityLabel: new.isPluggedIn ? "Charging, \(pct)" : "On battery, \(pct)"
+                    accessibilityLabel: new.isPluggedIn ? "Plugged in, \(pct)" : "On battery, \(pct)"
                 ),
                 priority: .normal,
                 lifetime: .transient(seconds: 3),
@@ -79,25 +79,30 @@ public final class BatteryModule: NotchModule {
         }
     }
 
-    public func expandedView() -> AnyView? { AnyView(BatteryView(module: self)) }
+    /// Shown in the open island's header.
+    public func headerView() -> AnyView { AnyView(BatteryBadge(module: self)) }
 }
 
-struct BatteryView: View {
+struct BatteryBadge: View {
     let module: BatteryModule
 
     var body: some View {
         if let s = module.snapshot, s.hasBattery {
-            HStack(spacing: 12) {
-                Image(systemName: s.isCharging ? "battery.100percent.bolt" : "battery.100percent")
-                    .font(.title)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(s.percentText).font(.title2.bold()).monospacedDigit()
-                    Text(s.isCharging ? "Charging" : s.isPluggedIn ? "Plugged in" : "On battery")
-                        .foregroundStyle(.secondary)
+            HStack(spacing: 5) {
+                Text(s.percentText).font(.system(size: 11, weight: .medium)).monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.75))
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 3.5).strokeBorder(.white.opacity(0.4), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(s.isPluggedIn ? Color.green : s.level <= 0.2 ? Color.red : Color.white)
+                        .frame(width: max(2, 19 * s.level))
+                        .padding(2)
                 }
+                .frame(width: 23, height: 11)
+                if s.isPluggedIn { Image(systemName: "bolt.fill").font(.system(size: 9)).foregroundStyle(.green) }
             }
-        } else {
-            Label("No battery", systemImage: "powerplug")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Battery \(s.percentText)\(s.isPluggedIn ? ", plugged in" : "")")
         }
     }
 }

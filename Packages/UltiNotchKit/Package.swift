@@ -26,5 +26,7 @@ let package = Package(
         .testTarget(name: "NotchCoreTests", dependencies: ["NotchCore"]),
         .testTarget(name: "ServicesTests", dependencies: ["Services"]),
         .testTarget(name: "ModulesTests", dependencies: ["Modules"]),
+        // Renders every screen to PNG when SNAPSHOT_DIR is set.
+        .testTarget(name: "SnapshotTests", dependencies: ["Modules", "NotchShell"]),
     ]
 )

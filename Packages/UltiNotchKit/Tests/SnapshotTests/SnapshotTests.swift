@@ -1,0 +1,148 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import Modules
+@testable import NotchShell
+@testable import Services
+import NotchModuleKit
+
+/// Draws the island in each state with sample data on a notched screen. Always checks that
+/// something was drawn; also saves PNGs when SNAPSHOT_DIR is set, so a person can look.
+@Suite("Snapshots", .serialized)
+@MainActor
+struct SnapshotTests {
+    let display = DisplayGeometry(frame: CGRect(x: 0, y: 0, width: 1512, height: 982), safeAreaTop: 32, auxiliaryTopLeftWidth: 663, auxiliaryTopRightWidth: 663)
+
+    private func sampleArtwork() -> Data? {
+        let image = NSImage(size: NSSize(width: 300, height: 300), flipped: false) { rect in
+            NSGradient(colors: [.systemOrange, .systemPink, .systemPurple])?.draw(in: rect, angle: 60)
+            NSColor.white.withAlphaComponent(0.85).setFill()
+            NSBezierPath(ovalIn: rect.insetBy(dx: 90, dy: 90)).fill()
+            return true
+        }
+        return image.tiffRepresentation
+    }
+
+    private func media(playing: Bool = true) -> MediaModule {
+        let module = MediaModule()
+        module.update(MediaTrack(title: "Midnight Drive", artist: "The Night Owls", album: "City Lights", isPlaying: playing,
+                                 duration: 214, elapsed: 83, artwork: sampleArtwork()))
+        return module
+    }
+
+    private func calendar() -> CalendarModule {
+        let module = CalendarModule()
+        let day = Calendar.current.startOfDay(for: Date())
+        module.hasAccess = true
+        module.events = [
+            AgendaEvent(id: "1", title: "Design review", start: day.addingTimeInterval(86_000), end: day.addingTimeInterval(86_300), joinURL: URL(string: "https://zoom.us/j/1"), color: [1, 0.5, 0.2]),
+            AgendaEvent(id: "2", title: "Dinner with Sam", start: day.addingTimeInterval(86_100), end: day.addingTimeInterval(86_390), color: [0.4, 0.7, 1]),
+        ]
+        return module
+    }
+
+    private func snapshot(_ name: String, state: IslandState, activity: ActivityContent? = nil, page: ModulePage? = nil,
+                          attention: Bool = false, compact: MediaModule? = nil, style: IslandPreferences.Style = .black) async throws {
+        let content = IslandContent()
+        let power = BatteryModule()
+        content.status = power.headerView()
+        let home = ModulePage(id: "a.b.home", title: "Home", symbol: "house.fill", view: AnyView(HomeView(media: media(), calendar: calendar())))
+        content.pages = [home,
+            ModulePage(id: ShelfModule.descriptor.id, title: "Tray", symbol: "tray.full", view: AnyView(ShelfView(module: ShelfModule()))),
+            ModulePage(id: ClipboardModule.descriptor.id, title: "Clipboard", symbol: "doc.on.clipboard", view: AnyView(EmptyView())),
+            ModulePage(id: TimerModule.descriptor.id, title: "Timer", symbol: "timer", view: AnyView(TimerView(module: TimerModule()))),
+            ModulePage(id: MirrorModule.descriptor.id, title: "Mirror", symbol: "camera.fill", view: AnyView(EmptyView()))]
+        if let page { content.pages = content.pages.map { $0.id == page.id ? page : $0 } }
+        if let activity {
+            content.resolution = ActivityResolution(primary: LiveActivity(id: .init(module: "a.b.c", key: "k"), priority: .normal, content: activity))
+        }
+        if let compact { content.compactView = { compact.compactView(for: $0, side: $1) } }
+
+        let defaults = try #require(UserDefaults(suiteName: "snap-\(UUID().uuidString)"))
+        let preferences = IslandPreferences(defaults: defaults)
+        preferences.style = style
+        let model = IslandModel(display: display)
+        model.state = state
+        model.isAttention = attention
+        model.pageID = page?.id
+        let frame = model.windowFrame
+        let view = ZStack(alignment: .top) {
+            LinearGradient(colors: [Color(red: 0.35, green: 0.55, blue: 0.85), Color(red: 0.75, green: 0.6, blue: 0.8)], startPoint: .top, endPoint: .bottom)
+            Color.white.opacity(0.25).frame(height: 32)
+            IslandView(model: model, content: content, preferences: preferences, onTap: {}, onDragTargetChanged: { _ in })
+            // The camera housing, so misalignment is visible.
+            UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10).fill(.black).frame(width: 186, height: 32)
+        }
+        .frame(width: frame.width, height: frame.height)
+
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: frame.size), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let hosting = NSHostingView(rootView: view)
+        window.contentView = hosting
+        window.orderFrontRegardless()
+        try await Task.sleep(for: .milliseconds(700))
+        hosting.layoutSubtreeIfNeeded()
+        let rep = try #require(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        window.orderOut(nil)
+        #expect(rep.pixelsWide > 0)
+        if let folder = ProcessInfo.processInfo.environment["SNAPSHOT_DIR"], let png = rep.representation(using: .png, properties: [:]) {
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            try png.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
+        }
+    }
+
+    @Test func panelSitsAboveTheMenuBar() {
+        #expect(IslandPanel(frame: CGRect(x: 0, y: 0, width: 10, height: 10)).level > .mainMenu)
+    }
+
+    @Test func playing() async throws {
+        let m = media()
+        try await snapshot("1-playing", state: .peek, activity: ActivityContent(leading: .artwork(key: ""), trailing: .equalizer(isPlaying: true), accessibilityLabel: ""), compact: m)
+        try await snapshot("2-new-song", state: .peek, activity: ActivityContent(leading: .artwork(key: ""), trailing: .equalizer(isPlaying: true), accessibilityLabel: "", headline: "Midnight Drive – The Night Owls"), attention: true, compact: m)
+    }
+
+    @Test func levels() async throws {
+        try await snapshot("3-volume", state: .peek, activity: ActivityContent(leading: .symbol("speaker.wave.2.fill"), trailing: .level(0.6), accessibilityLabel: ""))
+        try await snapshot("4-meeting", state: .peek, activity: ActivityContent(leading: .symbol("video.fill", tint: .positive), trailing: .countdown(to: Date().addingTimeInterval(272), tint: .positive), accessibilityLabel: ""))
+    }
+
+    @Test func home() async throws { try await snapshot("5-home", state: .expanded) }
+
+    @Test func tray() async throws {
+        let store = ShelfStore(defaults: try #require(UserDefaults(suiteName: "snap-\(UUID().uuidString)")))
+        let registry = ServiceRegistry()
+        registry.register(ShelfStore.key) { store }
+        let host = ModuleHost(services: registry)
+        let shelf = ShelfModule()
+        try host.register(ModuleRegistration(descriptor: ShelfModule.descriptor) { shelf })
+        try await host.setEnabled(true, for: ShelfModule.descriptor.id)
+        store.add(["/Applications", "/etc/hosts", "/System/Library/CoreServices/Finder.app"].map { URL(fileURLWithPath: $0) })
+        try await snapshot("6-tray", state: .expanded, page: ModulePage(id: ShelfModule.descriptor.id, title: "Tray", symbol: "tray.full", view: AnyView(ShelfView(module: shelf))))
+    }
+
+    @Test func clipboard() async throws {
+        let service = ClipboardService()
+        let registry = ServiceRegistry()
+        registry.register(ClipboardService.key) { service }
+        let host = ModuleHost(services: registry)
+        let clipboard = ClipboardModule()
+        try host.register(ModuleRegistration(descriptor: ClipboardModule.descriptor) { clipboard })
+        try await host.setEnabled(true, for: ClipboardModule.descriptor.id)
+        service.insert(.init(kind: .text, text: "Remember to send the invoice before Friday and copy in the finance team."))
+        service.insert(.init(kind: .color, text: "#FF6A88"))
+        service.insert(.init(kind: .link, text: "https://github.com/vannaenae/Ulti-notch"))
+        service.insert(.init(kind: .image, imageData: sampleArtwork(), imageType: "public.tiff"))
+        try await snapshot("7-clipboard", state: .expanded, page: ModulePage(id: ClipboardModule.descriptor.id, title: "Clipboard", symbol: "doc.on.clipboard", view: AnyView(ClipboardView(module: clipboard))))
+        await host.instance(of: ClipboardModule.descriptor.id)?.deactivate()
+    }
+
+    @Test func timer() async throws {
+        let page = { (m: TimerModule) in ModulePage(id: TimerModule.descriptor.id, title: "Timer", symbol: "timer", view: AnyView(TimerView(module: m))) }
+        try await snapshot("8-timer", state: .expanded, page: page(TimerModule()))
+        let running = TimerModule()
+        running.start(minutes: 25)
+        try await snapshot("9-timer-running", state: .expanded, page: page(running))
+        running.cancel()
+    }
+}
