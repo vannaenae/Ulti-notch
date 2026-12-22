@@ -219,7 +219,7 @@ final class IslandController {
         guard content.onFileDrop != nil else { return }
         let pasteboard = NSPasteboard(name: .drag)
         guard pasteboard.changeCount != dragBaseline, pasteboard.types?.contains(.fileURL) == true else { return }
-        let near = model.islandFrame(for: content).insetBy(dx: -70, dy: -50).contains(NSEvent.mouseLocation)
+        let near = model.islandFrame(for: content).insetBy(dx: -90, dy: -70).contains(NSEvent.mouseLocation)
         guard near != isFileDragNear else { return }
         isFileDragNear = near
         dragChanged()
@@ -241,7 +241,7 @@ final class IslandController {
         guard let isDraggingWindow = content.isDraggingWindow, !isFileDragNear else { return }
         let mouse = NSEvent.mouseLocation
         let frame = model.islandFrame(for: content)
-        let near = frame.insetBy(dx: isSnapping ? -30 : -60, dy: isSnapping ? -30 : -36).contains(mouse)
+        let near = frame.insetBy(dx: isSnapping ? -30 : -60, dy: isSnapping ? -30 : -50).contains(mouse)
         guard near else {
             if isSnapping { endSnapping() }
             return

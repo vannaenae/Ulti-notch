@@ -1,5 +1,6 @@
 // CI only. "window": shows a window whose body drags a file, and prints its frame when it
-// moves. "drag x1 y1 x2 y2 hold": drags the real mouse. "move x y". "key n": media key.
+// moves. "drag x1 y1 viaX viaY x2 y2 hold": drags
+// the real mouse, by way of the notch. "move x y". "key n": media key.
 // Mouse coordinates have their origin at the top-left of the main screen.
 import AppKit
 
@@ -41,18 +42,23 @@ case "window":
     }
     app.run()
 case "drag":
-    let n = args[2...6].map { Double($0)! }
-    let a = CGPoint(x: n[0], y: n[1]), b = CGPoint(x: n[2], y: n[3])
+    let n = args[2...8].map { Double($0)! }
+    let a = CGPoint(x: n[0], y: n[1]), via = CGPoint(x: n[2], y: n[3]), b = CGPoint(x: n[4], y: n[5])
     post(.mouseMoved, a)
     usleep(200_000)
     post(.leftMouseDown, a)
     usleep(100_000)
-    for i in 1...60 {
-        let t = Double(i) / 60
-        post(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
+    func travel(_ from: CGPoint, _ to: CGPoint) {
+        for i in 1...50 {
+            let t = Double(i) / 50
+            post(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t))
+        }
     }
+    travel(a, via)
+    usleep(500_000)
+    travel(via, b)
     // Keep nudging while held: real hands are never perfectly still.
-    for i in 0..<Int(n[4] * 20) { post(.leftMouseDragged, CGPoint(x: b.x + Double(i % 2), y: b.y)); usleep(35_000) }
+    for i in 0..<Int(n[6] * 20) { post(.leftMouseDragged, CGPoint(x: b.x + Double(i % 2), y: b.y)); usleep(35_000) }
     post(.leftMouseUp, b)
 case "move":
     for i in 1...20 { post(.mouseMoved, CGPoint(x: Double(args[2])!, y: Double(args[3])! + Double(20 - i) * 8)) }

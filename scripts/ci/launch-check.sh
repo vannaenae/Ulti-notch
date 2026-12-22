@@ -1,6 +1,7 @@
 #!/bin/bash
 # CI only: runs the built app for real and prints screenshots as base64 "IMG" lines.
 set -uo pipefail
+bad=""
 APP="$1"; BIN="$APP/Contents/MacOS/Ulti Notch"; bridge="$APP/Contents/Resources/MediaBridge"
 fail() { echo "::error::$1"; exit 1; }
 shot() { screencapture -x s.png && sips -s format jpeg -s formatOptions 70 -Z 1600 s.png --out s.jpg >/dev/null; echo "IMG app-$1 $(base64 -i s.jpg | tr -d '\n')"; }
@@ -49,21 +50,22 @@ read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 echo "== hover"; ./drag move $C 6; sleep 1; shot hover; ./drag move $C 600; sleep 1
 
 echo "== drop a file on Tray"
-./drag drag $((X+200)) $((Y+150)) $((C-163)) 85 3 & sleep 3.5; shot filedrag; wait $!; sleep 1.5
+./drag drag $((X+200)) $((Y+150)) $C 24 $((C-163)) 85 3 & sleep 4; shot filedrag; wait $!; sleep 1.5
 defaults read $ID shelf.items; tail -1 window.log
-defaults read $ID shelf.items 2>/dev/null | grep -q photo.png && echo "PASS file tray" || echo "::error::FAIL file tray"
+defaults read $ID shelf.items 2>/dev/null | grep -q photo.png && echo "PASS file tray" || bad="$bad tray"
 
 echo "== drop a file on Convert"
-./drag drag $((X+200)) $((Y+150)) $((C+54)) 85 1; sleep 1.2; shot convert; ./drag move $C 600; sleep 1
+./drag drag $((X+200)) $((Y+150)) $C 24 $((C+54)) 85 1; sleep 1.2; shot convert; ./drag move $C 600; sleep 1
 
 echo "== snap a window to the left half"
-./drag drag $((X+200)) $((Y+12)) $((C-190)) 89 3 & sleep 3.5; shot snapping; wait $!; sleep 1.5
+./drag drag $((X+200)) $((Y+12)) $C 45 $((C-190)) 89 3 & sleep 4; shot snapping; wait $!; sleep 1.5
 grep '^frame' window.log | tail -2; shot snapped
 read -r _ X2 _ W2 _ < <(grep '^frame' window.log | tail -1)
-[ "$X2" -le 1 ] && [ $((W2 - C)) -le 2 ] && [ $((C - W2)) -le 2 ] && echo "PASS window snap" || echo "::error::FAIL window snap"
+[ "$X2" -le 1 ] && [ $((W2 - C)) -le 2 ] && [ $((C - W2)) -le 2 ] && echo "PASS window snap" || bad="$bad snap"
 
 echo "== volume key"; ./drag key 0; sleep 0.5; shot volume
 kill $helper; stop
 echo "== lyrics service"
 curl -s -m 15 -A UltiNotch 'https://lrclib.net/api/get?track_name=Bohemian%20Rhapsody&artist_name=Queen&album_name=A%20Night%20at%20the%20Opera&duration=354' | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS lyrics service, synced lines:", (d.get("syncedLyrics") or "").count("["))' || echo "lyrics service did not answer"
 kill $player
+[ -z "$bad" ] || fail "FAIL:$bad"
