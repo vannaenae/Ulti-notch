@@ -52,9 +52,11 @@ public enum FileActions {
                 try FileManager.default.copyItem(at: url, to: copy)
                 source = copy
             }
+            // For a file, --keepParent would put it inside a folder named after the one it came from.
+            let isFolder = (try? source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-            process.arguments = ["-c", "-k", "--sequesterRsrc", "--keepParent", source.path, destination.path]
+            process.arguments = ["-c", "-k", "--sequesterRsrc"] + (isFolder ? ["--keepParent"] : []) + [source.path, destination.path]
             try process.run()
             process.waitUntilExit()
             guard process.terminationStatus == 0 else { throw CocoaError(.fileWriteUnknown) }

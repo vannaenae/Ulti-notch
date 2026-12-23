@@ -69,8 +69,8 @@ final class AppModel {
         services.register(AgentService.key) { AgentService() }
         host = ModuleHost(services: services)
         for registration in registrations {
-            // First-party descriptors are validated by unit tests; a failure here is a programmer error.
-            do { try host.register(registration) } catch { assertionFailure("\(error)") }
+            // A programmer error, the same on every Mac. Quitting shows it in CI; carrying on would only leave the feature out.
+            do { try host.register(registration) } catch { preconditionFailure("\(error)") }
         }
         host.onResolutionChange = { [weak self] in self?.resolutionChanged($0) }
         content.compactView = { [weak self] activity, side in

@@ -23,7 +23,7 @@ public final class MediaModule: NotchModule {
         permissions: [
             PermissionRequirement(.automation, target: "com.apple.Music", reason: Edition.isAppStore ? "Artwork and controls for Music and Spotify." : "Shuffle in Music and Spotify, and backup controls if system media access stops working.", isRequired: false),
         ],
-        services: [NowPlayingService.key.name, SpotifyService.key.name],
+        services: [NowPlayingService.key.name] + (Edition.isAppStore ? [] : [SpotifyService.key.name]),
         enabledByDefault: true,
         usesPrivateAPI: !Edition.isAppStore
     )
@@ -44,7 +44,7 @@ public final class MediaModule: NotchModule {
     public private(set) var plainLyrics: String?
     public private(set) var lyricsFailed = false
     public private(set) var isLoadingLyrics = false
-    public var showsLyrics = UserDefaults.standard.bool(forKey: lyricsKey) {
+    public var showsLyrics = !Edition.isAppStore && UserDefaults.standard.bool(forKey: lyricsKey) {
         didSet {
             UserDefaults.standard.set(showsLyrics, forKey: Self.lyricsKey)
             loadLyrics()
@@ -85,7 +85,7 @@ public final class MediaModule: NotchModule {
         subscription = service.changes.subscribe { [weak self] in self?.update($0) }
         update(service.track)
         settings = SettingsObserver { [weak self] in
-            let on = UserDefaults.standard.bool(forKey: Self.lyricsKey)
+            let on = !Edition.isAppStore && UserDefaults.standard.bool(forKey: Self.lyricsKey)
             if let self, on != showsLyrics { showsLyrics = on }
         }
     }
@@ -354,9 +354,13 @@ struct MediaView: View {
                         IslandButton(track.isPlaying ? "pause.fill" : "play.fill", label: track.isPlaying ? "Pause" : "Play", size: 14) { module.send(.playPause) }
                         IslandButton("forward.fill", label: "Next", size: 11) { module.send(.next) }
                         Spacer(minLength: 0)
-                        IslandButton(module.showsLyrics ? "quote.bubble.fill" : "quote.bubble",
-                                     label: module.showsLyrics ? "Hide lyrics" : "Show lyrics (looks the song up on lrclib.net)", size: 11) {
-                            module.showsLyrics.toggle()
+                        if Edition.isAppStore {
+                            Color.clear.frame(width: 23, height: 1)
+                        } else {
+                            IslandButton(module.showsLyrics ? "quote.bubble.fill" : "quote.bubble",
+                                         label: module.showsLyrics ? "Hide lyrics" : "Show lyrics (looks the song up on lrclib.net)", size: 11) {
+                                module.showsLyrics.toggle()
+                            }
                         }
                     }
                 }

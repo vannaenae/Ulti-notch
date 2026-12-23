@@ -13,6 +13,7 @@ There are two editions of one app. The direct download keeps every feature. The 
 | AI coding status | Edits files in the home folder. |
 | Stopping local servers | The sandbox hides other processes. |
 | Headphone battery | No public API. Connecting still shows. |
+| Lyrics | Apple asks you to confirm rights to third-party content, and lrclib.net is a volunteer database. |
 | Granola, Spotify likes | Could work. Both need accounts the reviewer won't have, so they wait until after 1.0. |
 | Its own updates | The App Store does that. |
 
@@ -50,15 +51,16 @@ CI can't cover these.
 **Name:** UltiNotch
 **Subtitle:** Your notch, put to work
 **Category:** Utilities. **Price:** Free. **Age rating:** answer No to everything.
-**Keywords:** `notch,menu bar,music,spotify,clipboard,file tray,calendar,meeting,timer,pomodoro,mirror,airdrop,mute`
+**Keywords:** `notch,menu bar,now playing,music,clipboard,file tray,calendar,meeting,timer,pomodoro,mirror,mute` (no other company's names: Apple rejects those here)
 **Support address:** `https://github.com/vannaenae/Ulti-notch/issues`
-**Copyright:** your legal or business name, with the year
+**Copyright:** 2026 SoulSPCE Collective Limited
+**Privacy policy:** `https://vannaenae.github.io/Ulti-notch/privacy.html`
 
 **Description:**
 
 > UltiNotch turns the notch on your MacBook into something you use. Point at it and it opens. Move away and it closes.
 >
-> • Now Playing for Apple Music and Spotify: artwork, controls, scrubbing and optional lyrics
+> • Now Playing for Apple Music and Spotify: artwork, controls and scrubbing
 > • File tray: drop files on the notch and drag them out later. Convert, compress or AirDrop them on the way
 > • Clipboard history: search what you copied and pin what you need
 > • Calendar: your next meeting, a countdown and a join button
@@ -72,7 +74,7 @@ CI can't cover these.
 
 **Screenshots:** at least one, PNG or JPEG, 2880 × 1800 (1280 × 800, 1440 × 900 and 2560 × 1600 also work). Take them from the App Store edition: showing a feature it doesn't have gets it rejected.
 
-**App privacy:** Data Not Collected. There are no servers, accounts or analytics. Lyrics are off by default; when on, the song's title, artist, album and length go to lrclib.net to answer that one request.
+**App privacy:** Data Not Collected. There are no servers, accounts or analytics. The only thing it fetches is Spotify's artwork.
 
 ## Notes for the reviewer
 
@@ -86,9 +88,8 @@ CI can't cover these.
 > - Downloads folder: shows download progress when that feature is on, and saves files the user converts or compresses.
 > - User-selected files and bookmarks: keeps files the user drops in the tray available after a relaunch.
 > - Calendar and camera: asked for only when the user opens those features. Nothing is recorded or sent.
-> - Outgoing network: lyrics (off by default) and Spotify artwork.
+> - Outgoing network: Spotify artwork.
 
 ## Likely objections
 
 - **Spotify exception.** Apple grants these case by case. If it's refused, take the exception out of `project.yml`: Spotify's song still shows, without controls or artwork.
-- **Lyrics.** They're copyrighted and come from a volunteer database. If Apple asks for proof of rights, hide the feature in this edition.

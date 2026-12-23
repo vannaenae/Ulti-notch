@@ -36,6 +36,29 @@ struct ShelfAndClipboardTests {
         #expect(url.path == "/x/Doc.pdf 3.zip")
     }
 
+    /// A file sits at the top of its zip; a folder keeps its name.
+    @Test func zipHoldsOnlyWhatWasDropped() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ZipTests-\(UUID().uuidString)/Trip")
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("a.txt")
+        try Data("hello".utf8).write(to: file)
+        let fileZip = try await FileActions.compress(file), folderZip = try await FileActions.compress(folder)
+        #expect(try names(in: fileZip).contains("a.txt"))
+        #expect(try names(in: folderZip).contains("Trip/a.txt"))
+    }
+
+    private func names(in zip: URL) throws -> [String] {
+        let process = Process(), output = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/zipinfo")
+        process.arguments = ["-1", zip.path]
+        process.standardOutput = output
+        try process.run()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init)
+    }
+
     @Test func classifiesClipboardText() {
         #expect(ClipboardService.classify("#FF8800") == .color)
         #expect(ClipboardService.classify("https://apple.com/mac") == .link)

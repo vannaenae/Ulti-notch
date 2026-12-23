@@ -40,7 +40,7 @@ read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 ./drag click $((C-128)) 122; sleep 2; ./drag move $C 600; sleep 1
 [ -s ~/Downloads/store-photo.jpg ] && echo "PASS convert" || bad="$bad convert"
 ./drag drag $((X+200)) $((Y+150)) $C 24 $((C+163)) 85 1; sleep 3; shot compress; ./drag move $C 600; sleep 1
-unzip -t ~/Downloads/store-photo.png.zip && echo "PASS compress" || bad="$bad compress"
+unzip -Z1 ~/Downloads/store-photo.png.zip | grep -qx store-photo.png && echo "PASS compress" || bad="$bad compress"
 ls -l ~/Downloads
 stop
 # Quit and opened again: only a bookmark still opens the original.
