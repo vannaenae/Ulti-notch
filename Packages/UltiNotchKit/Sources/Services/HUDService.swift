@@ -29,6 +29,17 @@ public final class HUDService: ServiceLifecycle {
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
     }
 
+    /// After an update macOS can keep showing UltiNotch as allowed while it isn't: the old entry
+    /// belongs to the old build. Removes that entry and asks afresh.
+    public static func askForTrustAgain() {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        process.arguments = ["reset", "Accessibility", id]
+        process.terminationHandler = { _ in Task { @MainActor in requestTrust() } }
+        do { try process.run() } catch { requestTrust() }
+    }
+
     public var isRunning: Bool { tap != nil }
 
     public func start() {

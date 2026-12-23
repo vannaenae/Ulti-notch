@@ -7,7 +7,7 @@ import SwiftUI
 
 /// Everything that can have a key combination.
 enum ShortcutAction: String, CaseIterable, Identifiable {
-    case palette, clipboard, mute, snapLeft, snapRight
+    case palette, clipboard, mute, snapLeft, snapRight, snapFull
     var id: String { rawValue }
 
     /// The ones this edition has a feature for.
@@ -20,6 +20,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .mute: "Mute microphone"
         case .snapLeft: "Window to the left half"
         case .snapRight: "Window to the right half"
+        case .snapFull: "Window fills the screen"
         }
     }
 
@@ -28,7 +29,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .palette: "Type what you want to do."
         case .clipboard: "Search what you copied. Return copies the first match."
         case .mute: "In any call. Needs the Microphone feature."
-        case .snapLeft, .snapRight: "Needs the Window Snap feature."
+        case .snapLeft, .snapRight, .snapFull: "Needs the Window Snap feature. Works in full screen too."
         }
     }
 
@@ -41,6 +42,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .mute: Shortcut(46, [.control, .option], "M")
         case .snapLeft: Shortcut(123, [.control, .option], "←")
         case .snapRight: Shortcut(124, [.control, .option], "→")
+        case .snapFull: Shortcut(36, [.control, .option], "↩")
         }
     }
 }

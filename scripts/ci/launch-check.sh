@@ -107,12 +107,20 @@ read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1)
 kill $helper; stop
 
 echo "== full screen"
-run -onboarded YES; ./drag full & full=$!; sleep 5; shot fullscreen; kill $full; wait $full 2>/dev/null; sleep 2; stop
+run -onboarded YES -module.app.ultinotch.snap.enabled YES; ./drag full > full.log & full=$!; sleep 5; shot fullscreen; tail -1 full.log
+grep -q ' full$' full.log || bad="$bad full-screen-setup"
+./drag press 124 control-option; sleep 4; shot fullscreen-snapped; tail -1 full.log
+read -r _ X4 W4 state < <(tail -1 full.log)
+[ "$state" = window ] && [ $((X4 - C)) -le 2 ] && [ $((C - X4)) -le 2 ] && [ $((W4 - C)) -le 2 ] && echo "PASS snap out of full screen" || bad="$bad snap-full-screen"
+kill $full; wait $full 2>/dev/null; sleep 2; stop
 
 echo "== an AI tool asks"
 run -onboarded YES -module.app.ultinotch.agents.enabled YES
 sock="$HOME/Library/Application Support/Ulti Notch/agents.sock"
 hook() { printf '{"session_id":"1","hook_event_name":"%s","cwd":"/x/my-app","tool_name":"Bash","tool_input":{"command":"git push origin main"}}' "$1" | curl -s -m 20 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude; }
+now=$(date +%s)
+printf '{"session_id":"1","rate_limits":{"five_hour":{"used_percentage":42,"resets_at":%s},"seven_day":{"used_percentage":81,"resets_at":%s}}}' $((now+7800)) $((now+259200)) | curl -s -m 5 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude-usage
+sleep 1; defaults read $ID agents.claudeUsage >/dev/null 2>&1 && echo "PASS claude usage" || bad="$bad usage"
 hook UserPromptSubmit; hook PermissionRequest > answer.json & asked=$!; sleep 1; shot agent-alert
 ./drag move $C 6; sleep 1.5; shot agent-ask
 ./drag click $((C+190)) 124; wait $asked; cat answer.json; echo

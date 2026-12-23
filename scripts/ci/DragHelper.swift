@@ -53,6 +53,9 @@ case "full": // a window in full screen
     window.makeKeyAndOrderFront(nil)
     app.activate(ignoringOtherApps: true)
     Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { _ in window.toggleFullScreen(nil) }
+    Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { _ in
+        print("frame \(Int(window.frame.minX)) \(Int(window.frame.width)) \(window.styleMask.contains(.fullScreen) ? "full" : "window")")
+    }
     app.run()
 case "drag":
     let n = args[2...8].map { Double($0)! }

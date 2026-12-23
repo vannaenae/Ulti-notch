@@ -18,7 +18,7 @@ xcodegen generate
 open UltiNotch.xcodeproj
 ```
 
-**What works:** system-wide Now Playing with artwork and scrubbing, volume and brightness HUD, calendar with meeting countdown, file tray, clipboard history, timer, camera mirror, battery.
+**What works:** system-wide Now Playing with artwork and scrubbing, volume and brightness HUD, calendar with meeting countdown, file tray, clipboard history, timer, camera mirror, battery, window snapping (drag to the notch, or ⌃⌥← ⌃⌥→ ⌃⌥↩, full-screen windows included), Claude Code and Codex status with approvals, and Claude plan usage.
 
 | Doc | What it covers |
 |---|---|

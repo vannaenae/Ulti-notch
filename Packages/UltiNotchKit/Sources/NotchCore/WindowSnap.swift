@@ -59,23 +59,39 @@ public func snappedFrame(zone: CGRect, usable: CGRect) -> CGRect {
            width: zone.width * usable.width, height: zone.height * usable.height).integral
 }
 
+/// Some windows have a smallest size bigger than the zone. Keep those on the screen instead of
+/// letting them hang off its edge. Same coordinates as `snappedFrame`.
+public func fittedOrigin(size: CGSize, zone: CGRect, usable: CGRect) -> CGPoint {
+    CGPoint(x: max(usable.minX, min(zone.minX, usable.maxX - size.width)),
+            // From the zone's top edge, but never below the bottom of the screen.
+            y: min(usable.maxY - size.height, max(zone.maxY - size.height, usable.minY)))
+}
+
 /// Tells a window drag from any other drag: while a window is dragged, the pointer keeps the
-/// same offset from the window's corner even though it moves.
+/// same offset from the window's corner even though it moves. Watch from the start of the drag:
+/// at the top of the screen the window stops at the menu bar and no longer follows.
 public struct WindowDragDetector: Sendable {
-    private var first: (mouse: CGPoint, window: CGPoint)?
+    private var first: (mouse: CGPoint, window: CGRect)?
+    /// Once it's a window drag, it stays one until the button is let go.
+    public private(set) var isConfirmed = false
     public init() {}
 
-    public mutating func reset() { first = nil }
+    public mutating func reset() { self = WindowDragDetector() }
 
-    public mutating func isWindowDrag(mouse: CGPoint, windowOrigin: CGPoint) -> Bool {
-        guard let first else {
-            self.first = (mouse, windowOrigin)
+    /// Both measured from the top-left of the main screen.
+    public mutating func isWindowDrag(mouse: CGPoint, window: CGRect) -> Bool {
+        if isConfirmed { return true }
+        // A new size means its edge is being dragged, or macOS gave a tiled window its old size
+        // back as it was picked up. Start again from here: only the second goes on to follow.
+        guard let first, first.window.size == window.size else {
+            self.first = (mouse, window)
             return false
         }
         let mouseMoved = hypot(mouse.x - first.mouse.x, mouse.y - first.mouse.y)
-        let windowMoved = CGPoint(x: windowOrigin.x - first.window.x, y: windowOrigin.y - first.window.y)
+        let windowMoved = CGPoint(x: window.minX - first.window.minX, y: window.minY - first.window.minY)
         let slip = hypot(windowMoved.x - (mouse.x - first.mouse.x), windowMoved.y - (mouse.y - first.mouse.y))
         // The window trails the pointer by a frame or two, so allow some slip.
-        return mouseMoved > 12 && hypot(windowMoved.x, windowMoved.y) > 6 && slip < max(24, mouseMoved * 0.5)
+        isConfirmed = mouseMoved > 12 && hypot(windowMoved.x, windowMoved.y) > 6 && slip < max(24, mouseMoved * 0.5)
+        return isConfirmed
     }
 }

@@ -232,6 +232,7 @@ final class IslandController {
         }
         onGlobal(.leftMouseDown) {
             $0.dragBaseline = NSPasteboard(name: .drag).changeCount
+            $0.content.windowDragWillStart?()
             $0.send(.clickedOutside)
         }
 
@@ -288,15 +289,15 @@ final class IslandController {
 
     /// Offers window layouts while a window is held under the notch.
     private func windowDragMoved() {
-        guard let isDraggingWindow = content.isDraggingWindow, !isFileDragNear else { return }
+        // Asked from the start of the drag, not only near the notch: see `WindowDragDetector`.
+        guard let isDraggingWindow = content.isDraggingWindow, isSnapping || isDraggingWindow(), !isFileDragNear else { return }
         let mouse = NSEvent.mouseLocation
         let frame = model.islandFrame(for: content)
-        let near = frame.insetBy(dx: isSnapping ? -30 : -60, dy: isSnapping ? -30 : -50).contains(mouse)
+        let near = frame.insetBy(dx: isSnapping ? -40 : -90, dy: isSnapping ? -40 : -70).contains(mouse)
         guard near else {
             if isSnapping { endSnapping() }
             return
         }
-        guard isSnapping || isDraggingWindow() else { return }
         if !isSnapping {
             isSnapping = true
             model.overlay = .snap
@@ -317,7 +318,6 @@ final class IslandController {
     }
 
     private func windowDragEnded() {
-        defer { content.windowDragEnded?() }
         guard isSnapping else { return }
         if let zone = model.snapZone, let screen = NSScreen.screens.first(where: { $0.displayID == displayID }) {
             content.snapWindow?(snappedFrame(zone: zone, usable: screen.visibleFrame))

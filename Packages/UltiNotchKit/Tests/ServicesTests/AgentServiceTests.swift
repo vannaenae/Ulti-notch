@@ -74,6 +74,28 @@ struct AgentServiceTests {
         #expect(try Data(contentsOf: file.appendingPathExtension("before-ulti-notch")) == Data(#"{"model":"opus"}"#.utf8))
     }
 
+    @Test func usageArrivesAndTheirStatusLineStillShows() async throws {
+        try FileManager.default.createDirectory(at: home.appending(path: ".claude"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home.deletingLastPathComponent()) }
+        let file = home.appending(path: ".claude/settings.json")
+        try Data(#"{"statusLine":{"type":"command","command":"grep -o five_hour"}}"#.utf8).write(to: file)
+        let service = AgentService(folder: home.appending(path: "s"), home: home)
+        try service.setConnected(true, .claude)
+        #expect(service.reportsUsage)
+        let root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let line = try #require((root["statusLine"] as? [String: Any])?["command"] as? String)
+        let input = #"{"session_id":"s","rate_limits":{"five_hour":{"used_percentage":23.5,"resets_at":1738425600}}}"#
+        // Theirs works whether or not the app is running.
+        #expect(await run(line, input) == ("five_hour\n", 0))
+        var heard: ClaudeUsage?
+        service.messages.subscribe { if case .usage(let usage) = $0 { heard = usage } }
+        service.start()
+        defer { service.stop() }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(await run(line, input) == ("five_hour\n", 0))
+        #expect(heard?.session?.percent == 23.5 && heard?.week == nil)
+    }
+
     @Test func noticesWhenTheToolStopsWaiting() async throws {
         try FileManager.default.createDirectory(at: home.appending(path: ".codex"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home.deletingLastPathComponent()) }
@@ -85,6 +107,7 @@ struct AgentServiceTests {
             switch $0 {
             case .event(_, let request): asked = request
             case .hungUp(let request): hungUp = request
+            case .usage: break
             }
         }
         service.start()

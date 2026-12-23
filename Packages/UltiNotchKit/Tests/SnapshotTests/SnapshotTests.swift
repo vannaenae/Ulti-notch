@@ -235,7 +235,12 @@ struct SnapshotTests {
         let busy = AgentsModule()
         _ = busy.board.handle(AgentEvent(tool: .codex, session: "1", name: "Stop", project: "landing-page"))
         _ = busy.board.handle(AgentEvent(tool: .claude, session: "2", name: "PostToolUse", project: "api", toolName: "Bash", detail: "npm run lint"))
+        busy.usage = ClaudeUsage(session: .init(percent: 42, resetsAt: Date().addingTimeInterval(7800)), week: .init(percent: 81, resetsAt: Date().addingTimeInterval(3 * 86_400)), updatedAt: Date())
         try await snapshot("I-agents", state: .expanded, page: page(busy))
+        let quiet = AgentsModule()
+        quiet.tools = [.claude: true]
+        quiet.usage = busy.usage
+        try await snapshot("I2-agents-usage", state: .expanded, page: page(quiet))
         let ask = AgentEvent(tool: .claude, session: "3", name: "PermissionRequest", project: "my-app", toolName: "Bash", detail: "git push origin main")
         _ = busy.board.handle(ask, request: UUID())
         try await snapshot("J-agents-ask", state: .expanded, page: page(busy))
