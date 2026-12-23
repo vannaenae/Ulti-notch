@@ -46,7 +46,7 @@ Feature-by-feature plan and proposed cuts: [`PHASE1_PLAN.md`](PHASE1_PLAN.md). *
 | Dynamic Glass | Per the v2 brief: solid black at the notch, melting into glass below. Liquid Glass is Apple's native material on macOS 26+, with a fallback on 14 and 15. Solid style in Low Power Mode. |
 | Phase 1 plan | Approved as written, including moving queue reordering and synced lyrics to Phase 2 (delegated: "do whatever to get this across the bridge") |
 | Private APIs | Allowed, quarantined in `PlatformBridges`, runtime self-test, off switch, automatic fallback (delegated) |
-| Bundle ID | `io.github.vannaenae.UltiNotch` (delegated) |
+| Bundle ID | `io.github.vannaenae.UltiNotch` (delegated); App Store edition `com.soulspce.UltiNotch` |
 | Base branch | `main` created; work lands through pull requests |
 | Meeting helper | Phase 2: your own notes and agenda with a timer, window hidden from capture where macOS allows (RISKS R9) (delegated) |
 | Extensions | Called **modules**, first-party or third-party. We don't reuse Droppy's term "Droplets". |

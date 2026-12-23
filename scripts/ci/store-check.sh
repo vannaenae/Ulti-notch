@@ -17,7 +17,7 @@ swiftc -swift-version 5 -o download "$here/FakeDownload.swift" || fail "fake dow
 W=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.screens.js[0].frame.size.width'); C=$((${W%.*} / 2))
 
 run -onboarded NO; shot welcome
-[ -d ~/Library/Containers/io.github.vannaenae.UltiNotch/Data ] && echo "PASS sandboxed" || bad="$bad sandbox"; stop
+[ -d ~/Library/Containers/com.soulspce.UltiNotch/Data ] && echo "PASS sandboxed" || bad="$bad sandbox"; stop
 run -onboarded NO -demoStep 1; shot connect; stop
 run -onboarded YES -demoSettings YES -demoTab app.ultinotch.media; shot settings; stop
 run -onboarded YES -demoSettings YES -demoTab about; shot about; stop
@@ -46,7 +46,7 @@ stop
 # Quit and opened again: only a bookmark still opens the original.
 run -onboarded YES; ./drag move $C 6; sleep 1.5
 ./drag press 19 control-option; sleep 1.5; shot tray-after-relaunch
-defaults read ~/Library/Containers/io.github.vannaenae.UltiNotch/Data/Library/Preferences/io.github.vannaenae.UltiNotch shelf.items
+defaults read ~/Library/Containers/com.soulspce.UltiNotch/Data/Library/Preferences/com.soulspce.UltiNotch shelf.items
 kill $helper; stop
 log show --last 5m --style compact --predicate 'process == "kernel" AND eventMessage CONTAINS "Sandbox: UltiNotch"' 2>/dev/null | sed 's/.*Sandbox: //' | sort | uniq -c | sort -rn | head -30
 [ -z "$bad" ] || fail "FAIL:$bad"

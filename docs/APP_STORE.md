@@ -20,7 +20,7 @@ Files made by Convert and Compress land in Downloads, not beside the original.
 
 `Edition.isAppStore` marks the differences in code. `project.yml` has the target, `scripts/archive-app-store.sh` builds and checks it, and CI runs it in the sandbox.
 
-Both editions use the bundle ID `io.github.vannaenae.UltiNotch`, so one replaces the other in Applications. **The ID can't be changed after the first upload.**
+The App Store edition's bundle ID is `com.soulspce.UltiNotch`. **It can't be changed after the first upload.** The direct download stays `io.github.vannaenae.UltiNotch`: a new ID would lose people's settings and permissions and break its updates. To a Mac they are two apps, so nobody should run both.
 
 ## Steps
 
@@ -28,7 +28,7 @@ Only a person can do these. Apple has no way to do them from a script.
 
 1. **Join the [Apple Developer Program](https://developer.apple.com/programs/enroll/).** Yearly fee. An individual account shows your legal name as the seller. A company account shows the company, and needs a D-U-N-S number.
 2. **Host `website/`.** Fill in the marked blanks in `privacy.html` and `terms.html` first. The upload stops if the policy isn't live or still has blanks.
-3. **Register the bundle ID** at [Identifiers](https://developer.apple.com/account/resources/identifiers/list): App IDs → App → explicit → `io.github.vannaenae.UltiNotch`. No capabilities to tick.
+3. **Register the bundle ID** at [Identifiers](https://developer.apple.com/account/resources/identifiers/list): App IDs → App → explicit → `com.soulspce.UltiNotch`. No capabilities to tick.
 4. **Create the app** at [App Store Connect](https://appstoreconnect.apple.com/apps): + → New App → macOS. Name `UltiNotch` (one word: `Ulti Notch` is taken), that bundle ID, SKU `ulti-notch`. This is where you find out whether the name is free.
 5. **Store the upload key:** run `scripts/setup-app-store.sh` on your Mac.
 6. **Upload:** GitHub → Actions → App Store → Run workflow. The build appears under TestFlight after Apple processes it.
