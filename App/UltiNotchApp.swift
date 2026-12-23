@@ -6,7 +6,7 @@ struct UltiNotchApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        MenuBarExtra("Ulti Notch", systemImage: "capsule.fill") {
+        MenuBarExtra("Ulti Notch", image: "MenuBarIcon") {
             Button("Open Island") { delegate.model.openIsland() }
             Button("Command Palette") { delegate.model.togglePalette() }
             Button("Settings…") { delegate.model.windows.showSettings() }.keyboardShortcut(",")

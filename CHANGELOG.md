@@ -11,6 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Automatic updates no longer wait for an Apple certificate, only for an update key (`scripts/setup-updates.sh`).
 
 ### Changed
+- New logo, in the Dock and the menu bar.
 - On screens without a notch, artwork and sound bars sit at the edges of a notch-sized island.
 
 ## [0.3.0-preview.3] - 2026-12-22
