@@ -68,7 +68,7 @@ public final class GranolaService: ServiceLifecycle {
 
     private func call(_ tool: String, _ arguments: [String: Any]) async throws -> String {
         if session == nil {
-            _ = try await send("initialize", ["protocolVersion": "2025-06-18", "capabilities": [String: Any](), "clientInfo": ["name": "Ulti Notch", "version": "1"]])
+            _ = try await send("initialize", ["protocolVersion": "2025-06-18", "capabilities": [String: Any](), "clientInfo": ["name": "UltiNotch", "version": "1"]])
             _ = try await send("notifications/initialized", nil)
         }
         let (data, id) = try await send("tools/call", ["name": tool, "arguments": arguments])
@@ -141,7 +141,7 @@ public final class GranolaService: ServiceLifecycle {
         let redirect = "http://localhost:\(try await callback.start())/callback"
 
         let client = try await fetch(register, json: [
-            "client_name": "Ulti Notch", "redirect_uris": [redirect], "grant_types": ["authorization_code", "refresh_token"],
+            "client_name": "UltiNotch", "redirect_uris": [redirect], "grant_types": ["authorization_code", "refresh_token"],
             "response_types": ["code"], "token_endpoint_auth_method": "none",
         ])
         guard let clientID = client["client_id"] as? String else { throw Failure.server("Granola refused the sign-in request") }
@@ -270,7 +270,7 @@ final class SignInCallback {
             MainActor.assumeIsolated {
                 let query = data.flatMap { Self.query(from: String(decoding: $0, as: UTF8.self)) }
                 let message = query == nil ? "Nothing here." : query?["code"] != nil ? "You’re signed in. You can close this tab." : "Sign-in was cancelled. You can close this tab."
-                let html = "<!doctype html><meta charset=utf-8><title>Ulti Notch</title><body style='font:20px system-ui;text-align:center;padding-top:30vh'>\(message)"
+                let html = "<!doctype html><meta charset=utf-8><title>UltiNotch</title><body style='font:20px system-ui;text-align:center;padding-top:30vh'>\(message)"
                 let reply = "HTTP/1.1 \(query == nil ? "404 Not Found" : "200 OK")\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(html.utf8.count)\r\nConnection: close\r\n\r\n\(html)"
                 connection.send(content: Data(reply.utf8), completion: .contentProcessed { _ in connection.cancel() })
                 guard let self, let query else { return }

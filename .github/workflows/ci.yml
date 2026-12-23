@@ -69,10 +69,10 @@ jobs:
           xcodebuild -project UltiNotch.xcodeproj -scheme UltiNotch -configuration Release \
             -derivedDataPath build -destination 'platform=macOS' -quiet build
       - name: Launch check
-        run: scripts/ci/launch-check.sh "build/Build/Products/Release/Ulti Notch.app"
+        run: scripts/ci/launch-check.sh "build/Build/Products/Release/UltiNotch.app"
       - name: Update check
         if: always()
-        run: scripts/ci/update-check.sh "build/Build/Products/Release/Ulti Notch.app"
+        run: scripts/ci/update-check.sh "build/Build/Products/Release/UltiNotch.app"
 
   store:
     name: App Store edition
@@ -83,4 +83,4 @@ jobs:
       - name: Archive
         run: scripts/archive-app-store.sh 1.0.0 1 https://example.com/privacy
       - name: Run it in the sandbox
-        run: scripts/ci/store-check.sh "build/UltiNotch.xcarchive/Products/Applications/Ulti Notch.app"
+        run: scripts/ci/store-check.sh "build/UltiNotch.xcarchive/Products/Applications/UltiNotch.app"

@@ -2,7 +2,7 @@
 # CI only: runs the built app for real and prints screenshots as base64 "IMG" lines.
 set -uo pipefail
 bad=""
-APP="$1"; BIN="$APP/Contents/MacOS/Ulti Notch"; bridge="$APP/Contents/Resources/MediaBridge"
+APP="$1"; BIN="$APP/Contents/MacOS/UltiNotch"; bridge="$APP/Contents/Resources/MediaBridge"
 fail() { echo "::error::$1"; exit 1; }
 shot() { screencapture -x s.png && sips -s format jpeg -s formatOptions 70 -Z 1600 s.png --out s.jpg >/dev/null; echo "IMG app-$1 $(base64 -i s.jpg | tr -d '\n')"; }
 run() { "$BIN" "$@" > app.log 2>&1 & pid=$!; sleep 6; kill -0 $pid || { cat app.log; fail "app crashed with: $*"; }; }

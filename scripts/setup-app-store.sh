@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run once on your Mac. Stores what GitHub needs to upload Ulti Notch to App Store Connect.
+# Run once on your Mac. Stores what GitHub needs to upload UltiNotch to App Store Connect.
 # Everything goes straight from this Mac into GitHub's encrypted secrets.
 set -euo pipefail
 REPO="vannaenae/Ulti-notch"

@@ -29,7 +29,7 @@ Only a person can do these. Apple has no way to do them from a script.
 1. **Join the [Apple Developer Program](https://developer.apple.com/programs/enroll/).** Yearly fee. An individual account shows your legal name as the seller. A company account shows the company, and needs a D-U-N-S number.
 2. **Host `website/`.** Fill in the marked blanks in `privacy.html` and `terms.html` first. The upload stops if the policy isn't live or still has blanks.
 3. **Register the bundle ID** at [Identifiers](https://developer.apple.com/account/resources/identifiers/list): App IDs → App → explicit → `io.github.vannaenae.UltiNotch`. No capabilities to tick.
-4. **Create the app** at [App Store Connect](https://appstoreconnect.apple.com/apps): + → New App → macOS. Name `Ulti Notch`, that bundle ID, SKU `ulti-notch`. This is where you find out whether the name is free.
+4. **Create the app** at [App Store Connect](https://appstoreconnect.apple.com/apps): + → New App → macOS. Name `UltiNotch` (one word: `Ulti Notch` is taken), that bundle ID, SKU `ulti-notch`. This is where you find out whether the name is free.
 5. **Store the upload key:** run `scripts/setup-app-store.sh` on your Mac.
 6. **Upload:** GitHub → Actions → App Store → Run workflow. The build appears under TestFlight after Apple processes it.
 7. **Try it from TestFlight** on a real Mac, using the list below.
@@ -47,7 +47,7 @@ CI can't cover these.
 
 ## Listing
 
-**Name:** Ulti Notch
+**Name:** UltiNotch
 **Subtitle:** Your notch, put to work
 **Category:** Utilities. **Price:** Free. **Age rating:** answer No to everything.
 **Keywords:** `notch,menu bar,music,spotify,clipboard,file tray,calendar,meeting,timer,pomodoro,mirror,airdrop,mute`
@@ -56,7 +56,7 @@ CI can't cover these.
 
 **Description:**
 
-> Ulti Notch turns the notch on your MacBook into something you use. Point at it and it opens. Move away and it closes.
+> UltiNotch turns the notch on your MacBook into something you use. Point at it and it opens. Move away and it closes.
 >
 > • Now Playing for Apple Music and Spotify: artwork, controls, scrubbing and optional lyrics
 > • File tray: drop files on the notch and drag them out later. Convert, compress or AirDrop them on the way
@@ -76,7 +76,7 @@ CI can't cover these.
 
 ## Notes for the reviewer
 
-> Ulti Notch has no Dock icon. It lives at the notch, or the top centre of screens without one, and has a menu bar icon. No account is needed. Point at the top centre of the screen to open it.
+> UltiNotch has no Dock icon. It lives at the notch, or the top centre of screens without one, and has a menu bar icon. No account is needed. Point at the top centre of the screen to open it.
 >
 > Now Playing: play a song in Apple Music or Spotify. Press a button in the notch and allow the macOS question.
 > File tray: drag any file from Finder to the top centre of the screen.

@@ -2,7 +2,7 @@
 
 ## The brief, restated
 
-Ulti Notch is a Dynamic Island for the Mac that matches Droppy feature for feature and beats it on intuitiveness. **Feature parity is the floor. Intuitiveness is the product.** A new user gets value within 30 seconds without opening Settings.
+UltiNotch is a Dynamic Island for the Mac that matches Droppy feature for feature and beats it on intuitiveness. **Feature parity is the floor. Intuitiveness is the product.** A new user gets value within 30 seconds without opening Settings.
 
 The 10 intuitiveness principles override feature requests:
 

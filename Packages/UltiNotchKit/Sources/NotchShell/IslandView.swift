@@ -114,7 +114,7 @@ struct IslandView: View {
         } isTargeted: { onDragTargetChanged($0) }
         .contextMenu {
             Button("Settings…") { content.openSettings?() }
-            Button("Quit Ulti Notch") { NSApp.terminate(nil) }
+            Button("Quit UltiNotch") { NSApp.terminate(nil) }
         }
     }
 

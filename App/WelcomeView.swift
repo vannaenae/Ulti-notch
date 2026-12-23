@@ -95,7 +95,7 @@ private struct ConnectStep: View {
                     }
                 }
                 if ClipboardService.access != .allowed {
-                    row("doc.on.clipboard.fill", .indigo, "Clipboard history", "Set Paste from Other Apps to Allow for Ulti Notch.") {
+                    row("doc.on.clipboard.fill", .indigo, "Clipboard history", "Set Paste from Other Apps to Allow for UltiNotch.") {
                         Button("Allow…") { ClipboardService.openAccessSettings() }
                     }
                 }

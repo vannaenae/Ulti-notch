@@ -72,7 +72,7 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: $launchesAtLogin) { Explained(title: "Open at login", detail: "Start Ulti Notch when you sign in.") }
+                Toggle(isOn: $launchesAtLogin) { Explained(title: "Open at login", detail: "Start UltiNotch when you sign in.") }
                     .onChange(of: launchesAtLogin) { _, on in
                         do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch {}
                         launchesAtLogin = SMAppService.mainApp.status == .enabled
@@ -142,7 +142,7 @@ private struct FeaturePage: View {
                         Button("Open System Settings") {
                             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(url) }
                         }
-                    } label: { Explained(title: "Waiting for permission", detail: "Switch on Ulti Notch under Accessibility.") }
+                    } label: { Explained(title: "Waiting for permission", detail: "Switch on UltiNotch under Accessibility.") }
                 } else if needsAccessibility, !model.isOn(feature.id) {
                     Text("macOS will ask you to allow Accessibility.").font(.caption).foregroundStyle(.secondary)
                 }
@@ -157,7 +157,7 @@ private struct AboutView: View {
     var body: some View {
         VStack(spacing: 10) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
-            Text("Ulti Notch").font(.title2.bold())
+            Text("UltiNotch").font(.title2.bold())
             Text("Version \(AppModel.version)").foregroundStyle(.secondary)
             Text("Free and open source.").foregroundStyle(.secondary)
             if let url = URL(string: "https://github.com/vannaenae/Ulti-notch") { Link("View on GitHub", destination: url) }

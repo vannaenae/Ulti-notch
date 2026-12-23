@@ -1,12 +1,12 @@
 <img src="App/Assets.xcassets/AppIcon.appiconset/icon_128@2x.png" width="128" alt="">
 
-# Ulti Notch
+# UltiNotch
 
 Free, open source (MIT) macOS app that turns the MacBook notch into a Dynamic Island style command surface. Live activities, widgets and utilities in one quiet, fast app. Non-notch displays get a floating island.
 
 ## Download
 
-Free. Download the DMG from the [Releases page](https://github.com/vannaenae/Ulti-notch/releases), open it and drag Ulti Notch to Applications.
+Free. Download the DMG from the [Releases page](https://github.com/vannaenae/Ulti-notch/releases), open it and drag UltiNotch to Applications.
 
 Preview builds are not notarised yet. The first time you open the app, macOS will block it: go to **System Settings → Privacy & Security** and click **Open Anyway**.
 

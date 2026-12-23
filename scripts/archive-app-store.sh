@@ -10,10 +10,10 @@ xcodebuild archive -project UltiNotch.xcodeproj -scheme UltiNotchStore -configur
   -destination 'generic/platform=macOS' -archivePath build/UltiNotch.xcarchive -derivedDataPath build/store -quiet \
   MARKETING_VERSION="$1" CURRENT_PROJECT_VERSION="$2" PRIVACY_POLICY_URL="$3"
 
-APP="build/UltiNotch.xcarchive/Products/Applications/Ulti Notch.app"
+APP="build/UltiNotch.xcarchive/Products/Applications/UltiNotch.app"
 bad=0
 problem() { echo "::error::$1"; bad=1; }
-found="$(strings -a - "$APP/Contents/MacOS/Ulti Notch" | grep -E 'PrivateFrameworks|SkyLight|SLS(Main|Space|Show|Copy)|DisplayServices|MediaRemote|/usr/bin/perl' | sort -u || true)"
+found="$(strings -a - "$APP/Contents/MacOS/UltiNotch" | grep -E 'PrivateFrameworks|SkyLight|SLS(Main|Space|Show|Copy)|DisplayServices|MediaRemote|/usr/bin/perl' | sort -u || true)"
 [ -z "$found" ] || problem "private API in the binary: $found"
 [ ! -e "$APP/Contents/Frameworks/Sparkle.framework" ] || problem "Sparkle is inside"
 [ ! -e "$APP/Contents/Resources/MediaBridge" ] || problem "the media bridge is inside"
@@ -21,5 +21,5 @@ codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -convert xml1 -o 
 [ "$(plutil -extract 'com\.apple\.security\.app-sandbox' raw build/entitlements.plist)" = true ] || problem "not sandboxed"
 plutil -p "$APP/Contents/Info.plist"
 [ "$(plutil -extract LSMinimumSystemVersion raw "$APP/Contents/Info.plist")" = 14.6 ] || problem "wrong minimum macOS"
-lipo -archs "$APP/Contents/MacOS/Ulti Notch"
+lipo -archs "$APP/Contents/MacOS/UltiNotch"
 exit $bad

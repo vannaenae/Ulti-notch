@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run once on your Mac. Stores what GitHub needs to sign and notarise Ulti Notch.
+# Run once on your Mac. Stores what GitHub needs to sign and notarise UltiNotch.
 # Updates are separate: scripts/setup-updates.sh.
 # Everything goes straight from this Mac into GitHub's encrypted secrets.
 set -euo pipefail

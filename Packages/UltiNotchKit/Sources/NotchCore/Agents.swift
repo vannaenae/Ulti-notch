@@ -198,7 +198,7 @@ public enum AgentAnswer: Sendable {
     public var reply: String {
         switch self {
         case .allow: #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}"#
-        case .deny: #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"The user said no in Ulti Notch."}}}"#
+        case .deny: #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"The user said no in UltiNotch."}}}"#
         case .askInTerminal: ""
         }
     }

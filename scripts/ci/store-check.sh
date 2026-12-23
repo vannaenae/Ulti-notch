@@ -3,7 +3,7 @@
 # Prints screenshots as base64 "IMG" lines, like launch-check.sh.
 set -uo pipefail
 bad=""
-APP="$1"; BIN="$APP/Contents/MacOS/Ulti Notch"; here="$(dirname "$0")"
+APP="$1"; BIN="$APP/Contents/MacOS/UltiNotch"; here="$(dirname "$0")"
 fail() { echo "::error::$1"; exit 1; }
 shot() { screencapture -x s.png && sips -s format jpeg -s formatOptions 70 -Z 1600 s.png --out s.jpg >/dev/null; echo "IMG store-$1 $(base64 -i s.jpg | tr -d '\n')"; }
 run() { "$BIN" "$@" > app.log 2>&1 & pid=$!; sleep 6; kill -0 $pid || { cat app.log; ls ~/Library/Logs/DiagnosticReports; fail "app crashed with: $*"; }; }
@@ -48,5 +48,5 @@ run -onboarded YES; ./drag move $C 6; sleep 1.5
 ./drag press 19 control-option; sleep 1.5; shot tray-after-relaunch
 defaults read ~/Library/Containers/io.github.vannaenae.UltiNotch/Data/Library/Preferences/io.github.vannaenae.UltiNotch shelf.items
 kill $helper; stop
-log show --last 5m --style compact --predicate 'process == "kernel" AND eventMessage CONTAINS "Sandbox: Ulti Notch"' 2>/dev/null | sed 's/.*Sandbox: //' | sort | uniq -c | sort -rn | head -30
+log show --last 5m --style compact --predicate 'process == "kernel" AND eventMessage CONTAINS "Sandbox: UltiNotch"' 2>/dev/null | sed 's/.*Sandbox: //' | sort | uniq -c | sort -rn | head -30
 [ -z "$bad" ] || fail "FAIL:$bad"

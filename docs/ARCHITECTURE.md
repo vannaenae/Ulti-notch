@@ -1,4 +1,4 @@
-# Ulti Notch: Architecture
+# UltiNotch: Architecture
 
 Status: **Draft for review, updated for the v2 brief** (Droppy parity, intuitiveness first; plan in `PHASE1_PLAN.md`). Nothing past `NotchCore` is built yet. Items marked **[Decision]** are proposals awaiting sign-off (see `docs/SCOPE.md`, open questions).
 
