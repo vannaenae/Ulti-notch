@@ -95,11 +95,17 @@ final class AppModel {
         displays = DisplayManager(content: content, preferences: preferences)
         for descriptor in descriptors where isOnInSettings(descriptor) {
             await apply(true, descriptor.id)
+            if needsAccessibility(descriptor.id), !enabled.contains(descriptor.id) { waiting.insert(descriptor.id) }
         }
         shortcuts.apply()
+        waitForAccessibility()
         if !UserDefaults.standard.bool(forKey: "onboarded") { windows.showWelcome() }
         // A new version says it's here: a closed notch looks like nothing happened.
-        else if let last = UserDefaults.standard.string(forKey: "lastVersion"), last != Self.version { windows.showSettings() }
+        else if let last = UserDefaults.standard.string(forKey: "lastVersion"), last != Self.version {
+            // An update can lose the permission. Say so where it can be fixed.
+            if let lost = waiting.first { settingsPage = lost.rawValue }
+            windows.showSettings()
+        }
         UserDefaults.standard.set(Self.version, forKey: "lastVersion")
     }
 
@@ -120,27 +126,31 @@ final class AppModel {
         await apply(on, id)
         shortcuts.apply()
         waiting.remove(id)
-        let needsAccessibility = host.descriptors.first { $0.id == id }?.permissions.contains { $0.kind == .accessibility && $0.isRequired } ?? false
-        guard on, needsAccessibility, !enabled.contains(id) else { return }
+        guard on, needsAccessibility(id), !enabled.contains(id) else { return }
         waiting.insert(id)
         HUDService.requestTrust()
         waitForAccessibility()
     }
 
-    /// macOS sends no notification when Accessibility is granted, so check once a second
-    /// for a few minutes, only while the user is in the middle of granting it.
+    private func needsAccessibility(_ id: ModuleID) -> Bool {
+        descriptors.first { $0.id == id }?.permissions.contains { $0.kind == .accessibility && $0.isRequired } ?? false
+    }
+
+    /// macOS sends no notification when Accessibility is granted, so check: every second for a few
+    /// minutes, while the user is likely granting it, then now and again. Stops when nothing waits.
     private func waitForAccessibility() {
         accessibilityTask?.cancel()
         accessibilityTask = Task { [weak self] in
-            for _ in 0..<300 {
-                try? await Task.sleep(for: .seconds(1))
+            var checks = 0
+            while self?.waiting.isEmpty == false {
+                try? await Task.sleep(for: .seconds(checks < 300 ? 1 : 15))
                 guard !Task.isCancelled else { return }
+                checks += 1
                 guard HUDService.isTrusted else { continue }
                 for id in self?.waiting ?? [] { await self?.apply(true, id) }
                 self?.shortcuts.apply()
-                break
+                self?.waiting = []
             }
-            self?.waiting = []
         }
     }
 
@@ -195,11 +205,11 @@ final class AppModel {
     private func connectDragAndLock() {
         if let snap = module(WindowSnapModule.self, WindowSnapModule.descriptor.id) {
             content.isDraggingWindow = { [weak snap] in snap?.isDraggingWindow() ?? false }
-            content.windowDragEnded = { [weak snap] in snap?.dragEnded() }
+            content.windowDragWillStart = { [weak snap] in snap?.dragWillStart() }
             content.snapWindow = { [weak snap] in snap?.snap(to: $0) }
         } else {
             content.isDraggingWindow = nil
-            content.windowDragEnded = nil
+            content.windowDragWillStart = nil
             content.snapWindow = nil
         }
         module(LockScreenModule.self, LockScreenModule.descriptor.id)?.media = { [weak self] in

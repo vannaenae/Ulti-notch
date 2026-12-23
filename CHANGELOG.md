@@ -7,13 +7,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### Added
 - App Store edition: a second, sandboxed build without private API, and a workflow that uploads it to App Store Connect (`docs/APP_STORE.md`).
 - Shuffle button for Spotify and Music. macOS asks once for permission to control the player.
+- Claude usage: how much of your 5-hour and weekly limits is used, and when they reset, on the AI Coding page. Press Connect or Show Claude usage once. Needs Claude Code in a terminal and a Pro or Max plan. No password or token: Claude Code reports it through its status line, and your own status line keeps working.
+- Shortcut to fill the screen with a window (⌃⌥↩).
 - Like button for Spotify. Needs connecting once in Settings with your own Spotify developer app (Premium).
 - Automatic updates no longer wait for an Apple certificate, only for an update key (`scripts/setup-updates.sh`).
 
 ### Changed
 - The app is called UltiNotch, one word.
 - New logo, in the Dock and the menu bar.
+- AI Coding lists a Claude Code session as soon as it opens, not after its first message.
 - On screens without a notch, artwork and sound bars sit at the edges of a notch-sized island.
+
+### Fixed
+- Window Snap did nothing to a full-screen window. It now leaves full screen and goes where you sent it.
+- Window Snap missed some apps, such as busy ones and Chrome or Electron apps. It now tries again, and beeps if the app refuses.
+- Window Snap was hard to trigger, and with two screens could fail on one of them. A drag now counts from anywhere on the screen, and windows too big for a layout stay on the screen.
+- After an update macOS could drop the Accessibility permission and features just looked switched off. Settings now says so, with a button that fixes it.
+- AI Coding says when hooks are switched off in Claude Code's settings, and recovers if its connection fails.
 
 ## [0.3.0-preview.3] - 2026-12-22
 

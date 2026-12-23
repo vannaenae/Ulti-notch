@@ -71,6 +71,7 @@ extension AppModel {
         case .mute: Task { await run("mute", of: MicModule.descriptor.id) }
         case .snapLeft: Task { await run("left", of: WindowSnapModule.descriptor.id) }
         case .snapRight: Task { await run("right", of: WindowSnapModule.descriptor.id) }
+        case .snapFull: Task { await run("full", of: WindowSnapModule.descriptor.id) }
         }
     }
 
@@ -80,7 +81,7 @@ extension AppModel {
         case .palette: true
         case .clipboard: enabled.contains(ClipboardModule.descriptor.id)
         case .mute: enabled.contains(MicModule.descriptor.id)
-        case .snapLeft, .snapRight: enabled.contains(WindowSnapModule.descriptor.id)
+        case .snapLeft, .snapRight, .snapFull: enabled.contains(WindowSnapModule.descriptor.id)
         }
     }
 }

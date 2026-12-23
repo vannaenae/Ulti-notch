@@ -2,6 +2,7 @@ import Modules
 import NotchModuleKit
 import NotchShell
 import ServiceManagement
+import Services
 import SwiftUI
 
 /// A list on the left, one page each on the right, like System Settings.
@@ -143,6 +144,9 @@ private struct FeaturePage: View {
                             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(url) }
                         }
                     } label: { Explained(title: "Waiting for permission", detail: "Switch on UltiNotch under Accessibility.") }
+                    LabeledContent {
+                        Button("Ask Again") { HUDService.askForTrustAgain() }
+                    } label: { Explained(title: "Already switched on?", detail: "macOS can forget after an update. This removes the old entry and asks again.") }
                 } else if needsAccessibility, !model.isOn(feature.id) {
                     Text("macOS will ask you to allow Accessibility.").font(.caption).foregroundStyle(.secondary)
                 }

@@ -30,14 +30,42 @@ struct VideoFeatureTests {
     }
 
     @Test func recognisesWindowDrags() {
+        func window(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat = 400) -> CGRect { CGRect(x: x, y: y, width: width, height: 300) }
         var d = WindowDragDetector()
-        let first = d.isWindowDrag(mouse: CGPoint(x: 100, y: 100), windowOrigin: CGPoint(x: 50, y: 90))
-        let moved = d.isWindowDrag(mouse: CGPoint(x: 140, y: 60), windowOrigin: CGPoint(x: 88, y: 52))
+        let first = d.isWindowDrag(mouse: CGPoint(x: 100, y: 100), window: window(50, 90))
+        let moved = d.isWindowDrag(mouse: CGPoint(x: 140, y: 60), window: window(88, 52))
         #expect(!first && moved)
+        // Held against the menu bar, the window stops and the pointer goes on.
+        let clamped = d.isWindowDrag(mouse: CGPoint(x: 500, y: 0), window: window(88, 38))
+        #expect(clamped)
         d.reset()
-        _ = d.isWindowDrag(mouse: .zero, windowOrigin: .zero)
-        let selectingText = d.isWindowDrag(mouse: CGPoint(x: 90, y: 0), windowOrigin: .zero)
+        _ = d.isWindowDrag(mouse: .zero, window: window(0, 0))
+        let selectingText = d.isWindowDrag(mouse: CGPoint(x: 90, y: 0), window: window(0, 0))
         #expect(!selectingText)
+    }
+
+    @Test func tellsResizingFromATiledWindowPickedUp() {
+        var d = WindowDragDetector()
+        // The left edge follows the pointer, but so does the size.
+        for x in stride(from: 100.0, to: 0, by: -10) {
+            let resizing = d.isWindowDrag(mouse: CGPoint(x: x, y: 50), window: CGRect(x: x, y: 0, width: 500 - x, height: 300))
+            #expect(!resizing)
+        }
+        d.reset()
+        // macOS gives a tiled window its old size back, then it follows.
+        _ = d.isWindowDrag(mouse: CGPoint(x: 900, y: 50), window: CGRect(x: 0, y: 38, width: 1512, height: 900))
+        _ = d.isWindowDrag(mouse: CGPoint(x: 905, y: 55), window: CGRect(x: 700, y: 43, width: 500, height: 400))
+        let pickedUp = d.isWindowDrag(mouse: CGPoint(x: 935, y: 75), window: CGRect(x: 730, y: 63, width: 500, height: 400))
+        #expect(pickedUp)
+    }
+
+    @Test func bigWindowsStayOnTheScreen() {
+        let usable = CGRect(x: 0, y: 80, width: 1500, height: 860)
+        let right = snappedFrame(zone: CGRect(x: 0.5, y: 0, width: 0.5, height: 1), usable: usable)
+        #expect(fittedOrigin(size: CGSize(width: 1000, height: 860), zone: right, usable: usable) == CGPoint(x: 500, y: 80))
+        let bottom = snappedFrame(zone: CGRect(x: 0, y: 0.5, width: 0.5, height: 0.5), usable: usable)
+        #expect(fittedOrigin(size: CGSize(width: 750, height: 600), zone: bottom, usable: usable) == CGPoint(x: 0, y: 80))
+        #expect(fittedOrigin(size: right.size, zone: right, usable: usable) == right.origin)
     }
 
     @Test func parsesLyrics() {
