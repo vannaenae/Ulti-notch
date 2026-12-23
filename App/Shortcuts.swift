@@ -10,6 +10,9 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
     case palette, clipboard, mute, snapLeft, snapRight
     var id: String { rawValue }
 
+    /// The ones this edition has a feature for.
+    static let offered: [ShortcutAction] = Edition.isAppStore ? [.palette, .clipboard, .mute] : allCases
+
     var title: String {
         switch self {
         case .palette: "Command palette"
@@ -107,7 +110,7 @@ struct ShortcutSettings: View {
     var body: some View {
         Form {
             Section {
-                ForEach(ShortcutAction.allCases) { action in
+                ForEach(ShortcutAction.offered) { action in
                     LabeledContent {
                         ShortcutRecorder(store: store, action: action)
                     } label: {

@@ -104,6 +104,9 @@ public final class DisplayManager {
 /// Which displays are showing a full-screen Space. Private API: empty if macOS stops answering.
 @MainActor
 private enum FullScreenSpaces {
+    #if APP_STORE
+    static func displays() -> Set<CGDirectDisplayID> { [] }
+    #else
     private typealias Connect = @convention(c) () -> Int32
     private typealias Copy = @convention(c) (Int32) -> Unmanaged<CFArray>?
     private static let library = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
@@ -119,4 +122,5 @@ private enum FullScreenSpaces {
             return names.contains("Main") || names.contains(CFUUIDCreateString(nil, uuid) as String)
         })
     }
+    #endif
 }

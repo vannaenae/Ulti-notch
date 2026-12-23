@@ -34,6 +34,26 @@ public actor PlayerScript {
         return state(of: player)
     }
 
+    public struct Details: Sendable {
+        public var position: Double?
+        public var artwork: Data?
+    }
+
+    /// Nil when the player isn't running or isn't allowed. Never asks for permission.
+    func details(of player: Player, artwork: Bool) async -> Details? {
+        guard isAllowed(player, askFirst: false) else { return nil }
+        var details = Details(position: ask(player, "get player position")?.doubleValue)
+        guard artwork else { return details }
+        switch player {
+        case .music: details.artwork = ask(player, "get raw data of artwork 1 of current track")?.data
+        case .spotify:
+            if let text = run(player, "get artwork url of current track"), let url = URL(string: text), url.scheme == "https" {
+                details.artwork = try? await URLSession.shared.data(from: url).0
+            }
+        }
+        return details
+    }
+
     static func parse(_ text: String) -> State {
         let parts = text.split(whereSeparator: \.isNewline).map(String.init)
         return State(isShuffling: parts.first == "true", spotifyTrack: parts.dropFirst().first { $0.hasPrefix("spotify:track:") })
@@ -48,8 +68,12 @@ public actor PlayerScript {
     }
 
     private func run(_ player: Player, _ command: String) -> String? {
+        ask(player, command).map { $0.stringValue ?? "" }
+    }
+
+    private func ask(_ player: Player, _ command: String) -> NSAppleEventDescriptor? {
         var error: NSDictionary?
         let result = NSAppleScript(source: "tell application id \"\(player.rawValue)\" to \(command)")?.executeAndReturnError(&error)
-        return error == nil ? result?.stringValue ?? "" : nil
+        return error == nil ? result : nil
     }
 }

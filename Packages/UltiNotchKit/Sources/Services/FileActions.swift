@@ -1,4 +1,5 @@
 import AppKit
+import NotchCore
 import Quartz
 
 /// Finder-style actions on a file. The only place modules reach AppKit file APIs.
@@ -26,13 +27,36 @@ public enum FileActions {
         panel.makeKeyAndOrderFront(nil)
     }
 
-    /// Zips next to the original ("Name.zip", "Name 2.zip", ...), like Finder's Compress.
+    /// In the sandbox the home folder is the app's own, with a link to the real Downloads.
+    public nonisolated static var downloads: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads").resolvingSymlinksInPath()
+    }
+
+    /// Where a file made from `url` goes: beside it, or in Downloads from the App Store
+    /// edition, which may read a dropped file but not write next to it.
+    nonisolated static func resultFolder(for url: URL) -> URL {
+        Edition.isAppStore ? downloads : url.deletingLastPathComponent()
+    }
+
+    /// Zips to "Name.zip", "Name 2.zip", ..., like Finder's Compress.
     public static func compress(_ url: URL) async throws -> URL {
-        let destination = uniqueURL(url.deletingLastPathComponent().appendingPathComponent(url.lastPathComponent + ".zip"))
+        let destination = uniqueURL(resultFolder(for: url).appendingPathComponent(url.lastPathComponent + ".zip"))
         try await Task.detached {
+            var source = url
+            // A dropped file is open to this app but not to the tools it starts, so ditto gets a copy.
+            let copies = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: copies) }
+            if Edition.isAppStore {
+                try FileManager.default.createDirectory(at: copies, withIntermediateDirectories: true)
+                let copy = copies.appendingPathComponent(url.lastPathComponent)
+                try FileManager.default.copyItem(at: url, to: copy)
+                source = copy
+            }
+            // For a file, --keepParent would put it inside a folder named after the one it came from.
+            let isFolder = (try? source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-            process.arguments = ["-c", "-k", "--sequesterRsrc", "--keepParent", url.path, destination.path]
+            process.arguments = ["-c", "-k", "--sequesterRsrc"] + (isFolder ? ["--keepParent"] : []) + [source.path, destination.path]
             try process.run()
             process.waitUntilExit()
             guard process.terminationStatus == 0 else { throw CocoaError(.fileWriteUnknown) }

@@ -90,7 +90,7 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Play a YouTube video in Safari and Chrome: title, artwork and controls appear
 - [ ] Drag the position bar; the player follows
 - [ ] Pause: the island closes after about 8 seconds
-- [ ] Quit Ulti Notch: no `perl` helper left in Activity Monitor
+- [ ] Quit UltiNotch: no `perl` helper left in Activity Monitor
 
 ## Volume & Brightness
 - [ ] Switch on, allow Accessibility: starts working without a relaunch
@@ -121,7 +121,7 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Connect AirPods: name appears within a second or so, then the battery. No Bluetooth permission prompt.
 - [ ] Turn on Downloads in Settings, download a large file in Safari and in Chrome: ring moves, then the file name. **Note whether macOS asks for access to Downloads.**
 - [ ] Join a Zoom or Meet call: microphone appears after a few seconds. Open the notch, mute: the other side can't hear you. Unmute works.
-- [ ] Mute, then leave the call: microphone works again. Same when quitting Ulti Notch while muted.
+- [ ] Mute, then leave the call: microphone works again. Same when quitting UltiNotch while muted.
 - [ ] Mute with AirPods as the microphone, then switch to the built-in one.
 
 ## Granola Notes

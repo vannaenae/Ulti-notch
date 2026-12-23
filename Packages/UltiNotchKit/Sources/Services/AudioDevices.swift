@@ -134,7 +134,9 @@ public final class HeadphonesService: ServiceLifecycle {
 
     // ponytail: asks Apple's own system_profiler, once per connection; no public API gives AirPods battery.
     private nonisolated static func batteryLevel(of name: String) async -> Double? {
-        await Task.detached {
+        // The sandbox keeps system_profiler from seeing Bluetooth.
+        guard !Edition.isAppStore else { return nil }
+        return await Task.detached {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
             process.arguments = ["-json", "SPBluetoothDataType"]

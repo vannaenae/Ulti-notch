@@ -9,6 +9,7 @@ extension AppModel {
     func togglePalette() {
         content.palette = paletteItems()
         displays?.togglePalette()
+        guard !Edition.isAppStore else { return }
         Task {
             let servers = await LocalServers.list()
             content.palette += servers.flatMap(items)
@@ -40,7 +41,7 @@ extension AppModel {
         }
         items.insert(contentsOf: commands, at: content.pages.count)
         items.append(PaletteItem(id: "settings", title: "Settings", keywords: ["preferences", "options"], symbol: "gearshape.fill") { [weak self] in self?.windows.showSettings() })
-        items.append(PaletteItem(id: "quit", title: "Quit Ulti Notch", symbol: "power") { NSApp.terminate(nil) })
+        items.append(PaletteItem(id: "quit", title: "Quit UltiNotch", symbol: "power") { NSApp.terminate(nil) })
         return items
     }
 

@@ -69,7 +69,26 @@ jobs:
           xcodebuild -project UltiNotch.xcodeproj -scheme UltiNotch -configuration Release \
             -derivedDataPath build -destination 'platform=macOS' -quiet build
       - name: Launch check
-        run: scripts/ci/launch-check.sh "build/Build/Products/Release/Ulti Notch.app"
+        run: scripts/ci/launch-check.sh "build/Build/Products/Release/UltiNotch.app"
       - name: Update check
         if: always()
-        run: scripts/ci/update-check.sh "build/Build/Products/Release/Ulti Notch.app"
+        run: scripts/ci/update-check.sh "build/Build/Products/Release/UltiNotch.app"
+
+  store:
+    name: App Store edition
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive
+        run: scripts/archive-app-store.sh 1.0.0 1 https://example.com/privacy
+      - name: Run it in the sandbox
+        run: scripts/ci/store-check.sh "build/UltiNotch.xcarchive/Products/Applications/UltiNotch.app"
+      # The same drawings as the website's, without what this edition leaves out.
+      - name: Images for the listing
+        if: always()
+        run: |
+          hours=$(( (9 - 10#$(date -u +%H) + 36) % 24 - 12 )); [ $hours -ge 0 ] && hours="+$hours"
+          export TZ="Etc/GMT$(echo $hours | tr '+-' '-+')" APP_STORE=1 WEBSITE_DIR="$RUNNER_TEMP/listing"
+          swift test --package-path Packages/UltiNotchKit --filter SnapshotTests
+          cd "$WEBSITE_DIR"; for f in *.png; do echo "WEB ${f%.png} $(base64 -i "$f" | tr -d '\n')"; done

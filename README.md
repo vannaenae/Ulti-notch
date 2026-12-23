@@ -1,12 +1,12 @@
 <img src="App/Assets.xcassets/AppIcon.appiconset/icon_128@2x.png" width="128" alt="">
 
-# Ulti Notch
+# UltiNotch
 
 Free, open source (MIT) macOS app that turns the MacBook notch into a Dynamic Island style command surface. Live activities, widgets and utilities in one quiet, fast app. Non-notch displays get a floating island.
 
 ## Download
 
-Free. Download the DMG from the [Releases page](https://github.com/vannaenae/Ulti-notch/releases), open it and drag Ulti Notch to Applications.
+Free. Download the DMG from the [Releases page](https://github.com/vannaenae/Ulti-notch/releases), open it and drag UltiNotch to Applications.
 
 Preview builds are not notarised yet. The first time you open the app, macOS will block it: go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
@@ -25,6 +25,7 @@ open UltiNotch.xcodeproj
 | [`docs/SCOPE.md`](docs/SCOPE.md) | Scope, assumptions, open questions |
 | [`docs/PHASE1_PLAN.md`](docs/PHASE1_PLAN.md) | Phase 1 features: Droppy parity, simpler (awaiting approval) |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Architecture, module protocol, folder structure |
+| [`docs/APP_STORE.md`](docs/APP_STORE.md) | The App Store edition and how to upload it |
 | [`docs/RISKS.md`](docs/RISKS.md) | Technical risk research (Now Playing, HUD, windows, glass, permissions) |
 | [`docs/TECH_DEBT.md`](docs/TECH_DEBT.md) | Running technical debt list |
 | [`docs/testing/MANUAL_TEST_CHECKLIST.md`](docs/testing/MANUAL_TEST_CHECKLIST.md) | Manual UI test checklist |

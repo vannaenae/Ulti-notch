@@ -52,9 +52,11 @@ private struct MediaOptions: View {
     var body: some View {
         Section {
             Toggle(isOn: $announces) { Explained(title: "Announce new songs", detail: "Shows the title under the notch for a moment when the song changes.") }
-            Toggle(isOn: $lyrics) { Explained(title: "Lyrics", detail: "For any music app. Sends the song's title, artist, album and length to lrclib.net to find them.") }
+            if !Edition.isAppStore {
+                Toggle(isOn: $lyrics) { Explained(title: "Lyrics", detail: "For any music app. Sends the song's title, artist, album and length to lrclib.net to find them.") }
+            }
         }
-        if let module { SpotifyOptions(module: module) }
+        if let module, !Edition.isAppStore { SpotifyOptions(module: module) }
     }
 }
 
@@ -89,7 +91,7 @@ private struct SpotifyOptions: View {
         } header: {
             Text("Like songs on Spotify")
         } footer: {
-            Text(module.spotifyProblem ?? "You sign in on Spotify's own page. Ulti Notch can only see and change your saved music.").font(.caption).foregroundStyle(.secondary)
+            Text(module.spotifyProblem ?? "You sign in on Spotify's own page. UltiNotch can only see and change your saved music.").font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -106,7 +108,7 @@ private struct CalendarOptions: View {
             if let module, !module.hasAccess {
                 LabeledContent {
                     Button("Allow…") { module.requestAccess() }
-                } label: { Explained(title: "Calendar access", detail: "Ulti Notch can't see your events yet.") }
+                } label: { Explained(title: "Calendar access", detail: "UltiNotch can't see your events yet.") }
             }
         }
     }
@@ -187,7 +189,7 @@ private struct AgentOptions: View {
                 LabeledContent {
                     Button(isOn ? "Disconnect" : "Connect") { module.setConnected(!isOn, tool) }
                 } label: {
-                    Explained(title: tool.name, detail: isOn ? "Connected through ~/\(tool.settingsPath)." : "Adds Ulti Notch to ~/\(tool.settingsPath) and keeps a copy of the old file.")
+                    Explained(title: tool.name, detail: isOn ? "Connected through ~/\(tool.settingsPath)." : "Adds UltiNotch to ~/\(tool.settingsPath) and keeps a copy of the old file.")
                 }
             }
         } footer: {

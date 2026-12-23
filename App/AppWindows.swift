@@ -12,7 +12,7 @@ final class AppWindows {
     init(model: AppModel) { self.model = model }
 
     func showSettings() {
-        let window = settings ?? make("Ulti Notch Settings", SettingsView(model: model))
+        let window = settings ?? make("UltiNotch Settings", SettingsView(model: model))
         settings = window
         present(window)
     }

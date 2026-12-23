@@ -1,0 +1,52 @@
+#!/bin/bash
+# CI only: runs the App Store edition in its sandbox and tries what the sandbox could break.
+# Prints screenshots as base64 "IMG" lines, like launch-check.sh.
+set -uo pipefail
+bad=""
+APP="$1"; BIN="$APP/Contents/MacOS/UltiNotch"; here="$(dirname "$0")"
+fail() { echo "::error::$1"; exit 1; }
+shot() { screencapture -x s.png && sips -s format jpeg -s formatOptions 70 -Z 1600 s.png --out s.jpg >/dev/null; echo "IMG store-$1 $(base64 -i s.jpg | tr -d '\n')"; }
+run() { "$BIN" "$@" > app.log 2>&1 & pid=$!; sleep 6; kill -0 $pid || { cat app.log; ls ~/Library/Logs/DiagnosticReports; fail "app crashed with: $*"; }; }
+stop() { kill $pid; wait $pid 2>/dev/null; sleep 1; }
+
+echo "== Music's scripting access groups, which project.yml names"
+sdef /System/Applications/Music.app | grep -oE '<(property|command|class)[^>]*name="(player position|playpause|next track|shuffle enabled|raw data|current track|artwork)"[^>]*>|access-group [^>]*' | sort | uniq -c
+
+swiftc -swift-version 5 -o drag "$here/DragHelper.swift" || fail "drag helper"
+swiftc -swift-version 5 -o download "$here/FakeDownload.swift" || fail "fake download"
+W=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.screens.js[0].frame.size.width'); C=$((${W%.*} / 2))
+
+run -onboarded NO; shot welcome
+[ -d ~/Library/Containers/com.soulspce.UltiNotch/Data ] && echo "PASS sandboxed" || bad="$bad sandbox"; stop
+run -onboarded NO -demoStep 1; shot connect; stop
+run -onboarded YES -demoSettings YES -demoTab app.ultinotch.media; shot settings; stop
+run -onboarded YES -demoSettings YES -demoTab about; shot about; stop
+
+run -onboarded YES -module.app.ultinotch.downloads.enabled YES
+echo "== a song, announced as Spotify does"
+osascript -l JavaScript -e 'ObjC.import("Foundation"); $.NSDistributedNotificationCenter.defaultCenter.postNotificationNameObjectUserInfoDeliverImmediately("com.spotify.client.PlaybackStateChanged", $(), $({"Player State":"Playing","Name":"Store Test Song","Artist":"Somebody","Album":"Album","Duration":200000,"Playback Position":30}), true)'
+sleep 2; ./drag move $C 6; sleep 1.5; shot playing; ./drag move $C 600; sleep 1
+
+echo "== a download"
+./download & sleep 4; shot download; wait $!; sleep 1; shot downloaded
+
+echo "== files"
+mkdir -p files; sips -s format png "$APP/Contents/Resources/AppIcon.icns" --out files/store-photo.png >/dev/null; FILE="$PWD/files/store-photo.png"
+rm -f ~/Downloads/store-photo*
+./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3
+read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
+# The four targets sit 109 points apart: tray, AirDrop, convert, compress.
+./drag drag $((X+200)) $((Y+150)) $C 24 $((C+54)) 85 1; sleep 1.5; shot convert
+./drag click $((C-128)) 122; sleep 2; ./drag move $C 600; sleep 1
+[ -s ~/Downloads/store-photo.jpg ] && echo "PASS convert" || bad="$bad convert"
+./drag drag $((X+200)) $((Y+150)) $C 24 $((C+163)) 85 1; sleep 3; shot compress; ./drag move $C 600; sleep 1
+unzip -Z1 ~/Downloads/store-photo.png.zip | grep -qx store-photo.png && echo "PASS compress" || bad="$bad compress"
+ls -l ~/Downloads
+stop
+# Quit and opened again: only a bookmark still opens the original.
+run -onboarded YES; ./drag move $C 6; sleep 1.5
+./drag press 19 control-option; sleep 1.5; shot tray-after-relaunch
+defaults read ~/Library/Containers/com.soulspce.UltiNotch/Data/Library/Preferences/com.soulspce.UltiNotch shelf.items
+kill $helper; stop
+log show --last 5m --style compact --predicate 'process == "kernel" AND eventMessage CONTAINS "Sandbox: UltiNotch"' 2>/dev/null | sed 's/.*Sandbox: //' | sort | uniq -c | sort -rn | head -30
+[ -z "$bad" ] || fail "FAIL:$bad"

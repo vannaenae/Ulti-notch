@@ -1,4 +1,4 @@
-# Ulti Notch: Architecture
+# UltiNotch: Architecture
 
 Status: **Draft for review, updated for the v2 brief** (Droppy parity, intuitiveness first; plan in `PHASE1_PLAN.md`). Nothing past `NotchCore` is built yet. Items marked **[Decision]** are proposals awaiting sign-off (see `docs/SCOPE.md`, open questions).
 
@@ -344,7 +344,7 @@ Fallback if there's no account at first: ad-hoc signed builds, with a README sec
 
 ### Other
 
-- **Not sandboxed.** **[Decision]** Event taps that consume events, Apple Events to other apps, launching the MediaRemote adapter, and Phase 3 window management and terminal all conflict with App Sandbox. App Store distribution is already out of scope.
+- **Not sandboxed.** **[Decision]** Event taps that consume events, Apple Events to other apps, launching the MediaRemote adapter, and Phase 3 window management and terminal all conflict with App Sandbox. The App Store gets its own sandboxed edition: [`APP_STORE.md`](APP_STORE.md).
 - Hardened runtime entitlements, minimal set: `com.apple.security.automation.apple-events` (Music and Spotify control). Nothing else is planned for Phase 1. The adapter runs as a child process under `/usr/bin/perl` and needs no entitlement on our side.
 - Signing material and the Sparkle private key never enter the repo (`.gitignore` covers common files).
 

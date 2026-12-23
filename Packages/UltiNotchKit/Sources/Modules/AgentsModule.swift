@@ -171,7 +171,7 @@ struct AgentsView: View {
                     let isOn = module.tools[tool] == true
                     Button(isOn ? "Disconnect \(tool.name)" : "Connect \(tool.name)") { module.setConnected(!isOn, tool) }
                         .buttonStyle(PillStyle(tint: isOn ? .white.opacity(0.14) : .accentColor))
-                        .help(isOn ? "Takes Ulti Notch out of ~/\(tool.settingsPath)" : "Adds Ulti Notch to ~/\(tool.settingsPath) and keeps a copy of the old file")
+                        .help(isOn ? "Takes UltiNotch out of ~/\(tool.settingsPath)" : "Adds UltiNotch to ~/\(tool.settingsPath) and keeps a copy of the old file")
                 }
             }
         }

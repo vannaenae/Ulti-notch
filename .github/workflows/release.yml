@@ -52,24 +52,24 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-        run: scripts/sign-and-notarise.sh "build/Build/Products/Release/Ulti Notch.app"
+        run: scripts/sign-and-notarise.sh "build/Build/Products/Release/UltiNotch.app"
       - name: Package
         run: |
-          APP="build/Build/Products/Release/Ulti Notch.app"
+          APP="build/Build/Products/Release/UltiNotch.app"
           mkdir dmg && cp -R "$APP" dmg/ && ln -s /Applications dmg/Applications
-          hdiutil create -volname "Ulti Notch" -srcfolder dmg -ov -format UDZO "UltiNotch-${VERSION}.dmg"
+          hdiutil create -volname "UltiNotch" -srcfolder dmg -ov -format UDZO "UltiNotch-${VERSION}.dmg"
           ditto -c -k --keepParent "$APP" "UltiNotch-${VERSION}.zip"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           notes="Preview build. Not notarised: after dragging to Applications, open it once, then go to System Settings → Privacy & Security → Open Anyway."
-          [ "$SIGNED" = true ] && notes="Drag Ulti Notch to Applications and open it."
+          [ "$SIGNED" = true ] && notes="Drag UltiNotch to Applications and open it."
           [ "$UPDATES" = true ] && notes="$notes Later versions are offered inside the app."
           pre=""; [[ "$VERSION" == *-* ]] && pre="--prerelease"
           # Creates the tag on this commit when it doesn't exist yet (Run workflow button).
           gh release create "$VERSION" UltiNotch-*.dmg UltiNotch-*.zip --target "$GITHUB_SHA" $pre \
-            --title "Ulti Notch ${VERSION}" --notes "$notes"
+            --title "UltiNotch ${VERSION}" --notes "$notes"
       - name: Offer as an update
         if: env.UPDATES == 'true'
         env:

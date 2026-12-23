@@ -26,6 +26,13 @@ final class AppModel {
         DownloadsModule.registration,
         MicModule.registration,
         BatteryModule.registration,
+    ].filter { !Edition.isAppStore || !AppModel.notInAppStore.contains($0.descriptor.id) }
+
+    /// The sandbox or App Review rules out all but Granola, which waits for a demo account to
+    /// give the reviewer.
+    private static let notInAppStore: Set<ModuleID> = [
+        AgentsModule.descriptor.id, GranolaModule.descriptor.id, HUDModule.descriptor.id,
+        WindowSnapModule.descriptor.id, LockScreenModule.descriptor.id,
     ]
     private(set) var enabled: Set<ModuleID> = []
     /// Switched on but waiting for the user to allow Accessibility.
@@ -43,10 +50,13 @@ final class AppModel {
     @ObservationIgnored private var accessibilityTask: Task<Void, Never>?
 
     init() {
+        #if APP_STORE
+        precondition(Edition.isAppStore, "Build with APP_STORE=1, or the package comes out as the other edition")
+        #endif
         let services = ServiceRegistry()
         services.register(PowerService.key) { PowerService() }
         services.register(NowPlayingService.key) { NowPlayingService() }
-        services.register(SpotifyService.key) { SpotifyService() }
+        if !Edition.isAppStore { services.register(SpotifyService.key) { SpotifyService() } }
         services.register(ShelfStore.key) { ShelfStore() }
         services.register(ClipboardService.key) { ClipboardService() }
         services.register(CalendarService.key) { CalendarService() }
@@ -59,8 +69,8 @@ final class AppModel {
         services.register(AgentService.key) { AgentService() }
         host = ModuleHost(services: services)
         for registration in registrations {
-            // First-party descriptors are validated by unit tests; a failure here is a programmer error.
-            do { try host.register(registration) } catch { assertionFailure("\(error)") }
+            // A programmer error, the same on every Mac. Quitting shows it in CI; carrying on would only leave the feature out.
+            do { try host.register(registration) } catch { preconditionFailure("\(error)") }
         }
         host.onResolutionChange = { [weak self] in self?.resolutionChanged($0) }
         content.compactView = { [weak self] activity, side in

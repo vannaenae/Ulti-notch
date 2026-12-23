@@ -1,6 +1,9 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
+// The App Store edition: `APP_STORE=1 xcodebuild …`. See docs/APP_STORE.md.
+let edition: [SwiftSetting] = Context.environment["APP_STORE"] == "1" ? [.define("APP_STORE")] : []
+
 let package = Package(
     name: "UltiNotchKit",
     platforms: [.macOS("14.6")],
@@ -13,15 +16,15 @@ let package = Package(
     ],
     targets: [
         // Pure Swift, Foundation only. Every contract and all testable logic.
-        .target(name: "NotchCore"),
+        .target(name: "NotchCore", swiftSettings: edition),
         // SwiftUI half of the module protocol.
         .target(name: "NotchModuleKit", dependencies: ["NotchCore"]),
         // The only code that talks to system APIs.
-        .target(name: "Services", dependencies: ["NotchCore"]),
+        .target(name: "Services", dependencies: ["NotchCore"], swiftSettings: edition),
         // First-party modules. Depend on NotchModuleKit + Services, never on the shell.
         .target(name: "Modules", dependencies: ["NotchModuleKit", "Services"]),
         // Windows, displays, input, island rendering.
-        .target(name: "NotchShell", dependencies: ["NotchModuleKit"]),
+        .target(name: "NotchShell", dependencies: ["NotchModuleKit"], swiftSettings: edition),
 
         .testTarget(name: "NotchCoreTests", dependencies: ["NotchCore"]),
         .testTarget(name: "ServicesTests", dependencies: ["Services"]),

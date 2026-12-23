@@ -83,17 +83,19 @@ private struct ConnectStep: View {
                         }
                     }
                 }
-                row("quote.bubble.fill", .pink, "Lyrics", "For Spotify, Apple Music and others. Sends the song's name to lrclib.net.") {
-                    Toggle("Lyrics", isOn: $lyrics)
-                }
-                row("speaker.wave.2.fill", .blue, "Volume, brightness and window snapping", "macOS will ask you to allow Accessibility.") {
-                    Toggle("Volume, brightness and window snapping", isOn: Binding(
-                        get: { Self.controls.allSatisfy(model.isOn) },
-                        set: { on in Task { for id in Self.controls { await model.setEnabled(on, id) } } }
-                    ))
+                if !Edition.isAppStore {
+                    row("quote.bubble.fill", .pink, "Lyrics", "For Spotify, Apple Music and others. Sends the song's name to lrclib.net.") {
+                        Toggle("Lyrics", isOn: $lyrics)
+                    }
+                    row("speaker.wave.2.fill", .blue, "Volume, brightness and window snapping", "macOS will ask you to allow Accessibility.") {
+                        Toggle("Volume, brightness and window snapping", isOn: Binding(
+                            get: { Self.controls.allSatisfy(model.isOn) },
+                            set: { on in Task { for id in Self.controls { await model.setEnabled(on, id) } } }
+                        ))
+                    }
                 }
                 if ClipboardService.access != .allowed {
-                    row("doc.on.clipboard.fill", .indigo, "Clipboard history", "Set Paste from Other Apps to Allow for Ulti Notch.") {
+                    row("doc.on.clipboard.fill", .indigo, "Clipboard history", "Set Paste from Other Apps to Allow for UltiNotch.") {
                         Button("Allow…") { ClipboardService.openAccessSettings() }
                     }
                 }

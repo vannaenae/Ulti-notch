@@ -166,9 +166,14 @@ enum BuiltInDisplay {
     private typealias Get = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
     private typealias Set = @convention(c) (CGDirectDisplayID, Float) -> Int32
 
+    #if APP_STORE
+    private static let get: Get? = nil
+    private static let set: Set? = nil
+    #else
     private static let handle = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY)
     private static let get: Get? = handle.flatMap { dlsym($0, "DisplayServicesGetBrightness") }.map { unsafeBitCast($0, to: Get.self) }
     private static let set: Set? = handle.flatMap { dlsym($0, "DisplayServicesSetBrightness") }.map { unsafeBitCast($0, to: Set.self) }
+    #endif
 
     private static var display: CGDirectDisplayID? {
         var ids = [CGDirectDisplayID](repeating: 0, count: 16)

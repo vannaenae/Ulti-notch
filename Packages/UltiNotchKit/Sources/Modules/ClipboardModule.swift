@@ -109,7 +109,7 @@ struct ClipboardView: View {
             }
             if ClipboardService.access == .blocked {
                 VStack(spacing: 8) {
-                    Text("macOS is blocking Ulti Notch from seeing what you copy").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                    Text("macOS is blocking UltiNotch from seeing what you copy").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
                     Button("Allow in System Settings") { ClipboardService.openAccessSettings() }.buttonStyle(PillStyle())
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
