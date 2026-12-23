@@ -107,6 +107,7 @@ struct AgentServiceTests {
             switch $0 {
             case .event(_, let request): asked = request
             case .hungUp(let request): hungUp = request
+            case .usage: break
             }
         }
         service.start()
