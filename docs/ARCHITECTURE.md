@@ -311,7 +311,7 @@ Every service and the shell emit `os_signpost` intervals under the subsystem mat
 |---|---|
 | App download | GitHub Releases. Each release has `UltiNotch-x.y.z.dmg` (drag to Applications) and `UltiNotch-x.y.z.zip` (used by Sparkle). |
 | Download link in README | `https://github.com/vannaenae/Ulti-notch/releases/latest`, a stable link that always points at the newest release |
-| Auto-updates | Sparkle 2 (MIT). Feed URL baked into the app: `https://github.com/vannaenae/Ulti-notch/releases/latest/download/appcast.xml`. GitHub redirects that URL to the newest release's asset, so there's nothing extra to host. **This URL is permanent once a build ships**; renaming or moving the repo means older installs stop seeing updates unless the redirect holds. |
+| Auto-updates | Sparkle 2 (MIT). Feed: `https://github.com/vannaenae/Ulti-notch/releases/download/updates/appcast.xml`, rewritten by every release. Needs only the update key from `scripts/setup-updates.sh`; no Apple certificate. **The feed URL is permanent once a build ships.** `scripts/ci/update-check.sh` runs a real update on every change. |
 | One-line install (later in Phase 1) | Own Homebrew tap: `brew install --cask vannaenae/tap/ulti-notch`. The release workflow updates the cask. The official homebrew-cask repo can come later once the project meets its notability rules. |
 
 ### Release pipeline (`.github/workflows/release.yml`, built with the Phase 1 signing step)

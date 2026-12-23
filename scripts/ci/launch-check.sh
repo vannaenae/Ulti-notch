@@ -41,6 +41,7 @@ run -onboarded NO -demoStep 1; shot connect; stop
 run -onboarded YES -demoSettings YES; shot settings; stop
 run -onboarded YES -demoSettings YES -demoTab app.ultinotch.timer -timer.focus 40; shot settings-timer; stop
 run -onboarded YES -demoSettings YES -demoTab app.ultinotch.calendar; shot settings-calendar; stop
+run -onboarded YES -demoSettings YES -demoTab app.ultinotch.media; shot settings-media; stop
 run -onboarded YES -module.app.ultinotch.lockscreen.enabled YES -demoLockScreen YES; sleep 1; shot lockcard; stop
 
 # --- A real mouse on the real app ---

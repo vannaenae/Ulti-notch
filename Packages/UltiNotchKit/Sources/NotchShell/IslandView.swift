@@ -177,10 +177,10 @@ struct IslandView: View {
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
                 side(activity, .leading, activity.content.leading).frame(width: wing)
-                // The camera, or a small gap where there isn't one.
-                if model.notch.kind == .hardware { Spacer(minLength: 0) } else { Color.clear.frame(width: 16) }
+                Spacer(minLength: 0)
                 side(activity, .trailing, activity.content.trailing).frame(width: wing)
             }
+            .padding(.horizontal, model.notch.kind == .hardware ? 0 : 6)
             .frame(height: model.closedHeight)
             if model.isAttention, !model.isSlim, let headline = activity.content.headline {
                 Text(headline)

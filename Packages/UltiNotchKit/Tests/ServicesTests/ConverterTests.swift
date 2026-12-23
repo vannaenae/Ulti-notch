@@ -39,6 +39,20 @@ struct ConverterTests {
         await #expect(throws: (any Error).self) { try await FileConverter.convert(bad, to: .jpg) }
     }
 
+    @Test func playersAnswerInOneLineEach() {
+        #expect(PlayerScript.parse("true\nspotify:track:abc") == .init(isShuffling: true, spotifyTrack: "spotify:track:abc"))
+        #expect(PlayerScript.parse("false\rspotify:local:x") == .init(isShuffling: false, spotifyTrack: nil))
+        #expect(PlayerScript.parse("false\n") == .init(isShuffling: false, spotifyTrack: nil))
+    }
+
+    @Test func likesGoToTheLibrary() {
+        let request = SpotifyService.request("PUT", "me/library", "spotify:track:abc")
+        #expect(request.httpMethod == "PUT")
+        #expect(request.url?.absoluteString == "https://api.spotify.com/v1/me/library?uris=spotify:track:abc")
+        #expect(SpotifyService.isClientID(String(repeating: "a1", count: 16)))
+        #expect(!SpotifyService.isClientID("https://example.com"))
+    }
+
     @Test func lyricsRequestSendsOnlyTheSong() throws {
         let request = try #require(LyricsFetcher.request(for: MediaTrack(title: "A+B", artist: "Me & You", isPlaying: true, duration: 61.7)))
         #expect(request.url?.absoluteString == "https://lrclib.net/api/get?track_name=A%2BB&artist_name=Me%20%26%20You&duration=61")

@@ -6,16 +6,15 @@ import SwiftUI
 
 /// A list on the left, one page each on the right, like System Settings.
 struct SettingsView: View {
-    let model: AppModel
-    /// `-demoTab shortcuts` picks one at launch, for screenshots.
-    @State private var page: String? = UserDefaults.standard.string(forKey: "demoTab") ?? "general"
+    @Bindable var model: AppModel
+    private var page: String? { model.settingsPage }
 
     private static let tints: [Color] = [.pink, .red, .blue, .indigo, .purple, .green, .orange, .teal, .gray, .cyan, .brown, .mint, .blue, .red, .green]
 
     var body: some View {
         // Not NavigationSplitView: it ignored the width and cut names short.
         HStack(spacing: 0) {
-            List(selection: $page) {
+            List(selection: $model.settingsPage) {
                 row("general", "General", "gearshape.fill", .gray)
                 row("look", "Appearance", "paintbrush.fill", .blue)
                 row("shortcuts", "Shortcuts", "keyboard.fill", .indigo)
