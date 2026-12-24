@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- Convert PDFs to JPG or PNG (several pages go in a folder), and Word, RTF, OpenDocument, text and Markdown files and photos to PDF. When a file can't be converted, the tray says why.
+- Size when open: make the open notch smaller or bigger, from 85% to 150%, in Settings → Appearance. Closed, it stays the size of the notch.
 - App Store edition: a second, sandboxed build without private API, and a workflow that uploads it to App Store Connect (`docs/APP_STORE.md`).
 - Shuffle button for Spotify and Music. macOS asks once for permission to control the player.
 - Claude usage: how much of your 5-hour and weekly limits is used, and when they reset, on the AI Coding page. Press Connect or Show Claude usage once. Needs Claude Code in a terminal and a Pro or Max plan. No password or token: Claude Code reports it through its status line, and your own status line keeps working.
@@ -13,6 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Automatic updates no longer wait for an Apple certificate, only for an update key (`scripts/setup-updates.sh`).
 
 ### Changed
+- The notch stays open while you use a right-click menu in it.
 - The app is called UltiNotch, one word.
 - New logo, in the Dock and the menu bar.
 - AI Coding lists a Claude Code session as soon as it opens, not after its first message.

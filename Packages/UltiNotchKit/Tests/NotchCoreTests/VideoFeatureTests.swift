@@ -77,9 +77,15 @@ struct VideoFeatureTests {
     }
 
     @Test func offersOnlyUsefulFormats() {
-        #expect(ConversionFormat.options(forExtension: "HEIC") == [.jpg, .png])
-        #expect(ConversionFormat.options(forExtension: "jpeg") == [.png, .heic])
-        #expect(ConversionFormat.options(forExtension: "txt").isEmpty)
+        #expect(ConversionFormat.options(forExtension: "HEIC") == [.jpg, .png, .pdf])
+        #expect(ConversionFormat.options(forExtension: "jpeg") == [.png, .heic, .pdf])
+        #expect(ConversionFormat.options(forExtension: "PDF") == [.jpg, .png])
+        #expect(ConversionFormat.options(forExtension: "docx") == [.pdf])
+        #expect(ConversionFormat.options(forExtension: "xlsx").isEmpty)
+        let files = { (names: [String]) in names.map { URL(fileURLWithPath: "/x/" + $0) } }
+        #expect(ConversionFormat.problem(with: files(["a.pdf", "b.PDF"])) == nil)
+        #expect(ConversionFormat.problem(with: files(["a.xlsx"])) == "Can't convert XLSX files")
+        #expect(ConversionFormat.problem(with: files(["a.pdf", "b.docx"])) == "Convert these one kind at a time")
         let mixed = ["/a.png", "/b.mov"].map { URL(fileURLWithPath: $0) }
         #expect(ConversionFormat.common(to: mixed).isEmpty)
     }

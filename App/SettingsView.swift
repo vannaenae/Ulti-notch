@@ -109,6 +109,13 @@ private struct AppearanceSettings: View {
                     Text("Glass").tag(IslandPreferences.Style.glass)
                 } label: { Explained(title: "Style", detail: "Glass melts from black at the camera into your desktop.") }
                 .pickerStyle(.segmented)
+                LabeledContent {
+                    HStack {
+                        Slider(value: $preferences.size, in: IslandPreferences.sizes, step: 0.05) { Text("Size") }
+                            .labelsHidden().frame(width: 160)
+                        Button("Reset") { preferences.size = 1 }.disabled(abs(preferences.size - 1) < 0.01)
+                    }
+                } label: { Explained(title: "Size when open", detail: "\(Int((preferences.size * 100).rounded()))%. Closed, it stays the size of the notch.") }
             }
             Section {
                 Picker(selection: $preferences.displays) {

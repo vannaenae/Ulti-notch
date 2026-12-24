@@ -72,17 +72,23 @@ public final class ShelfModule: NotchModule {
         status = "Converting…"
         pendingConversion = []
         var failed = 0
+        var reason: String?
         for url in urls {
-            if let result = try? await FileConverter.convert(url, to: format) { store?.add([result]) } else { failed += 1 }
+            do {
+                store?.add([try await FileConverter.convert(url, to: format)])
+            } catch {
+                failed += 1
+                reason = (error as? FileConverter.Failed)?.reason
+            }
         }
-        status = failed == 0 ? nil : "Couldn't convert \(failed) \(failed == 1 ? "file" : "files")"
+        status = failed == 0 ? nil : failed == 1 ? reason ?? "Couldn't convert 1 file" : "Couldn't convert \(failed) files"
     }
 
     /// Holds the files and asks which format, right in the tray.
     public func askToConvert(_ urls: [URL]) {
         add(urls)
-        pendingConversion = ConversionFormat.common(to: urls).isEmpty ? [] : urls
-        status = pendingConversion.isEmpty ? "These can't be converted" : nil
+        status = ConversionFormat.problem(with: urls)
+        pendingConversion = status == nil ? urls : []
     }
 
     public func compressAll(_ urls: [URL]) { Task { for url in urls { await compress(url) } } }

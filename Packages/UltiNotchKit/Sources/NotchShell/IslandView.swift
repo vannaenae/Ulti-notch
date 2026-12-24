@@ -18,12 +18,21 @@ final class IslandModel {
     var snapZone: CGRect?
     var display: DisplayGeometry
     var pageID: ModuleID?
-    let layout = IslandLayout()
+    /// How big the open island is. Closed, it always matches the notch.
+    var scale: CGFloat = 1
+    /// The window has room for this size, so changing `scale` never resizes it.
+    private let maxScale: CGFloat
 
-    init(display: DisplayGeometry) { self.display = display }
+    init(display: DisplayGeometry, maxScale: CGFloat = 1) {
+        self.display = display
+        self.maxScale = maxScale
+    }
 
-    var notch: NotchShape { NotchGeometry.notch(on: display, layout: layout) }
-    var windowFrame: CGRect { NotchGeometry.windowFrame(on: display, layout: layout) }
+    var layout: IslandLayout { layout(at: scale) }
+    private func layout(at scale: CGFloat) -> IslandLayout { IslandLayout().scaled(by: scale, header: headerHeight) }
+
+    var notch: NotchShape { NotchGeometry.notch(on: display) }
+    var windowFrame: CGRect { NotchGeometry.windowFrame(on: display, layout: layout(at: max(scale, maxScale))) }
 
     /// How far a slim island stops short of the camera's height.
     private static let slimBy: CGFloat = 5
@@ -31,9 +40,9 @@ final class IslandModel {
 
     var headerHeight: CGFloat { max(30, notch.rect.height) }
 
-    /// Layout pictures' area, measured from the island's top-left corner.
+    /// Layout pictures' area, measured from the island's top-left corner before `scale`.
     func snapArea(islandSize: CGSize) -> CGRect {
-        CGRect(x: 0, y: headerHeight, width: islandSize.width, height: islandSize.height - headerHeight)
+        CGRect(x: 0, y: headerHeight, width: islandSize.width, height: islandSize.height - headerHeight).applying(.init(scaleX: 1 / scale, y: 1 / scale))
     }
 
     func islandFrame(for content: IslandContent) -> CGRect {
@@ -92,10 +101,10 @@ struct IslandView: View {
     }
 
     private func island(_ size: CGSize) -> some View {
-        let shape = IslandShape(flare: flare, radius: model.state.isOpen ? 22 : min(12, size.height / 2.4))
+        let shape = IslandShape(flare: flare, radius: model.state.isOpen ? 22 * model.scale : min(12, size.height / 2.4))
         return ZStack(alignment: .top) {
             background(shape)
-            stateContent.frame(width: size.width, height: size.height, alignment: .top).clipped()
+            stateContent(size).frame(width: size.width, height: size.height, alignment: .top).clipped()
         }
         .frame(width: size.width + 2 * flare, height: size.height)
         .clipShape(shape)
@@ -135,7 +144,7 @@ struct IslandView: View {
     }
 
     @ViewBuilder
-    private var stateContent: some View {
+    private func stateContent(_ size: CGSize) -> some View {
         switch model.state {
         case .hidden, .collapsed:
             Color.clear
@@ -144,8 +153,9 @@ struct IslandView: View {
                 compact(primary).transition(reduceMotion ? .opacity : .melt)
             }
         case .expanded, .panel:
+            let headerHeight = model.headerHeight / model.scale
             VStack(spacing: 0) {
-                if model.overlay == .none { header.frame(height: model.headerHeight) } else { Color.clear.frame(height: model.headerHeight) }
+                if model.overlay == .none { header.frame(height: headerHeight) } else { Color.clear.frame(height: headerHeight) }
                 if model.overlay == .drop {
                     DropActionsView(actions: content.dropActions, onTargetChanged: onDragTargetChanged)
                         .padding(EdgeInsets(top: 6, leading: 16, bottom: 14, trailing: 16))
@@ -160,12 +170,13 @@ struct IslandView: View {
             }
             .overlay {
                 if model.overlay == .snap {
-                    GeometryReader { geo in
-                        SnapPickerView(area: model.snapArea(islandSize: geo.size), selected: model.snapZone, selectedTile: model.snapTile)
-                    }
+                    SnapPickerView(area: model.snapArea(islandSize: size), selected: model.snapZone, selectedTile: model.snapTile)
                 }
             }
             .foregroundStyle(.white)
+            .frame(width: size.width / model.scale, height: size.height / model.scale)
+            .scaleEffect(model.scale, anchor: .topLeading)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
             .transition(reduceMotion ? .opacity : .melt)
         }
     }
@@ -216,7 +227,7 @@ struct IslandView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Color.clear.frame(width: model.notch.rect.width)
+            Color.clear.frame(width: model.notch.rect.width / model.scale)
             HStack(spacing: 2) {
                 if let status = content.status { status }
                 IslandButton("gearshape.fill", label: "Settings", size: 11) { content.openSettings?() }

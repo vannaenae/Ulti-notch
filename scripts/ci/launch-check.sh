@@ -105,6 +105,32 @@ read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1); echo "from the palet
 read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1)
 [ $((X3 - C)) -le 2 ] && [ $((C - X3)) -le 2 ] && echo "PASS snap shortcut" || bad="$bad snap-shortcut"
 kill $helper; stop
+echo "== bigger: the same clicks land at 150%"
+rm -f files/photo*.jpg
+run -onboarded YES -island.size 1.5 -island.style glass
+./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
+./drag move $C 6; sleep 1; shot big-hover; ./drag move $C 600; sleep 1
+./drag drag $((X+200)) $((Y+150)) $C 24 $((C+81)) 113 1; sleep 1.5; shot big-convert
+./drag click $((C-192)) 168; sleep 2; [ -s files/photo.jpg ] && echo "PASS bigger convert" || bad="$bad big-convert"
+./drag move $C 600; sleep 1
+printf 'first copy' | pbcopy; sleep 1.2; printf 'second copy' | pbcopy; sleep 1.2
+./drag press 9 control-option; sleep 1; shot big-clipboard
+./drag click $((C-75)) 135; sleep 0.8; [ "$(pbpaste)" = "first copy" ] && echo "PASS bigger clipboard" || bad="$bad big-clipboard"
+./drag press 53 none; sleep 1; ./drag move $C 600; sleep 1
+./drag press 49 option; sleep 1; ./drag type "tidy"; sleep 0.7; shot big-palette; ./drag press 53 none; sleep 1
+kill $helper; stop
+run -onboarded YES -island.size 0.85; ./drag move $C 6; sleep 1; shot small-hover; ./drag move $C 600; stop
+
+echo "== the size slider"
+defaults delete $ID island.size 2>/dev/null
+run -onboarded YES -demoSettings YES -demoTab look; shot settings-look
+./drag click $C 73; sleep 0.5 # the window's title, to bring it forward
+./drag drag $((C+170)) 180 $((C+200)) 180 $((C+229)) 180 2 & sleep 2.8; shot size-preview; wait $!; sleep 3; shot size-settled
+size=$(defaults read $ID island.size 2>/dev/null); echo "size: $size"
+grep -q '^1\.[1-4]' <<<"$size" && echo "PASS size slider" || bad="$bad size-slider"
+./drag click $((C+324)) 180; sleep 1; size=$(defaults read $ID island.size 2>/dev/null); echo "after Reset: $size"; shot size-reset
+[ "$size" = 1 ] && echo "PASS size reset" || bad="$bad size-reset"
+defaults delete $ID island.size 2>/dev/null; stop
 
 echo "== full screen"
 run -onboarded YES -module.app.ultinotch.snap.enabled YES; ./drag full > full.log & full=$!; sleep 5; shot fullscreen; tail -1 full.log
