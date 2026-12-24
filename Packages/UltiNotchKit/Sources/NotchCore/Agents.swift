@@ -13,7 +13,8 @@ public enum AgentTool: String, CaseIterable, Sendable, Codable {
     /// Only long-standing event names for Claude Code: an older version could reject a settings
     /// file that names an event it doesn't know.
     var events: [String] {
-        ["UserPromptSubmit", "PostToolUse", "PermissionRequest", "Stop", "SessionEnd", self == .claude ? "Notification" : "Interrupt"]
+        let both = ["UserPromptSubmit", "PostToolUse", "PermissionRequest", "Stop", "SessionEnd"]
+        return both + (self == .claude ? ["SessionStart", "Notification"] : ["Interrupt"])
     }
 
     /// Seconds a request waits for an answer from the notch. Claude Code asks in the terminal at the
@@ -198,7 +199,7 @@ public enum AgentAnswer: Sendable {
     public var reply: String {
         switch self {
         case .allow: #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}"#
-        case .deny: #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"The user said no in Ulti Notch."}}}"#
+        case .deny: #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"The user said no in UltiNotch."}}}"#
         case .askInTerminal: ""
         }
     }
@@ -216,8 +217,35 @@ public enum AgentHooks {
         return "/usr/bin/curl -s -m \(seconds) --unix-socket '\(path)' -H 'Expect:' -H \"X-App: $__CFBundleIdentifier\" --data-binary @- \(address)\(tool.rawValue) 2>/dev/null || true"
     }
 
+    /// The user's own status line sits between these, so it can be put back.
+    private static let before = "{ : before-ulti-notch; ", after = "\n}"
+
+    /// Passes on what Claude Code tells its status line, then runs the one that was there.
+    static func statusLine(_ theirs: String?, socket: String) -> String {
+        let path = socket.replacingOccurrences(of: "'", with: #"'\''"#)
+        let send = "in=$(cat); printf '%s' \"$in\" | /usr/bin/curl -s -m 1 --unix-socket '\(path)' -H 'Expect:' --data-binary @- \(address)claude-usage >/dev/null 2>&1; "
+        return send + (theirs.map { "printf '%s' \"$in\" | " + before + $0 + after } ?? "true")
+    }
+
+    private static func command(ofStatusLine line: Any?) -> String? { (line as? [String: Any])?["command"] as? String }
+
+    public static func reportsUsage(in settings: Data?) -> Bool {
+        let root = settings.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        return command(ofStatusLine: root?["statusLine"])?.contains(address) == true
+    }
+
+    /// The user, or their company, switched every hook off, so nothing can arrive.
+    public static func areSwitchedOff(in settings: Data?) -> Bool {
+        let root = settings.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        return root?["disableAllHooks"] as? Bool == true
+    }
+
     public static func isInstalled(in settings: Data?) -> Bool {
-        settings.map { String(decoding: $0, as: UTF8.self).replacingOccurrences(of: #"\/"#, with: "/").contains(address) } ?? false
+        // Only the hooks: an edited status line may still mention us after disconnecting.
+        guard let root = settings.flatMap({ try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any],
+              let hooks = root["hooks"] as? [String: Any],
+              let data = try? JSONSerialization.data(withJSONObject: hooks, options: .withoutEscapingSlashes) else { return false }
+        return String(decoding: data, as: UTF8.self).contains(address)
     }
 
     public static func adding(_ tool: AgentTool, to settings: Data?, socket: String) throws -> Data {
@@ -229,6 +257,15 @@ public enum AgentHooks {
             hooks[event] = (hooks[event] as? [Any] ?? []) + [["hooks": [hook]]]
         }
         root["hooks"] = hooks
+        if tool == .claude {
+            var line = root["statusLine"] as? [String: Any] ?? ["type": "command"]
+            let theirs = line["command"] as? String
+            // Anything we don't recognise stays as it is.
+            if theirs.map({ !$0.contains(address) }) ?? (root["statusLine"] == nil) {
+                line["command"] = statusLine(theirs, socket: socket)
+                root["statusLine"] = line
+            }
+        }
         return try write(root)
     }
 
@@ -237,6 +274,15 @@ public enum AgentHooks {
     private static func removingOurs(_ settings: Data?) throws -> [String: Any] {
         guard let settings, !settings.allSatisfy({ $0 == 10 || $0 == 13 || $0 == 32 || $0 == 9 }) else { return [:] }
         guard var root = try? JSONSerialization.jsonObject(with: settings) as? [String: Any] else { throw NotReadable() }
+        if var line = root["statusLine"] as? [String: Any], let command = command(ofStatusLine: line), command.contains(address) {
+            if let start = command.range(of: before), command.hasSuffix(after) {
+                line["command"] = String(command[start.upperBound...].dropLast(after.count))
+                root["statusLine"] = line
+            } else if command.hasPrefix("in=$(cat); "), command.hasSuffix("claude-usage >/dev/null 2>&1; true") {
+                root["statusLine"] = nil
+            }
+            // Otherwise the user has edited it, so it's theirs to keep.
+        }
         guard let hooks = root["hooks"] else { return root }
         guard let events = hooks as? [String: Any] else { throw NotReadable() }
         let kept = events.compactMapValues { groups -> Any? in

@@ -11,6 +11,7 @@ public final class AgentService: ServiceLifecycle {
     public enum Message: Sendable {
         /// `request` is set when the tool waits for an answer.
         case event(AgentEvent, request: UUID?)
+        case usage(ClaudeUsage)
         /// The tool stopped waiting.
         case hungUp(UUID)
     }
@@ -33,6 +34,13 @@ public final class AgentService: ServiceLifecycle {
         let folder = socket.deletingLastPathComponent().path
         try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder)
+        listen()
+        appObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { if let app = Self.frontApp { self?.appChanges.send(app) } }
+        }
+    }
+
+    private func listen() {
         // Left behind if the app was killed; listening fails while it exists.
         try? FileManager.default.removeItem(at: socket)
         let parameters = NWParameters(tls: nil, tcp: NWProtocolTCP.Options())
@@ -44,10 +52,17 @@ public final class AgentService: ServiceLifecycle {
                 self?.read(connection, Data())
             }
         }
-        listener?.start(queue: .main)
-        appObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { if let app = Self.frontApp { self?.appChanges.send(app) } }
+        // Without this a failure would leave the page empty until the app restarts.
+        listener?.stateUpdateHandler = { [weak self] state in
+            guard case .failed = state else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))
+                guard let self, self.listener != nil else { return }
+                self.listener?.cancel()
+                self.listen()
+            }
         }
+        listener?.start(queue: .main)
     }
 
     public func stop() {
@@ -88,6 +103,11 @@ public final class AgentService: ServiceLifecycle {
     }
 
     private func handle(_ request: HookRequest, _ connection: NWConnection) {
+        if request.path == "/claude-usage" {
+            reply("", to: connection)
+            if let usage = ClaudeUsage(statusLine: request.body) { messages.send(.usage(usage)) }
+            return
+        }
         guard let tool = AgentTool(rawValue: String(request.path.dropFirst())),
               let event = AgentEvent(tool: tool, app: request.app, json: request.body) else { return reply("", to: connection) }
         guard event.name == "PermissionRequest" else {
@@ -122,6 +142,10 @@ public final class AgentService: ServiceLifecycle {
     }
 
     public func isConnected(_ tool: AgentTool) -> Bool { AgentHooks.isInstalled(in: try? Data(contentsOf: settings(tool))) }
+
+    /// Connected by an older version, which didn't ask for usage yet.
+    public var reportsUsage: Bool { AgentHooks.reportsUsage(in: try? Data(contentsOf: settings(.claude))) }
+    public func isSwitchedOff(_ tool: AgentTool) -> Bool { AgentHooks.areSwitchedOff(in: try? Data(contentsOf: settings(tool))) }
 
     public func setConnected(_ on: Bool, _ tool: AgentTool) throws {
         let file = settings(tool)

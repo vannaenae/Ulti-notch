@@ -102,6 +102,17 @@ public struct IslandLayout: Hashable, Sendable, Codable {
         self.panelWidth = panelWidth
         self.panelHeight = panelHeight
     }
+
+    /// The same layout with the open island bigger or smaller. The header keeps the camera's
+    /// height, so everything under it has exactly the room it was designed for.
+    public func scaled(by scale: Double, header: Double) -> IslandLayout {
+        var layout = self
+        layout.expandedWidth *= scale
+        layout.panelWidth *= scale
+        layout.expandedHeight = header + (expandedHeight - header) * scale
+        layout.panelHeight = header + (panelHeight - header) * scale
+        return layout
+    }
 }
 
 public struct NotchShape: Equatable, Sendable {

@@ -1,6 +1,6 @@
 // CI only. "window": shows a window whose body drags a file, and prints its frame when it
 // moves. "drag x1 y1 viaX viaY x2 y2 hold": drags
-// the real mouse, by way of the notch. "move x y". "key n": media key.
+// the real mouse, by way of the notch. "move x y". "rclick x y". "key n": media key.
 // "press code modifiers": an ordinary key. "type text".
 // Mouse coordinates have their origin at the top-left of the main screen.
 import AppKit
@@ -53,6 +53,9 @@ case "full": // a window in full screen
     window.makeKeyAndOrderFront(nil)
     app.activate(ignoringOtherApps: true)
     Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { _ in window.toggleFullScreen(nil) }
+    Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { _ in
+        print("frame \(Int(window.frame.minX)) \(Int(window.frame.width)) \(window.styleMask.contains(.fullScreen) ? "full" : "window")")
+    }
     app.run()
 case "drag":
     let n = args[2...8].map { Double($0)! }
@@ -82,6 +85,14 @@ case "click":
     post(.leftMouseDown, p)
     usleep(60_000)
     post(.leftMouseUp, p)
+case "rclick":
+    let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!)
+    post(.mouseMoved, p)
+    usleep(150_000)
+    for type in [CGEventType.rightMouseDown, .rightMouseUp] {
+        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .right)?.post(tap: .cghidEventTap)
+        usleep(60_000)
+    }
 case "key":
     for state in [0x0A, 0x0B] {
         NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,

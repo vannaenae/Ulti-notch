@@ -19,6 +19,7 @@ public final class NowPlayingService: ServiceLifecycle {
     private var input: FileHandle?
     private var bridgeTrack: MediaTrack?
     private var fallbackTrack: MediaTrack?
+    private var details: Task<Void, Never>?
     private var tokens: [NSObjectProtocol] = []
 
     public init(bridgeFolder: URL? = Bundle.main.resourceURL?.appendingPathComponent("MediaBridge")) {
@@ -40,6 +41,7 @@ public final class NowPlayingService: ServiceLifecycle {
     public func stop() {
         for token in tokens { DistributedNotificationCenter.default().removeObserver(token) }
         tokens = []
+        details?.cancel()
         try? input?.close()
         process?.terminate()
         process = nil
@@ -89,6 +91,7 @@ public final class NowPlayingService: ServiceLifecycle {
     }
 
     private func startBridge() {
+        #if !APP_STORE
         guard let folder = bridgeFolder else { return }
         let script = folder.appendingPathComponent("media-bridge.pl").path
         let library = folder.appendingPathComponent("libUltiMedia.dylib").path
@@ -127,6 +130,7 @@ public final class NowPlayingService: ServiceLifecycle {
         } catch {
             output.fileHandleForReading.readabilityHandler = nil
         }
+        #endif
     }
 
     private func bridgeEnded() {
@@ -147,8 +151,31 @@ public final class NowPlayingService: ServiceLifecycle {
 
     private func receiveFallback(_ new: MediaTrack?, from bundleID: String) {
         if new == nil, fallbackTrack?.bundleID != bundleID { return }
+        var new = new
+        if new?.isSameSong(as: fallbackTrack) == true { new?.artwork = fallbackTrack?.artwork }
         fallbackTrack = new
         update()
+        askPlayer()
+    }
+
+    /// The announcement has no artwork, and Music leaves out the position. The player answers
+    /// both once the user has allowed it; this never brings up that question.
+    private func askPlayer() {
+        details?.cancel()
+        guard bridgeTrack == nil, let asked = fallbackTrack, let player = asked.bundleID.flatMap(PlayerScript.Player.init) else { return }
+        details = Task { [weak self] in
+            // Skipping through songs shouldn't ask about each one.
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled, let found = await PlayerScript.shared.details(of: player, artwork: asked.artwork == nil),
+                  !Task.isCancelled, let self, var track = fallbackTrack, track.isSameSong(as: asked) else { return }
+            if let position = found.position {
+                track.elapsed = position
+                track.elapsedAt = Date()
+            }
+            if let artwork = found.artwork { track.artwork = artwork }
+            fallbackTrack = track
+            update()
+        }
     }
 
     private func update() {

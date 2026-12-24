@@ -9,7 +9,7 @@ public final class HeadphonesModule: NotchModule {
     public static let descriptor = ModuleDescriptor(
         id: "app.ultinotch.headphones",
         name: "Headphones",
-        summary: "Shows AirPods and other Bluetooth headphones when they connect, with their battery.",
+        summary: "Shows AirPods and other Bluetooth headphones when they connect\(Edition.isAppStore ? "" : ", with their battery").",
         symbolName: "airpodspro",
         surfaces: [.compact],
         services: [HeadphonesService.key.name],

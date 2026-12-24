@@ -86,6 +86,53 @@ struct DeveloperToolsTests {
         #expect(AgentHooks.isInstalled(in: try AgentHooks.adding(.codex, to: nil, socket: "/s")))
     }
 
+    @Test func statusLineIsSharedAndGivenBack() throws {
+        let mine = Data(#"{"statusLine":{"type":"command","command":"~/line.sh # mine","padding":2}}"#.utf8)
+        let added = try AgentHooks.adding(.claude, to: mine, socket: "/tmp/a.sock")
+        #expect(AgentHooks.reportsUsage(in: added) && !AgentHooks.reportsUsage(in: mine))
+        #expect(try AgentHooks.adding(.claude, to: added, socket: "/tmp/a.sock") == added)
+        let before = try JSONSerialization.jsonObject(with: mine) as? NSDictionary
+        #expect(try JSONSerialization.jsonObject(with: AgentHooks.removing(from: added)) as? NSDictionary == before)
+        // None before, none after. And Codex has no status line to use.
+        #expect(try JSONSerialization.jsonObject(with: AgentHooks.removing(from: AgentHooks.adding(.claude, to: nil, socket: "/s"))) as? NSDictionary == [:])
+        #expect(!AgentHooks.reportsUsage(in: try AgentHooks.adding(.codex, to: nil, socket: "/s")))
+        #expect(AgentHooks.areSwitchedOff(in: Data(#"{"disableAllHooks":true}"#.utf8)) && !AgentHooks.areSwitchedOff(in: mine))
+    }
+
+    @Test func editedStatusLineStaysTheirs() throws {
+        let added = try AgentHooks.adding(.claude, to: nil, socket: "/tmp/a.sock")
+        var root = try #require(try JSONSerialization.jsonObject(with: added) as? [String: Any])
+        var line = try #require(root["statusLine"] as? [String: Any])
+        line["command"] = try #require(line["command"] as? String) + "; ~/line.sh"
+        root["statusLine"] = line
+        let edited = try JSONSerialization.data(withJSONObject: root)
+        let left = try AgentHooks.removing(from: edited)
+        #expect(try JSONSerialization.jsonObject(with: left) as? NSDictionary == ["statusLine": line] as NSDictionary)
+        #expect(!AgentHooks.isInstalled(in: left))
+        // Connecting again doesn't wrap it a second time.
+        let again = try JSONSerialization.jsonObject(with: AgentHooks.adding(.claude, to: left, socket: "/tmp/a.sock")) as? [String: Any]
+        #expect(again?["statusLine"] as? NSDictionary == line as NSDictionary)
+    }
+
+    @Test func readsClaudeUsage() throws {
+        func usage(_ session: Int, _ sessionReset: Int, week: Int = 41) throws -> ClaudeUsage {
+            try #require(ClaudeUsage(statusLine: Data(#"{"rate_limits":{"five_hour":{"used_percentage":\#(session),"resets_at":\#(sessionReset)},"seven_day":{"used_percentage":\#(week).5,"resets_at":900000}}}"#.utf8)))
+        }
+        let first = try usage(20, 10_000)
+        #expect(first.session?.percent == 20 && first.week?.percent == 41.5 && first.week?.resetsAt == Date(timeIntervalSince1970: 900_000))
+        // An idle session repeating an old number doesn't win; a new window does.
+        #expect(first.merged(with: try usage(12, 10_000)).session?.percent == 20)
+        #expect(first.merged(with: try usage(35, 10_060)).session?.percent == 35)
+        #expect(first.merged(with: try usage(3, 28_000)).session?.percent == 3)
+        #expect(try usage(3, 28_000).merged(with: first).session?.percent == 3)
+        #expect(first.current(at: Date(timeIntervalSince1970: 20_000))?.session == nil)
+        #expect(first.current(at: Date(timeIntervalSince1970: 20_000))?.week != nil)
+        #expect(first.current(at: Date(timeIntervalSince1970: 1_000_000)) == nil)
+        // No plan, or no answer yet.
+        #expect(ClaudeUsage(statusLine: Data(#"{"session_id":"1"}"#.utf8)) == nil)
+        #expect(ClaudeUsage(statusLine: Data(#"{"rate_limits":{}}"#.utf8)) == nil)
+    }
+
     @Test func requestArrivesInPieces() {
         let whole = Data("POST /claude HTTP/1.1\r\nHost: x\r\nX-App: com.apple.Terminal\r\nContent-Length: 5\r\n\r\nhello".utf8)
         for n in 0..<whole.count { #expect(HookRequest(whole.prefix(n)) == nil) }

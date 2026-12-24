@@ -2,7 +2,7 @@
 # CI only: runs the built app for real and prints screenshots as base64 "IMG" lines.
 set -uo pipefail
 bad=""
-APP="$1"; BIN="$APP/Contents/MacOS/Ulti Notch"; bridge="$APP/Contents/Resources/MediaBridge"
+APP="$1"; BIN="$APP/Contents/MacOS/UltiNotch"; bridge="$APP/Contents/Resources/MediaBridge"
 fail() { echo "::error::$1"; exit 1; }
 shot() { screencapture -x s.png && sips -s format jpeg -s formatOptions 70 -Z 1600 s.png --out s.jpg >/dev/null; echo "IMG app-$1 $(base64 -i s.jpg | tr -d '\n')"; }
 run() { "$BIN" "$@" > app.log 2>&1 & pid=$!; sleep 6; kill -0 $pid || { cat app.log; fail "app crashed with: $*"; }; }
@@ -105,14 +105,48 @@ read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1); echo "from the palet
 read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1)
 [ $((X3 - C)) -le 2 ] && [ $((C - X3)) -le 2 ] && echo "PASS snap shortcut" || bad="$bad snap-shortcut"
 kill $helper; stop
+echo "== bigger: the same clicks land at 150%"
+rm -f files/photo*.jpg
+run -onboarded YES -island.size 1.5 -island.style glass
+./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
+./drag move $C 6; sleep 1; shot big-hover; ./drag move $C 600; sleep 1
+./drag drag $((X+200)) $((Y+150)) $C 24 $((C+81)) 113 1; sleep 1.5; shot big-convert
+./drag click $((C-192)) 168; sleep 2; [ -s files/photo.jpg ] && echo "PASS bigger convert" || bad="$bad big-convert"
+./drag move $C 600; sleep 1
+printf 'first copy' | pbcopy; sleep 1.2; printf 'second copy' | pbcopy; sleep 1.2
+./drag press 9 control-option; sleep 1; shot big-clipboard
+./drag click $((C-75)) 135; sleep 0.8; [ "$(pbpaste)" = "first copy" ] && echo "PASS bigger clipboard" || bad="$bad big-clipboard"
+./drag press 53 none; sleep 1; ./drag move $C 600; sleep 1
+./drag press 49 option; sleep 1; ./drag type "tidy"; sleep 0.7; shot big-palette; ./drag press 53 none; sleep 1
+kill $helper; stop
+run -onboarded YES -island.size 0.85; ./drag move $C 6; sleep 1; shot small-hover; ./drag move $C 600; stop
+
+echo "== the size slider"
+defaults delete $ID island.size 2>/dev/null
+run -onboarded YES -demoSettings YES -demoTab look; shot settings-look
+./drag click $C 73; sleep 0.5 # the window's title, to bring it forward
+./drag drag $((C+170)) 180 $((C+200)) 180 $((C+229)) 180 2 & sleep 2.8; shot size-preview; wait $!; sleep 3; shot size-settled
+size=$(defaults read $ID island.size 2>/dev/null); echo "size: $size"
+grep -q '^1\.[1-4]' <<<"$size" && echo "PASS size slider" || bad="$bad size-slider"
+./drag click $((C+324)) 180; sleep 1; size=$(defaults read $ID island.size 2>/dev/null); echo "after Reset: $size"; shot size-reset
+[ "$size" = 1 ] && echo "PASS size reset" || bad="$bad size-reset"
+defaults delete $ID island.size 2>/dev/null; stop
 
 echo "== full screen"
-run -onboarded YES; ./drag full & full=$!; sleep 5; shot fullscreen; kill $full; wait $full 2>/dev/null; sleep 2; stop
+run -onboarded YES -module.app.ultinotch.snap.enabled YES; ./drag full > full.log & full=$!; sleep 5; shot fullscreen; tail -1 full.log
+grep -q ' full$' full.log || bad="$bad full-screen-setup"
+./drag press 124 control-option; sleep 4; shot fullscreen-snapped; tail -1 full.log
+read -r _ X4 W4 state < <(tail -1 full.log)
+[ "$state" = window ] && [ $((X4 - C)) -le 2 ] && [ $((C - X4)) -le 2 ] && [ $((W4 - C)) -le 2 ] && echo "PASS snap out of full screen" || bad="$bad snap-full-screen"
+kill $full; wait $full 2>/dev/null; sleep 2; stop
 
 echo "== an AI tool asks"
 run -onboarded YES -module.app.ultinotch.agents.enabled YES
 sock="$HOME/Library/Application Support/Ulti Notch/agents.sock"
 hook() { printf '{"session_id":"1","hook_event_name":"%s","cwd":"/x/my-app","tool_name":"Bash","tool_input":{"command":"git push origin main"}}' "$1" | curl -s -m 20 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude; }
+now=$(date +%s)
+printf '{"session_id":"1","rate_limits":{"five_hour":{"used_percentage":42,"resets_at":%s},"seven_day":{"used_percentage":81,"resets_at":%s}}}' $((now+7800)) $((now+259200)) | curl -s -m 5 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude-usage
+sleep 1; defaults read $ID agents.claudeUsage >/dev/null 2>&1 && echo "PASS claude usage" || bad="$bad usage"
 hook UserPromptSubmit; hook PermissionRequest > answer.json & asked=$!; sleep 1; shot agent-alert
 ./drag move $C 6; sleep 1.5; shot agent-ask
 ./drag click $((C+190)) 124; wait $asked; cat answer.json; echo

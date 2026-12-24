@@ -9,6 +9,7 @@ extension AppModel {
     func togglePalette() {
         content.palette = paletteItems()
         displays?.togglePalette()
+        guard !Edition.isAppStore else { return }
         Task {
             let servers = await LocalServers.list()
             content.palette += servers.flatMap(items)
@@ -40,7 +41,7 @@ extension AppModel {
         }
         items.insert(contentsOf: commands, at: content.pages.count)
         items.append(PaletteItem(id: "settings", title: "Settings", keywords: ["preferences", "options"], symbol: "gearshape.fill") { [weak self] in self?.windows.showSettings() })
-        items.append(PaletteItem(id: "quit", title: "Quit Ulti Notch", symbol: "power") { NSApp.terminate(nil) })
+        items.append(PaletteItem(id: "quit", title: "Quit UltiNotch", symbol: "power") { NSApp.terminate(nil) })
         return items
     }
 
@@ -70,6 +71,7 @@ extension AppModel {
         case .mute: Task { await run("mute", of: MicModule.descriptor.id) }
         case .snapLeft: Task { await run("left", of: WindowSnapModule.descriptor.id) }
         case .snapRight: Task { await run("right", of: WindowSnapModule.descriptor.id) }
+        case .snapFull: Task { await run("full", of: WindowSnapModule.descriptor.id) }
         }
     }
 
@@ -79,7 +81,7 @@ extension AppModel {
         case .palette: true
         case .clipboard: enabled.contains(ClipboardModule.descriptor.id)
         case .mute: enabled.contains(MicModule.descriptor.id)
-        case .snapLeft, .snapRight: enabled.contains(WindowSnapModule.descriptor.id)
+        case .snapLeft, .snapRight, .snapFull: enabled.contains(WindowSnapModule.descriptor.id)
         }
     }
 }

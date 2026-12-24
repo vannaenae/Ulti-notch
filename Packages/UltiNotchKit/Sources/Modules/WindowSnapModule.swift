@@ -8,7 +8,7 @@ public final class WindowSnapModule: NotchModule {
     public static let descriptor = ModuleDescriptor(
         id: "app.ultinotch.snap",
         name: "Window Snap",
-        summary: "Drag a window to the notch and drop it on a layout: halves, thirds, quarters or full.",
+        summary: "Drag a window to the notch and drop it on a layout: halves, thirds, quarters or full. Shortcuts work in full screen too.",
         symbolName: "rectangle.split.2x1",
         surfaces: [.expanded],
         commands: [
@@ -45,7 +45,7 @@ public final class WindowSnapModule: NotchModule {
     }
 
     public func isDraggingWindow() -> Bool { service?.isDraggingWindow() ?? false }
-    public func dragEnded() { service?.reset() }
+    public func dragWillStart() { service?.reset() }
 
     public func snap(to frame: CGRect) { service?.snap(to: frame) }
 }

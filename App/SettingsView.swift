@@ -2,6 +2,7 @@ import Modules
 import NotchModuleKit
 import NotchShell
 import ServiceManagement
+import Services
 import SwiftUI
 
 /// A list on the left, one page each on the right, like System Settings.
@@ -26,11 +27,11 @@ struct SettingsView: View {
                 Section { row("about", "About", "info.circle.fill", .gray) }
             }
             .listStyle(.sidebar)
-            .frame(width: 230)
+            .frame(width: 250)
             Divider()
             detail.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 760, height: 560)
+        .frame(width: 780, height: 560)
     }
 
     private var feature: ModuleDescriptor? { model.descriptors.first { $0.id.rawValue == page } }
@@ -72,7 +73,7 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: $launchesAtLogin) { Explained(title: "Open at login", detail: "Start Ulti Notch when you sign in.") }
+                Toggle(isOn: $launchesAtLogin) { Explained(title: "Open at login", detail: "Start UltiNotch when you sign in.") }
                     .onChange(of: launchesAtLogin) { _, on in
                         do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch {}
                         launchesAtLogin = SMAppService.mainApp.status == .enabled
@@ -108,6 +109,13 @@ private struct AppearanceSettings: View {
                     Text("Glass").tag(IslandPreferences.Style.glass)
                 } label: { Explained(title: "Style", detail: "Glass melts from black at the camera into your desktop.") }
                 .pickerStyle(.segmented)
+                LabeledContent {
+                    HStack {
+                        Slider(value: $preferences.size, in: IslandPreferences.sizes, step: 0.05) { Text("Size") }
+                            .labelsHidden().frame(width: 160)
+                        Button("Reset") { preferences.size = 1 }.disabled(abs(preferences.size - 1) < 0.01)
+                    }
+                } label: { Explained(title: "Size when open", detail: "\(Int((preferences.size * 100).rounded()))%. Closed, it stays the size of the notch.") }
             }
             Section {
                 Picker(selection: $preferences.displays) {
@@ -142,7 +150,10 @@ private struct FeaturePage: View {
                         Button("Open System Settings") {
                             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(url) }
                         }
-                    } label: { Explained(title: "Waiting for permission", detail: "Switch on Ulti Notch under Accessibility.") }
+                    } label: { Explained(title: "Waiting for permission", detail: "Switch on UltiNotch under Accessibility.") }
+                    LabeledContent {
+                        Button("Ask Again") { HUDService.askForTrustAgain() }
+                    } label: { Explained(title: "Already switched on?", detail: "macOS can forget after an update. This removes the old entry and asks again.") }
                 } else if needsAccessibility, !model.isOn(feature.id) {
                     Text("macOS will ask you to allow Accessibility.").font(.caption).foregroundStyle(.secondary)
                 }
@@ -157,10 +168,11 @@ private struct AboutView: View {
     var body: some View {
         VStack(spacing: 10) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
-            Text("Ulti Notch").font(.title2.bold())
+            Text("UltiNotch").font(.title2.bold())
             Text("Version \(AppModel.version)").foregroundStyle(.secondary)
             Text("Free and open source.").foregroundStyle(.secondary)
             if let url = URL(string: "https://github.com/vannaenae/Ulti-notch") { Link("View on GitHub", destination: url) }
+            if let text = Bundle.main.object(forInfoDictionaryKey: "PrivacyPolicyURL") as? String, let url = URL(string: text) { Link("Privacy Policy", destination: url) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

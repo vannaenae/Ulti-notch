@@ -22,7 +22,7 @@ public final class DownloadService: ServiceLifecycle {
     private var sampling: Task<Void, Never>?
     private let folder: URL
 
-    public init(folder: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")) {
+    public init(folder: URL = FileActions.downloads) {
         self.folder = folder
     }
 

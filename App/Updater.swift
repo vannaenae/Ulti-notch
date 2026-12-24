@@ -1,4 +1,14 @@
 import Foundation
+#if APP_STORE
+
+/// The App Store updates this edition.
+@MainActor
+final class Updater {
+    let isAvailable = false
+    var checksAutomatically = false
+    func checkNow() {}
+}
+#else
 import Sparkle
 
 /// Automatic updates. Does nothing in builds without an update key (local and CI builds),
@@ -21,3 +31,4 @@ final class Updater {
 
     func checkNow() { controller?.checkForUpdates(nil) }
 }
+#endif

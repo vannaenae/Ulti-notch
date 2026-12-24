@@ -20,7 +20,7 @@ The "Droppy" column comes from your brief and public listings. It is not verifie
 
 ## Features
 
-| # | Feature | Droppy (per listings) | Ulti Notch: simpler how | First-time discovery |
+| # | Feature | Droppy (per listings) | UltiNotch: simpler how | First-time discovery |
 |---|---|---|---|---|
 | 1 | Island shell + non-notch fallback | Notch shelf; also menu bar, window or floating shelf on any Mac | One surface on every display, top centre. No choice of placement mode to make. | It's just there |
 | 2 | States and gestures | Hover opens the shelf; many feature-specific shortcuts | The fixed gesture table above, the same in every module. No per-module gestures. | Onboarding screen 2 shows hover, click and drag |

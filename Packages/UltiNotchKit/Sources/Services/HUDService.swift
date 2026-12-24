@@ -29,6 +29,17 @@ public final class HUDService: ServiceLifecycle {
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
     }
 
+    /// After an update macOS can keep showing UltiNotch as allowed while it isn't: the old entry
+    /// belongs to the old build. Removes that entry and asks afresh.
+    public static func askForTrustAgain() {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        process.arguments = ["reset", "Accessibility", id]
+        process.terminationHandler = { _ in Task { @MainActor in requestTrust() } }
+        do { try process.run() } catch { requestTrust() }
+    }
+
     public var isRunning: Bool { tap != nil }
 
     public func start() {
@@ -166,9 +177,14 @@ enum BuiltInDisplay {
     private typealias Get = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
     private typealias Set = @convention(c) (CGDirectDisplayID, Float) -> Int32
 
+    #if APP_STORE
+    private static let get: Get? = nil
+    private static let set: Set? = nil
+    #else
     private static let handle = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY)
     private static let get: Get? = handle.flatMap { dlsym($0, "DisplayServicesGetBrightness") }.map { unsafeBitCast($0, to: Get.self) }
     private static let set: Set? = handle.flatMap { dlsym($0, "DisplayServicesSetBrightness") }.map { unsafeBitCast($0, to: Set.self) }
+    #endif
 
     private static var display: CGDirectDisplayID? {
         var ids = [CGDirectDisplayID](repeating: 0, count: 16)

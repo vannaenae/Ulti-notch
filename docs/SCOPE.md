@@ -2,7 +2,7 @@
 
 ## The brief, restated
 
-Ulti Notch is a Dynamic Island for the Mac that matches Droppy feature for feature and beats it on intuitiveness. **Feature parity is the floor. Intuitiveness is the product.** A new user gets value within 30 seconds without opening Settings.
+UltiNotch is a Dynamic Island for the Mac that matches Droppy feature for feature and beats it on intuitiveness. **Feature parity is the floor. Intuitiveness is the product.** A new user gets value within 30 seconds without opening Settings.
 
 The 10 intuitiveness principles override feature requests:
 
@@ -46,14 +46,14 @@ Feature-by-feature plan and proposed cuts: [`PHASE1_PLAN.md`](PHASE1_PLAN.md). *
 | Dynamic Glass | Per the v2 brief: solid black at the notch, melting into glass below. Liquid Glass is Apple's native material on macOS 26+, with a fallback on 14 and 15. Solid style in Low Power Mode. |
 | Phase 1 plan | Approved as written, including moving queue reordering and synced lyrics to Phase 2 (delegated: "do whatever to get this across the bridge") |
 | Private APIs | Allowed, quarantined in `PlatformBridges`, runtime self-test, off switch, automatic fallback (delegated) |
-| Bundle ID | `io.github.vannaenae.UltiNotch` (delegated) |
+| Bundle ID | `io.github.vannaenae.UltiNotch` (delegated); App Store edition `com.soulspce.UltiNotch` |
 | Base branch | `main` created; work lands through pull requests |
 | Meeting helper | Phase 2: your own notes and agenda with a timer, window hidden from capture where macOS allows (RISKS R9) (delegated) |
 | Extensions | Called **modules**, first-party or third-party. We don't reuse Droppy's term "Droplets". |
 
 ## Assumptions
 
-1. **Not sandboxed, outside the App Store.** The feature set (event taps, Apple Events, window snapping, terminal) rules out the sandbox.
+1. **The direct download is not sandboxed.** Its feature set (event taps, Apple Events, window snapping, terminal) rules out the sandbox. A second edition with fewer features goes to the App Store: [`APP_STORE.md`](APP_STORE.md).
 2. **Apple silicon first**, macOS 14.6 minimum, built with the Xcode 26 SDK.
 3. **Droppy behaviour comes from public listings, reviews and your brief.** I haven't used it on a device. Each "how Droppy does it" line is marked accordingly. Installing Droppy and checking those lines is a cheap step before approving the plan.
 4. **No Droppy code, assets or wording is used.** It's a closed product, and its older open-source versions are not used either. Behaviour is studied, the code is original.

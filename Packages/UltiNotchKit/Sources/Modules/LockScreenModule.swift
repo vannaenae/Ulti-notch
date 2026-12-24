@@ -7,8 +7,8 @@ import Services
 public final class LockScreenModule: NotchModule {
     public static let descriptor = ModuleDescriptor(
         id: "app.ultinotch.lockscreen",
-        name: "Lock Screen Player (experimental)",
-        summary: "Shows what's playing on the lock screen. Uses an unofficial method that a macOS update could break.",
+        name: "Lock Screen Player",
+        summary: "Experimental. Shows what's playing on the lock screen. Uses an unofficial method that a macOS update could break.",
         symbolName: "lock.fill",
         surfaces: [.lockScreen],
         usesPrivateAPI: true

@@ -23,6 +23,20 @@ final class IslandPanel: NSPanel {
     /// Without this, AppKit pushes the window below the menu bar.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
+    /// Content that gets enlarged is drawn with this many times the pixels, or its text would blur.
+    var enlargement: CGFloat = 1 {
+        didSet {
+            guard enlargement != oldValue else { return }
+            func redraw(_ view: NSView) {
+                view.viewDidChangeBackingProperties()
+                view.subviews.forEach(redraw)
+            }
+            if let contentView { redraw(contentView) }
+        }
+    }
+
+    override var backingScaleFactor: CGFloat { super.backingScaleFactor * max(1, enlargement) }
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 }

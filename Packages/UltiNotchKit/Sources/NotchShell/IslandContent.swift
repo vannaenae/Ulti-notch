@@ -18,7 +18,7 @@ public final class IslandContent {
     public var dropActions: [DropAction] = []
     /// Set while window snapping is on. The first answers "is a window being dragged?".
     @ObservationIgnored public var isDraggingWindow: (@MainActor () -> Bool)?
-    @ObservationIgnored public var windowDragEnded: (@MainActor () -> Void)?
+    @ObservationIgnored public var windowDragWillStart: (@MainActor () -> Void)?
     @ObservationIgnored public var snapWindow: (@MainActor (CGRect) -> Void)?
     /// A module's own compact view for an activity, if it has one.
     @ObservationIgnored public var compactView: (@MainActor (LiveActivity, CompactSide) -> AnyView?)?

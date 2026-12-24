@@ -1,0 +1,65 @@
+name: App Store
+
+# Builds the App Store edition and sends it to App Store Connect, where it shows up under
+# TestFlight. It never submits for review: that stays a button for a person.
+#
+# Needs the secrets from scripts/setup-app-store.sh and the app record described in docs/APP_STORE.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. 1.0.0"
+        required: true
+      privacy_url:
+        description: "Address of the live privacy policy, starting https://"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  upload:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ inputs.version }}
+      PRIVACY_URL: ${{ inputs.privacy_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check what it needs
+        env:
+          HAS_KEY: ${{ secrets.APP_STORE_KEY_P8 != '' && secrets.APP_STORE_KEY_ID != '' && secrets.APP_STORE_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' }}
+        run: |
+          [ "$HAS_KEY" = true ] || { echo "::error::Run scripts/setup-app-store.sh on your Mac first"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Apple only takes versions like 1.0.0"; exit 1; }
+          [[ "$PRIVACY_URL" == https://* ]] || { echo "::error::The privacy policy address must start with https://"; exit 1; }
+          page="$(curl -fsSL -m 20 "$PRIVACY_URL")" || { echo "::error::The privacy policy didn't open"; exit 1; }
+          ! grep -q '<mark>' <<<"$page" || { echo "::error::The privacy policy still has blanks to fill in"; exit 1; }
+      - name: Archive
+        run: scripts/archive-app-store.sh "$VERSION" "$GITHUB_RUN_NUMBER" "$PRIVACY_URL"
+      # Apple signs with a certificate it keeps for the team, so there is none to export or renew.
+      - name: Sign and upload
+        env:
+          KEY_P8: ${{ secrets.APP_STORE_KEY_P8 }}
+          KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"; trap 'rm -f "$key"' EXIT
+          (umask 077; base64 -D <<<"$KEY_P8" > "$key")
+          options="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$options"
+          plutil -insert teamID -string "$TEAM_ID" "$options"
+          xcodebuild -exportArchive -archivePath build/UltiNotch.xcarchive -exportOptionsPlist "$options" -exportPath build/export \
+            -allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
