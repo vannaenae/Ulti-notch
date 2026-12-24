@@ -124,19 +124,12 @@ run -onboarded YES -island.size 0.85; ./drag move $C 6; sleep 1; shot small-hove
 echo "== the size slider"
 defaults delete $ID island.size 2>/dev/null
 run -onboarded YES -demoSettings YES -demoTab look; shot settings-look
-osascript -e 'tell application "System Events" to tell process "UltiNotch"
-  repeat with e in (entire contents of window 1)
-    if role of e is "AXSlider" then
-      repeat 4 times
-        perform action "AXIncrement" of e
-      end repeat
-      return value of e
-    end if
-  end repeat
-end tell'
-sleep 0.7; shot size-preview; sleep 2; shot size-settled
-echo "size: $(defaults read $ID island.size)"
-defaults read $ID island.size 2>/dev/null | grep -q '^1\.[1-5]' && echo "PASS size slider" || bad="$bad size-slider"
+./drag click $C 73; sleep 0.5 # the window's title, to bring it forward
+./drag drag $((C+170)) 180 $((C+200)) 180 $((C+229)) 180 2 & sleep 2.8; shot size-preview; wait $!; sleep 3; shot size-settled
+size=$(defaults read $ID island.size 2>/dev/null); echo "size: $size"
+grep -q '^1\.[1-4]' <<<"$size" && echo "PASS size slider" || bad="$bad size-slider"
+./drag click $((C+324)) 180; sleep 1; size=$(defaults read $ID island.size 2>/dev/null); echo "after Reset: $size"; shot size-reset
+[ "$size" = 1 ] && echo "PASS size reset" || bad="$bad size-reset"
 defaults delete $ID island.size 2>/dev/null; stop
 
 echo "== full screen"
