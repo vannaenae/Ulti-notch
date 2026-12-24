@@ -107,7 +107,7 @@ read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1)
 kill $helper; stop
 echo "== bigger: the same clicks land at 150%"
 rm -f files/photo*.jpg
-run -onboarded YES -island.size 1.5
+run -onboarded YES -island.size 1.5 -island.style glass
 ./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 ./drag move $C 6; sleep 1; shot big-hover; ./drag move $C 600; sleep 1
 ./drag drag $((X+200)) $((Y+150)) $C 24 $((C+81)) 113 1; sleep 1.5; shot big-convert

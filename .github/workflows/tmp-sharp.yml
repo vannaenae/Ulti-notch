@@ -1,0 +1,11 @@
+name: Sharpness trial
+on:
+  push:
+    branches: [claude/upbeat-hawking-vb6kqe]
+jobs:
+  trial:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: swiftc -swift-version 5 -o sharp scripts/tmp/sharp.swift; ./sharp; echo "IMG sharp $(base64 -i sharp.png | tr -d '\n')"

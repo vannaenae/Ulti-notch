@@ -60,6 +60,7 @@ final class IslandController {
         model = IslandModel(display: DisplayGeometry(screen), maxScale: IslandPreferences.sizes.upperBound)
         model.scale = preferences.size
         panel = IslandPanel(frame: model.windowFrame)
+        panel.enlargement = model.scale
 
         let hosting = NSHostingView(rootView: IslandView(
             model: model,
@@ -94,6 +95,7 @@ final class IslandController {
         machine.behavior.hoverIntentDelay = preferences.hoverDelay
         if model.scale != preferences.size {
             model.scale = preferences.size
+            panel.enlargement = model.scale
             previewSize()
         }
     }
