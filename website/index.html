@@ -1,18 +1,23 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>UltiNotch</title>
+<meta name="claude:search" content="The UltiNotch product website: a colourful one-page site for a Mac notch app, with a working notch at the top: it opens and closes, plays through songs, takes files, copies clips and runs a timer, and acts out each feature as you scroll. Its logo is a U with two eyes that follow the pointer. Also a landing page or marketing site.">
 <meta name="description" content="Music, files, meetings and window layouts, from the notch on your MacBook.">
-<meta property="og:title" content="UltiNotch"><meta property="og:description" content="Put your notch to work."><meta property="og:image" content="img/5-home.png">
-<link rel="icon" href="img/icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Onest:wght@700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body class="home">
+<meta property="og:title" content="UltiNotch"><meta property="og:description" content="Put your notch to work.">
+<link rel="icon" href="img/icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Onest:wght@700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body>
 
-<!-- The page has a notch of its own. It does in each scene what the app does. -->
-<div id="notch" aria-hidden="true"><div class="isl"><i class="eq"><b></b><b></b><b></b><b></b></i><span id="tick"></span></div></div>
+<!-- The page has a notch of its own. It works when you point at it, and acts out each scene as you scroll. -->
+<div id="notch"><div class="isl"><span id="tick" aria-hidden="true"></span>
+  <button class="shut" id="open" aria-expanded="false" aria-controls="live" aria-label="Open the notch"><i class="art"></i><i class="eq"><b></b><b></b><b></b><b></b></i><em id="left"></em></button>
+  <div id="live" role="region" aria-label="Try the notch" inert></div></div></div>
 
 <header class="hero" data-scene="hero">
-  <div class="bar"><b>UltiNotch</b><nav><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#download">Download</a></nav></div>
+  <div class="bar"><b><svg class="mark" aria-hidden="true" viewBox="100 100 824 824"><defs><linearGradient id="plate1" x2="0" y2="1"><stop stop-color="#1d1417"/><stop offset="1" stop-color="#0c0709"/></linearGradient><linearGradient id="hot1" x2="0" y2="1"><stop stop-color="#ff9a6b"/><stop offset="1" stop-color="#ff5a3c"/></linearGradient><clipPath id="shut1"><path d="M340 400H512V480H340Z"/></clipPath><clipPath id="up1"><path d="M512 359L684 340V480H512Z"/></clipPath></defs><path d="M292 100H732C868 100 924 156 924 292V732C924 868 868 924 732 924H292C156 924 100 868 100 732V292C100 156 156 100 292 100Z" fill="url(#plate1)"/><path d="M254 226H292Q322 226 322 256V441Q322 566 447 566H577Q702 566 702 441V256Q702 226 732 226H770Q818 226 818 274V637Q818 802 653 802H371Q206 802 206 637V274Q206 226 254 226Z" fill="url(#hot1)"/><g class="eyes"><g clip-path="url(#shut1)"><circle cx="428" cy="396" r="76" fill="#fff"/><circle class="pupil" cx="444" cy="409" r="38" fill="#170f12"/></g><g clip-path="url(#up1)"><circle cx="596" cy="396" r="76" fill="#fff"/><circle class="pupil" cx="612" cy="409" r="38" fill="#170f12"/></g></g></svg><span>UltiNotch</span></b><nav><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#download">Download</a></nav></div>
+  <p class="hint" id="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg><span class="mouse">Go on, point at it</span><span class="touch">Go on, tap it</span></p>
   <div class="pitch">
     <h1><span>Put your</span> <span>notch</span> <span>to work</span></h1>
     <p>Your music, files, next meeting and window layouts live around the camera on your MacBook. Point at it and it opens. Move away and it’s gone.</p>
-    <div class="cta"><a class="btn" href="https://github.com/vannaenae/Ulti-notch/releases">Download for Mac <small>Free preview</small></a>
+    <div class="cta"><a class="btn" href="https://github.com/vannaenae/Ulti-notch/releases/download/v0.3.0-preview.5/UltiNotch-v0.3.0-preview.5.dmg">Download for Mac <small>Free preview</small></a>
     <div class="tabs" id="tabs" role="group" aria-label="See the app"></div></div>
     <p class="fine">macOS 14.6 or later. Works on Macs and monitors without a notch too.</p>
   </div>
@@ -23,7 +28,7 @@
 <section class="ch music" data-scene="music"><div class="pin">
   <div class="words" aria-hidden="true"><p>Headlights on the water</p><p>Midnight drive, no destination</p><p>Every street a new conversation</p><p>Stay a while</p></div>
   <div class="wave" aria-hidden="true"></div>
-  <div class="say"><h2>Whatever’s playing, from any app</h2><p>It follows Apple Music, Spotify, or a video in your browser. Turn on lyrics and they move with the song.</p></div>
+  <div class="say"><h2>Whatever’s playing, from any app</h2><p>It follows Apple Music, Spotify, or a video in your browser. Skip, scrub or shuffle from the notch. Turn on lyrics and they move with the song.</p></div>
 </div></section>
 
 <section class="ch files" data-scene="files"><div class="pin">
@@ -54,8 +59,12 @@
   <div><h3>Camera mirror</h3><p>Check your hair before a call. The camera is only on while you’re looking.</p></div>
   <div><h3>Brightness</h3><p>Shown beside the notch, like volume, instead of a pop-up over your work.</p></div>
   <div><h3>Battery</h3><p>A quick note when you plug in, and a warning when you’re low.</p></div>
-  <div><h3>Claude usage</h3><p>How much of your 5-hour and weekly limits you’ve used, if you use Claude Code.</p></div>
-  <div><h3>Hides when it should</h3><p>Full-screen films, games and slides stay clear.</p></div>
+  <div><h3>Small in full screen</h3><p>It tucks into the black strip beside the camera, or hides if you prefer.</p></div>
+</div></div></section>
+
+<section class="band code"><div class="wrap"><h2>If you write code, it helps with that too</h2><div class="shots">
+  <figure><div><img src="img/L-palette.png" alt="The command palette, offering to open localhost:3000, tidy JSON and start a 25-minute focus" loading="lazy" width="1668" height="834"></div><figcaption><h3>Type what you want</h3><p>Press Option and Space. Open or stop a local server, tidy the JSON you copied, start a timer, move a window.</p></figcaption></figure>
+  <figure><div><img src="img/J-agents-ask.png" alt="Claude Code asking to run git push, with Deny and Allow buttons" loading="lazy" width="1668" height="834"></div><figcaption><h3>Answer your coding assistant</h3><p>See when Claude Code or Codex is working, done or waiting, and allow or deny from the notch. It can also show how much of your Claude Code limits you’ve used.</p></figcaption></figure>
 </div></div></section>
 
 <section class="band stay" id="privacy"><div class="wrap"><h2>It stays on your Mac</h2><div class="trust">
@@ -67,11 +76,13 @@
 <section class="band"><div class="wrap"><h2>Questions</h2><div class="faq">
   <details><summary>Does it work without a notch?</summary><p>Yes. On other Macs and external monitors you get a matching island at the top of the screen.</p></details>
   <details><summary>Will it slow my Mac down?</summary><p>In our tests it used about 0% of the processor and 15 MB of memory while music was playing.</p></details>
-  <details><summary>Why isn’t it in the App Store?</summary><p>App Store apps aren’t allowed to do some of what makes it useful, such as following music in any app. You download it here instead.</p></details>
-  <details><summary>Which permissions does it need?</summary><p>None to start. Accessibility is needed for window layouts and the volume display, Calendar for your events, and Camera for the mirror. Each one is optional.</p></details>
+  <details><summary>My Mac won’t open it. What now?</summary><p>That’s expected for this preview, because Apple hasn’t checked it yet. Open it once, then go to System Settings, Privacy &amp; Security, scroll down and click Open Anyway.</p></details>
+  <details><summary>How do I get new versions?</summary><p>From preview 4 on, the app offers them itself. You can also choose Check for Updates in its menu.</p></details>
+  <details><summary>Is it in the App Store?</summary><p>Not yet. Apple’s rules would leave out some of what makes it useful, such as window layouts and following music in any app. This download has everything.</p></details>
+  <details><summary>Which permissions does it need?</summary><p>None to start. Accessibility is needed for window layouts and the volume display, Calendar for your events, and Camera for the mirror. macOS also asks before it can control Spotify or Apple Music. Each one is optional.</p></details>
 </div></div></section>
 
-<section class="band get" id="download" data-scene="end"><div class="wrap"><h2>Give the notch a job</h2><a class="btn" href="https://github.com/vannaenae/Ulti-notch/releases">Download for Mac <small>Free preview</small></a><p class="fine">This is a preview, so expect the odd rough edge.</p></div></section>
+<section class="band get" id="download" data-scene="end"><div class="wrap"><svg class="mark" aria-hidden="true" viewBox="100 100 824 824"><defs><linearGradient id="plate2" x2="0" y2="1"><stop stop-color="#1d1417"/><stop offset="1" stop-color="#0c0709"/></linearGradient><linearGradient id="hot2" x2="0" y2="1"><stop stop-color="#ff9a6b"/><stop offset="1" stop-color="#ff5a3c"/></linearGradient><clipPath id="shut2"><path d="M340 400H512V480H340Z"/></clipPath><clipPath id="up2"><path d="M512 359L684 340V480H512Z"/></clipPath></defs><path d="M292 100H732C868 100 924 156 924 292V732C924 868 868 924 732 924H292C156 924 100 868 100 732V292C100 156 156 100 292 100Z" fill="url(#plate2)"/><path d="M254 226H292Q322 226 322 256V441Q322 566 447 566H577Q702 566 702 441V256Q702 226 732 226H770Q818 226 818 274V637Q818 802 653 802H371Q206 802 206 637V274Q206 226 254 226Z" fill="url(#hot2)"/><g class="eyes"><g clip-path="url(#shut2)"><circle cx="428" cy="396" r="76" fill="#fff"/><circle class="pupil" cx="444" cy="409" r="38" fill="#170f12"/></g><g clip-path="url(#up2)"><circle cx="596" cy="396" r="76" fill="#fff"/><circle class="pupil" cx="612" cy="409" r="38" fill="#170f12"/></g></g></svg><h2>Give the notch a job</h2><a class="btn" href="https://github.com/vannaenae/Ulti-notch/releases/download/v0.3.0-preview.5/UltiNotch-v0.3.0-preview.5.dmg">Download for Mac <small>Free preview</small></a><p class="fine">This is a preview, so expect the odd rough edge.</p></div></section>
 </main>
 <footer><span>© 2026 UltiNotch. Not affiliated with Apple.</span><nav><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="https://github.com/vannaenae/Ulti-notch/issues">Support</a></nav></footer>
 <script src="site.js"></script></body></html>
