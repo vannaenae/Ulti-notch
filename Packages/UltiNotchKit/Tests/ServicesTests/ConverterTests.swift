@@ -39,19 +39,20 @@ struct ConverterTests {
         let url = try folder().appendingPathComponent("Report.pdf")
         var box = CGRect(x: 0, y: 0, width: 400, height: 500)
         let context = try #require(CGContext(url as CFURL, mediaBox: &box, nil))
+        let crop = withUnsafeBytes(of: CGRect(x: 50, y: 50, width: 300, height: 400)) { Data($0) }
         for _ in 0..<pages {
-            context.beginPDFPage(nil)
+            context.beginPDFPage([kCGPDFContextCropBox as String: crop] as CFDictionary)
             context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
             context.fill(CGRect(x: 50, y: 350, width: 100, height: 100))
             context.endPDFPage()
         }
         context.closePDF()
-        let pdf = try #require(PDFDocument(url: url))
-        for i in 0..<pages {
-            pdf.page(at: i)?.setBounds(CGRect(x: 50, y: 50, width: 300, height: 400), for: .cropBox)
-            pdf.page(at: i)?.rotation = rotation
+        // Not PDFDocument.write(to:): with two tests saving a Report.pdf at once, one save failed and one test got the other's pages.
+        if rotation != 0 {
+            let pdf = try #require(PDFDocument(url: url))
+            for i in 0..<pages { pdf.page(at: i)?.rotation = rotation }
+            try #require(pdf.dataRepresentation()).write(to: url, options: .atomic)
         }
-        #expect(pdf.write(to: url))
         return url
     }
 
