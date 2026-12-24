@@ -241,7 +241,11 @@ public enum AgentHooks {
     }
 
     public static func isInstalled(in settings: Data?) -> Bool {
-        settings.map { String(decoding: $0, as: UTF8.self).replacingOccurrences(of: #"\/"#, with: "/").contains(address) } ?? false
+        // Only the hooks: an edited status line may still mention us after disconnecting.
+        guard let root = settings.flatMap({ try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any],
+              let hooks = root["hooks"] as? [String: Any],
+              let data = try? JSONSerialization.data(withJSONObject: hooks, options: .withoutEscapingSlashes) else { return false }
+        return String(decoding: data, as: UTF8.self).contains(address)
     }
 
     public static func adding(_ tool: AgentTool, to settings: Data?, socket: String) throws -> Data {
@@ -257,7 +261,7 @@ public enum AgentHooks {
             var line = root["statusLine"] as? [String: Any] ?? ["type": "command"]
             let theirs = line["command"] as? String
             // Anything we don't recognise stays as it is.
-            if theirs != nil || root["statusLine"] == nil {
+            if theirs.map({ !$0.contains(address) }) ?? (root["statusLine"] == nil) {
                 line["command"] = statusLine(theirs, socket: socket)
                 root["statusLine"] = line
             }
@@ -274,9 +278,10 @@ public enum AgentHooks {
             if let start = command.range(of: before), command.hasSuffix(after) {
                 line["command"] = String(command[start.upperBound...].dropLast(after.count))
                 root["statusLine"] = line
-            } else {
+            } else if command.hasPrefix("in=$(cat); "), command.hasSuffix("claude-usage >/dev/null 2>&1; true") {
                 root["statusLine"] = nil
             }
+            // Otherwise the user has edited it, so it's theirs to keep.
         }
         guard let hooks = root["hooks"] else { return root }
         guard let events = hooks as? [String: Any] else { throw NotReadable() }

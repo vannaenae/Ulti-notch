@@ -99,6 +99,21 @@ struct DeveloperToolsTests {
         #expect(AgentHooks.areSwitchedOff(in: Data(#"{"disableAllHooks":true}"#.utf8)) && !AgentHooks.areSwitchedOff(in: mine))
     }
 
+    @Test func editedStatusLineStaysTheirs() throws {
+        let added = try AgentHooks.adding(.claude, to: nil, socket: "/tmp/a.sock")
+        var root = try #require(try JSONSerialization.jsonObject(with: added) as? [String: Any])
+        var line = try #require(root["statusLine"] as? [String: Any])
+        line["command"] = try #require(line["command"] as? String) + "; ~/line.sh"
+        root["statusLine"] = line
+        let edited = try JSONSerialization.data(withJSONObject: root)
+        let left = try AgentHooks.removing(from: edited)
+        #expect(try JSONSerialization.jsonObject(with: left) as? NSDictionary == ["statusLine": line] as NSDictionary)
+        #expect(!AgentHooks.isInstalled(in: left))
+        // Connecting again doesn't wrap it a second time.
+        let again = try JSONSerialization.jsonObject(with: AgentHooks.adding(.claude, to: left, socket: "/tmp/a.sock")) as? [String: Any]
+        #expect(again?["statusLine"] as? NSDictionary == line as NSDictionary)
+    }
+
     @Test func readsClaudeUsage() throws {
         func usage(_ session: Int, _ sessionReset: Int, week: Int = 41) throws -> ClaudeUsage {
             try #require(ClaudeUsage(statusLine: Data(#"{"rate_limits":{"five_hour":{"used_percentage":\#(session),"resets_at":\#(sessionReset)},"seven_day":{"used_percentage":\#(week).5,"resets_at":900000}}}"#.utf8)))

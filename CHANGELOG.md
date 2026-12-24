@@ -14,6 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Fixed
 - Settings: "Volume & Brightness" and "Lock Screen Player" were cut short in the sidebar.
+- AI Coding: disconnecting Claude Code deleted a status line you had edited after connecting. It now leaves it alone.
 
 ## [0.3.0-preview.5] - 2026-12-24
 
