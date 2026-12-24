@@ -1,6 +1,6 @@
 # UltiNotch: Architecture
 
-Status: **Draft for review, updated for the v2 brief** (Droppy parity, intuitiveness first; plan in `PHASE1_PLAN.md`). Nothing past `NotchCore` is built yet. Items marked **[Decision]** are proposals awaiting sign-off (see `docs/SCOPE.md`, open questions).
+Status: **Draft for review, updated for the v2 brief** (Droppy parity, intuitiveness first; plan in `PHASE1_PLAN.md`). The app is built and shipping previews; this is the original design, so check the code where they differ. Items marked **[Decision]** are proposals awaiting sign-off (see `docs/SCOPE.md`, open questions).
 
 ---
 
@@ -330,7 +330,7 @@ Repo secrets needed (you add them; they never appear in code or logs):
 
 - `DEVELOPER_ID_P12`, `DEVELOPER_ID_P12_PASSWORD`
 - `NOTARY_KEY_P8`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID`
-- `SPARKLE_ED_PRIVATE_KEY`
+- `SPARKLE_PRIVATE_KEY`
 
 ### Why the Apple Developer Program still matters for a free app
 
@@ -436,7 +436,7 @@ Each module is its own SwiftPM target. That gives four things:
 | D5 | Private APIs only in `PlatformBridges`, dlopen + runtime probe + kill switch | Proposed — Q1 |
 | D6 | Plugins out of process; activities are declarative data | Adopted for protocol design; tech choice in Phase 4 |
 | D7 | Swift Testing for new tests | Adopted |
-| D8 | Free app; distributed via GitHub Releases; Sparkle feed at `releases/latest/download/appcast.xml` | Decided (owner) |
+| D8 | Free app; distributed via GitHub Releases; Sparkle feed at `releases/download/updates/appcast.xml` | Decided (owner) |
 | D9 | Bundle ID `io.github.vannaenae.UltiNotch` (standard reverse-DNS for a GitHub-hosted project without its own domain) | Proposed — confirm before first signed build |
 | D10 | Release automation via tagged GitHub Actions workflow; Homebrew tap | Proposed |
 | D11 | Open source, MIT | Decided (owner) |

@@ -27,11 +27,11 @@ struct SettingsView: View {
                 Section { row("about", "About", "info.circle.fill", .gray) }
             }
             .listStyle(.sidebar)
-            .frame(width: 230)
+            .frame(width: 250)
             Divider()
             detail.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 760, height: 560)
+        .frame(width: 780, height: 560)
     }
 
     private var feature: ModuleDescriptor? { model.descriptors.first { $0.id.rawValue == page } }

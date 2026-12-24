@@ -6,7 +6,7 @@ Free, open source (MIT) macOS app that turns the MacBook notch into a Dynamic Is
 
 ## Download
 
-Free. Download the DMG from the [Releases page](https://github.com/vannaenae/Ulti-notch/releases), open it and drag UltiNotch to Applications.
+Free, from [the website](https://vannaenae.github.io/Ulti-notch/) or the [Releases page](https://github.com/vannaenae/Ulti-notch/releases). Open the DMG and drag UltiNotch to Applications.
 
 Preview builds are not notarised yet. The first time you open the app, macOS will block it: go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
@@ -18,12 +18,12 @@ xcodegen generate
 open UltiNotch.xcodeproj
 ```
 
-**What works:** system-wide Now Playing with artwork and scrubbing, volume and brightness HUD, calendar with meeting countdown, file tray, clipboard history, timer, camera mirror, battery, window snapping (drag to the notch, or ⌃⌥← ⌃⌥→ ⌃⌥↩, full-screen windows included), Claude Code and Codex status with approvals, and Claude plan usage.
+**What works:** system-wide Now Playing with artwork and scrubbing, volume and brightness HUD, calendar with meeting countdown, synced lyrics, file tray with convert and compress, clipboard history, command palette (⌥Space), timer, camera mirror, battery, window snapping (drag to the notch, or ⌃⌥← ⌃⌥→ ⌃⌥↩, full-screen windows included), Claude Code and Codex status with approvals, and Claude plan usage.
 
 | Doc | What it covers |
 |---|---|
 | [`docs/SCOPE.md`](docs/SCOPE.md) | Scope, assumptions, open questions |
-| [`docs/PHASE1_PLAN.md`](docs/PHASE1_PLAN.md) | Phase 1 features: Droppy parity, simpler (awaiting approval) |
+| [`docs/PHASE1_PLAN.md`](docs/PHASE1_PLAN.md) | Phase 1 features: Droppy parity, simpler  |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Architecture, module protocol, folder structure |
 | [`docs/APP_STORE.md`](docs/APP_STORE.md) | The App Store edition and how to upload it |
 | [`docs/RISKS.md`](docs/RISKS.md) | Technical risk research (Now Playing, HUD, windows, glass, permissions) |

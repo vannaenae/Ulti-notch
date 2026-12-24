@@ -84,7 +84,7 @@ private struct ConnectStep: View {
                     }
                 }
                 if !Edition.isAppStore {
-                    row("quote.bubble.fill", .pink, "Lyrics", "For Spotify, Apple Music and others. Sends the song's name to lrclib.net.") {
+                    row("quote.bubble.fill", .pink, "Lyrics", "For Spotify, Apple Music and others. Sends the song's title, artist, album and length to lrclib.net.") {
                         Toggle("Lyrics", isOn: $lyrics)
                     }
                     row("speaker.wave.2.fill", .blue, "Volume, brightness and window snapping", "macOS will ask you to allow Accessibility.") {
