@@ -105,6 +105,39 @@ read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1); echo "from the palet
 read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1)
 [ $((X3 - C)) -le 2 ] && [ $((C - X3)) -le 2 ] && echo "PASS snap shortcut" || bad="$bad snap-shortcut"
 kill $helper; stop
+echo "== bigger: the same clicks land at 150%"
+rm -f files/photo*.jpg
+run -onboarded YES -island.size 1.5
+./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
+./drag move $C 6; sleep 1; shot big-hover; ./drag move $C 600; sleep 1
+./drag drag $((X+200)) $((Y+150)) $C 24 $((C+81)) 113 1; sleep 1.5; shot big-convert
+./drag click $((C-192)) 168; sleep 2; [ -s files/photo.jpg ] && echo "PASS bigger convert" || bad="$bad big-convert"
+./drag move $C 600; sleep 1
+printf 'first copy' | pbcopy; sleep 1.2; printf 'second copy' | pbcopy; sleep 1.2
+./drag press 9 control-option; sleep 1; shot big-clipboard
+./drag click $((C-75)) 135; sleep 0.8; [ "$(pbpaste)" = "first copy" ] && echo "PASS bigger clipboard" || bad="$bad big-clipboard"
+./drag press 53 none; sleep 1; ./drag move $C 600; sleep 1
+./drag press 49 option; sleep 1; ./drag type "tidy"; sleep 0.7; shot big-palette; ./drag press 53 none; sleep 1
+kill $helper; stop
+run -onboarded YES -island.size 0.85; ./drag move $C 6; sleep 1; shot small-hover; ./drag move $C 600; stop
+
+echo "== the size slider"
+defaults delete $ID island.size 2>/dev/null
+run -onboarded YES -demoSettings YES -demoTab look; shot settings-look
+osascript -e 'tell application "System Events" to tell process "UltiNotch"
+  repeat with e in (entire contents of window 1)
+    if role of e is "AXSlider" then
+      repeat 4 times
+        perform action "AXIncrement" of e
+      end repeat
+      return value of e
+    end if
+  end repeat
+end tell'
+sleep 0.7; shot size-preview; sleep 2; shot size-settled
+echo "size: $(defaults read $ID island.size)"
+defaults read $ID island.size 2>/dev/null | grep -q '^1\.[1-5]' && echo "PASS size slider" || bad="$bad size-slider"
+defaults delete $ID island.size 2>/dev/null; stop
 
 echo "== full screen"
 run -onboarded YES -module.app.ultinotch.snap.enabled YES; ./drag full > full.log & full=$!; sleep 5; shot fullscreen; tail -1 full.log

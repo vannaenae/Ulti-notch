@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- Size when open: make the open notch smaller or bigger, from 85% to 150%, in Settings → Appearance. Closed, it stays the size of the notch.
 - App Store edition: a second, sandboxed build without private API, and a workflow that uploads it to App Store Connect (`docs/APP_STORE.md`).
 - Shuffle button for Spotify and Music. macOS asks once for permission to control the player.
 - Claude usage: how much of your 5-hour and weekly limits is used, and when they reset, on the AI Coding page. Press Connect or Show Claude usage once. Needs Claude Code in a terminal and a Pro or Max plan. No password or token: Claude Code reports it through its status line, and your own status line keeps working.

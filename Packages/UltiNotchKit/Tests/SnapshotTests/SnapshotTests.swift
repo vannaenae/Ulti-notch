@@ -43,7 +43,7 @@ struct SnapshotTests {
 
     private func snapshot(_ name: String, state: IslandState, activity: ActivityContent? = nil, page: ModulePage? = nil,
                           attention: Bool = false, overlay: IslandModel.Overlay = .none, showsLyrics: Bool = false, compact: MediaModule? = nil, style: IslandPreferences.Style = .black,
-                          on other: DisplayGeometry? = nil, isSlim: Bool = false) async throws {
+                          on other: DisplayGeometry? = nil, isSlim: Bool = false, size: Double = 1) async throws {
         let content = IslandContent()
         content.dropActions = [("Tray", "tray.and.arrow.down.fill"), ("AirDrop", "airplayaudio"), ("Convert", "arrow.triangle.2.circlepath"), ("Compress", "doc.zipper")]
             .map { DropAction(id: $0.0, title: $0.0, symbol: $0.1) { _ in } }
@@ -76,6 +76,7 @@ struct SnapshotTests {
         preferences.style = style
         let model = IslandModel(display: other ?? display)
         model.isSlim = isSlim
+        model.scale = size
         model.state = state
         model.isAttention = attention
         model.overlay = overlay
@@ -150,6 +151,41 @@ struct SnapshotTests {
         model.isSlim = true
         let closed = model.islandFrame(for: IslandContent())
         #expect(closed.maxY == display.frame.maxY && closed.height < display.safeAreaTop - 3)
+    }
+
+    @Test func openSizes() async throws {
+        let sizes = IslandPreferences.sizes
+        let plain = DisplayGeometry(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), menuBarHeight: 24)
+        try await snapshot("S-smallest", state: .expanded, size: sizes.lowerBound)
+        try await snapshot("S-biggest", state: .expanded, size: sizes.upperBound)
+        try await snapshot("S-biggest-panel", state: .panel, size: sizes.upperBound)
+        try await snapshot("S-biggest-no-notch", state: .expanded, on: plain, size: sizes.upperBound)
+        try await snapshot("S-biggest-drop", state: .expanded, overlay: .drop, size: sizes.upperBound)
+        try await snapshot("S-biggest-snap", state: .expanded, overlay: .snap, size: sizes.upperBound)
+        try await snapshot("S-biggest-palette", state: .expanded, overlay: .palette, size: sizes.upperBound)
+    }
+
+    @Test func openSizeIsRememberedAndKeptInRange() throws {
+        let defaults = try #require(UserDefaults(suiteName: "size-\(UUID().uuidString)"))
+        #expect(IslandPreferences(defaults: defaults).size == 1)
+        IslandPreferences(defaults: defaults).size = 1.25
+        #expect(IslandPreferences(defaults: defaults).size == 1.25)
+        defaults.set(9.0, forKey: "island.size")
+        #expect(IslandPreferences(defaults: defaults).size == IslandPreferences.sizes.upperBound)
+    }
+
+    /// The controller tests the mouse against these, so they have to match what's drawn.
+    @Test func snapPicturesMatchTheMouseAtEverySize() {
+        let model = IslandModel(display: display)
+        model.state = .expanded
+        for scale in [0.85, 1, 1.5] {
+            model.scale = scale
+            let size = model.islandFrame(for: IslandContent()).size
+            let area = model.snapArea(islandSize: size)
+            #expect(abs(area.minY * scale - model.headerHeight) < 0.001)
+            #expect(abs(area.maxX * scale - size.width) < 0.001 && abs(area.maxY * scale - size.height) < 0.001)
+            #expect(area.contains(SnapPicker.tileFrame(0, in: area)) && area.contains(SnapPicker.tileFrame(SnapLayout.all.count - 1, in: area)))
+        }
     }
 
     @Test func levels() async throws {

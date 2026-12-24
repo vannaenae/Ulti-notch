@@ -85,6 +85,27 @@ struct NotchGeometryTests {
         }
     }
 
+    @Test func openSizeCanBeChanged() {
+        let normal = IslandLayout()
+        #expect(normal.scaled(by: 1, header: 32) == normal)
+        for display in [notched, external] {
+            for scale in [0.85, 1.5] {
+                let layout = normal.scaled(by: scale, header: 32)
+                for state in [IslandState.hidden, .collapsed, .peek] {
+                    #expect(NotchGeometry.islandFrame(for: state, on: display, layout: layout) == NotchGeometry.islandFrame(for: state, on: display), "closed never changes")
+                }
+                for state in [IslandState.expanded, .panel] {
+                    let before = NotchGeometry.islandFrame(for: state, on: display)
+                    let after = NotchGeometry.islandFrame(for: state, on: display, layout: layout)
+                    #expect(after.maxY == before.maxY && after.midX == before.midX, "grows from the notch")
+                    #expect(abs(after.width - before.width * scale) < 0.001)
+                    #expect(abs(after.height - 32 - (before.height - 32) * scale) < 0.001, "the header keeps the camera's height")
+                    #expect(NotchGeometry.windowFrame(on: display, layout: layout).contains(after))
+                }
+            }
+        }
+    }
+
     @Test func externalDisplayUsesItsOwnOrigin() {
         let frame = NotchGeometry.islandFrame(for: .expanded, on: external)
         #expect(frame.minX > external.frame.minX)

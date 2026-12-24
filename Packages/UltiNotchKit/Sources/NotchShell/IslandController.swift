@@ -47,6 +47,7 @@ final class IslandController {
     private var isFileDragNear = false
     private var isDropTargeted = false
     private var announced: LiveActivity?
+    private var sizePreview: Task<Void, Never>?
     private var isPaletteOpen: Bool { model.overlay == .palette && machine.state.isOpen }
     /// The island came out over a full-screen app for the palette and should hide again after.
     private let onClosed: () -> Void
@@ -56,7 +57,8 @@ final class IslandController {
         displayID = screen.displayID
         self.content = content
         self.preferences = preferences
-        model = IslandModel(display: DisplayGeometry(screen))
+        model = IslandModel(display: DisplayGeometry(screen), maxScale: IslandPreferences.sizes.upperBound)
+        model.scale = preferences.size
         panel = IslandPanel(frame: model.windowFrame)
 
         let hosting = NSHostingView(rootView: IslandView(
@@ -90,6 +92,23 @@ final class IslandController {
     func preferencesChanged() {
         machine.behavior.expandsOnHover = preferences.expandsOnHover
         machine.behavior.hoverIntentDelay = preferences.hoverDelay
+        if model.scale != preferences.size {
+            model.scale = preferences.size
+            previewSize()
+        }
+    }
+
+    /// Opens while the size is being changed, so there's something to look at.
+    private func previewSize() {
+        guard !machine.isSuppressed, sizePreview != nil || !machine.state.isOpen else { return }
+        if !machine.state.isOpen { show() }
+        sizePreview?.cancel()
+        sizePreview = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled, let self else { return }
+            sizePreview = nil
+            if !isInside, !isPaletteOpen, !machine.isDragging { send(.escapePressed) }
+        }
     }
 
     func resolutionChanged() {
@@ -153,6 +172,7 @@ final class IslandController {
         monitors = []
         timers.values.forEach { $0.cancel() }
         timers = [:]
+        sizePreview?.cancel()
         snapPreview.hide()
         panel.orderOut(nil)
     }
@@ -303,7 +323,7 @@ final class IslandController {
             model.overlay = .snap
             send(.dragEntered)
         }
-        let point = CGPoint(x: mouse.x - frame.minX, y: frame.maxY - mouse.y)
+        let point = CGPoint(x: (mouse.x - frame.minX) / model.scale, y: (frame.maxY - mouse.y) / model.scale)
         let area = model.snapArea(islandSize: frame.size)
         let zone = SnapPicker.zone(at: point, in: area)
         model.snapZone = zone
