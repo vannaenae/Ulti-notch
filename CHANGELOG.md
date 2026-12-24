@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- Convert PDFs to JPG or PNG (several pages go in a folder), and Word, RTF, OpenDocument, text and Markdown files and photos to PDF. When a file can't be converted, the tray says why.
 - Size when open: make the open notch smaller or bigger, from 85% to 150%, in Settings → Appearance. Closed, it stays the size of the notch.
 - App Store edition: a second, sandboxed build without private API, and a workflow that uploads it to App Store Connect (`docs/APP_STORE.md`).
 - Shuffle button for Spotify and Music. macOS asks once for permission to control the player.

@@ -41,12 +41,24 @@ read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 [ -s ~/Downloads/store-photo.jpg ] && echo "PASS convert" || bad="$bad convert"
 ./drag drag $((X+200)) $((Y+150)) $C 24 $((C+163)) 85 1; sleep 3; shot compress; ./drag move $C 600; sleep 1
 unzip -Z1 ~/Downloads/store-photo.png.zip | grep -qx store-photo.png && echo "PASS compress" || bad="$bad compress"
+echo "== a PDF and a Word document"
+kill $helper; rm -f ~/Downloads/store-page* ~/Downloads/store-letter*
+sips -s format pdf files/store-photo.png --out files/store-page.pdf >/dev/null
+printf 'Dear Sam,\n\nThis came from a Word document.' > letter.txt; textutil -convert docx letter.txt -output files/store-letter.docx
+for pair in store-page.pdf:store-page.jpg store-letter.docx:store-letter.pdf; do
+  ./drag window "$PWD/files/${pair%:*}" > window.log 2>&1 & helper=$!; sleep 3
+  read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
+  ./drag drag $((X+200)) $((Y+150)) $C 24 $((C+54)) 85 1; sleep 1.5; shot "convert-${pair%:*}"
+  ./drag click $((C-128)) 122; sleep 3; ./drag move $C 600; sleep 1
+  [ -s ~/Downloads/"${pair#*:}" ] && echo "PASS convert ${pair%:*}" || bad="$bad convert-${pair%:*}"
+  kill $helper
+done
 ls -l ~/Downloads
 stop
 # Quit and opened again: only a bookmark still opens the original.
 run -onboarded YES; ./drag move $C 6; sleep 1.5
 ./drag press 19 control-option; sleep 1.5; shot tray-after-relaunch
 defaults read ~/Library/Containers/com.soulspce.UltiNotch/Data/Library/Preferences/com.soulspce.UltiNotch shelf.items
-kill $helper; stop
+stop
 log show --last 5m --style compact --predicate 'process == "kernel" AND eventMessage CONTAINS "Sandbox: UltiNotch"' 2>/dev/null | sed 's/.*Sandbox: //' | sort | uniq -c | sort -rn | head -30
 [ -z "$bad" ] || fail "FAIL:$bad"
