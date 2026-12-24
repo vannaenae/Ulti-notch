@@ -25,8 +25,7 @@ echo "=== right-click b.jpg"; touch start2; sleep 1
 defaults delete "$ID" shelf.items 2>/dev/null; defaults delete "$ID" shelf.bookmarks 2>/dev/null
 "$BIN" -onboarded YES & pid=$!; sleep 5
 ./drag drag 300 500 $C 24 $((C-163)) 85 1; sleep 2; shot tray
-./drag rclick $((C-177)) 75; sleep 1; ./drag move $((C-120)) 160; sleep 1.5; shot menu
-./drag type "Convert"; sleep 0.5; ./drag press 124 none; sleep 0.7; shot submenu; ./drag press 36 none; sleep 3; shot after-menu
+./drag rclick $((C-177)) 75; sleep 1; ./drag click $((C-128)) 157; sleep 1; shot submenu; ./drag click $((C+20)) 157; sleep 3; shot after-menu
 find $D ~/Downloads -newer start2 -type f | grep -v DS_Store
 kill $pid
 log show --last 4m --style compact --predicate 'eventMessage CONTAINS "UltiNotch" AND (eventMessage CONTAINS "Sandbox" OR subsystem == "com.apple.TCC")' 2>/dev/null | grep -i "deny\|denied\|prompt" | cut -c1-260 | sort -u | head -20

@@ -48,6 +48,9 @@ final class IslandController {
     private var isDropTargeted = false
     private var announced: LiveActivity?
     private var sizePreview: Task<Void, Never>?
+    private var menuObservers: [any NSObjectProtocol] = []
+    /// A right-click menu reaches below the island, which must stay put while it's used.
+    private var isMenuOpen = false
     private var isPaletteOpen: Bool { model.overlay == .palette && machine.state.isOpen }
     /// The island came out over a full-screen app for the palette and should hide again after.
     private let onClosed: () -> Void
@@ -172,6 +175,8 @@ final class IslandController {
     func close() {
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
+        menuObservers.forEach(NotificationCenter.default.removeObserver)
+        menuObservers = []
         timers.values.forEach { $0.cancel() }
         timers = [:]
         sizePreview?.cancel()
@@ -274,9 +279,19 @@ final class IslandController {
             return event
         }
         if let local { monitors.append(local) }
+
+        menuObservers = [(NSMenu.didBeginTrackingNotification, true), (NSMenu.didEndTrackingNotification, false)].map { name, isOpen in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.isMenuOpen = isOpen
+                    if !isOpen { self?.pointerMoved() }
+                }
+            }
+        }
     }
 
     private func pointerMoved() {
+        guard !isMenuOpen else { return }
         // Reaches past the top edge so slamming the pointer into the notch counts.
         var area = model.islandFrame(for: content).insetBy(dx: -4, dy: -4)
         area.size.height += 10

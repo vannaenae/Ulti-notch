@@ -58,6 +58,10 @@ stop
 # Quit and opened again: only a bookmark still opens the original.
 run -onboarded YES; ./drag move $C 6; sleep 1.5
 ./drag press 19 control-option; sleep 1.5; shot tray-after-relaunch
+# The first file is the PNG: Convert to, then JPG.
+./drag rclick $((C-177)) 75; sleep 1; ./drag click $((C-128)) 157; sleep 1; shot tray-menu
+./drag click $((C+20)) 157; sleep 3; shot tray-menu-converted; ./drag move $C 600
+[ -s ~/Downloads/"store-photo 2.jpg" ] && echo "PASS convert from the menu" || bad="$bad menu-convert"
 defaults read ~/Library/Containers/com.soulspce.UltiNotch/Data/Library/Preferences/com.soulspce.UltiNotch shelf.items
 stop
 log show --last 5m --style compact --predicate 'process == "kernel" AND eventMessage CONTAINS "Sandbox: UltiNotch"' 2>/dev/null | sed 's/.*Sandbox: //' | sort | uniq -c | sort -rn | head -30

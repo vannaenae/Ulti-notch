@@ -15,6 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Automatic updates no longer wait for an Apple certificate, only for an update key (`scripts/setup-updates.sh`).
 
 ### Changed
+- The notch stays open while you use a right-click menu in it.
 - The app is called UltiNotch, one word.
 - New logo, in the Dock and the menu bar.
 - AI Coding lists a Claude Code session as soon as it opens, not after its first message.
