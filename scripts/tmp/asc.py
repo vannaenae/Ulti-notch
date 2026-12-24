@@ -1,4 +1,4 @@
-# Read-only look at App Store Connect. The log is public: prints states and whether fields are filled, no personal details.
+# Chooses build 3, fills in the review notes and turns sign-in off. Never submits. The log is public: prints states and whether fields are filled, no personal details.
 import base64, json, os, time, urllib.error, urllib.request, jwt
 now = int(time.time())
 token = jwt.encode({"iss": os.environ["ISSUER_ID"], "iat": now, "exp": now + 600, "aud": "appstoreconnect-v1"},
@@ -10,6 +10,22 @@ def get(path):
 def data(path): return get(path)["data"] or []
 def filled(a, keys): return {k: bool(a.get(k)) if not isinstance(a.get(k), bool) else a[k] for k in keys}
 A = "6850917750"; app = data(f"/v1/apps/{A}"); a = app["attributes"]
+def patch(path, body):
+    req = urllib.request.Request("https://api.appstoreconnect.apple.com" + path, json.dumps({"data": body}).encode(),
+        {"Authorization": "Bearer " + token, "Content-Type": "application/json"}, method="PATCH")
+    try: print("CHANGED", path.split("/")[2], urllib.request.urlopen(req, timeout=30).status)
+    except urllib.error.HTTPError as e: print("REFUSED", path.split("/")[2], e.code, [(x.get("code"), x.get("detail")) for x in json.load(e).get("errors", [])])
+[v] = [v for v in data(f"/v1/apps/{A}/appStoreVersions") if v["attributes"]["platform"] == "MAC_OS" and v["attributes"]["versionString"] == "1.0.0"]
+assert a["bundleId"] == "com.soulspce.UltiNotch" and v["attributes"]["appStoreState"] == "PREPARE_FOR_SUBMISSION"
+[b3] = [b for b in data(f"/v1/builds?filter[app]={A}&limit=20") if b["attributes"]["version"] == "3"]
+patch(f"/v1/appStoreVersions/{v['id']}/relationships/build", {"type": "builds", "id": b3["id"]})
+r = data(f"/v1/appStoreVersions/{v['id']}/appStoreReviewDetail")
+if r: patch(f"/v1/appStoreReviewDetails/{r['id']}", {"type": "appStoreReviewDetails", "id": r["id"], "attributes": {"notes": open("scripts/tmp/notes.txt").read(), "demoAccountRequired": False}})
+else: print("REFUSED no review details yet")
+for l in data(f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations"):
+    t = l["attributes"]; print("TEXT description as agreed:", (t["description"] or "").strip() == open("scripts/tmp/description.txt").read().strip(), "| keywords:", t["keywords"], "|", t["supportUrl"], "|", t["marketingUrl"])
+    for s in data(f"/v1/appStoreVersionLocalizations/{l['id']}/appScreenshotSets"):
+        print("SHOTS", [x["attributes"]["fileName"] for x in data(f"/v1/appScreenshotSets/{s['id']}/appScreenshots")])
 print("APP", a["bundleId"], "content rights:", a.get("contentRightsDeclaration"))
 for b in data(f"/v1/builds?filter[app]={A}&sort=-uploadedDate&limit=5"):
     d = data(f"/v1/builds/{b['id']}/buildBetaDetail")

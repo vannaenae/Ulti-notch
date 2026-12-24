@@ -1,0 +1,11 @@
+UltiNotch has no Dock icon. It lives at the notch, or the top centre of screens without one, and has a menu bar icon. No account is needed. Point at the top centre of the screen to open it.
+
+Now Playing: play a song in Apple Music or Spotify. Press a button in the notch and allow the macOS question.
+File tray: drag any file from Finder to the top centre of the screen.
+
+Entitlements:
+- Apple events to com.apple.Music (scripting-targets) and com.spotify.client (temporary exception): play, pause, skip, seek, shuffle, artwork and position, for the song the user is playing. Spotify declares no scripting access groups, so scripting-targets can't be used for it. No other app is contacted.
+- Downloads folder: shows download progress when that feature is on, and saves files the user converts or compresses.
+- User-selected files and bookmarks: keeps files the user drops in the tray available after a relaunch.
+- Calendar and camera: asked for only when the user opens those features. Nothing is recorded or sent.
+- Outgoing network: Spotify artwork.
