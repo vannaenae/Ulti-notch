@@ -141,7 +141,8 @@ final class IslandController {
     }
 
     private func setSuppressed(_ suppressed: Bool) {
-        guard suppressed != machine.isSuppressed else { return }
+        // Opened by the user over a full-screen app: hide once it's closed, when this is checked again.
+        guard suppressed != machine.isSuppressed, !(suppressed && machine.state.isOpen) else { return }
         if suppressed {
             isInside = false
             panel.ignoresMouseEvents = true
@@ -322,7 +323,7 @@ final class IslandController {
 
     /// Opens the tray as a dragged file nears the notch, before it's over our window.
     private func fileDragMoved() {
-        guard content.onFileDrop != nil else { return }
+        guard content.onFileDrop != nil, !machine.isSuppressed else { return }
         let pasteboard = NSPasteboard(name: .drag)
         guard pasteboard.changeCount != dragBaseline, pasteboard.types?.contains(.fileURL) == true else { return }
         let near = model.islandFrame(for: content).insetBy(dx: -90, dy: -70).contains(NSEvent.mouseLocation)

@@ -95,7 +95,12 @@ public final class AgentsModule: NotchModule {
             guard let self else { return }
             asking = nil
             plan = answer
-            if case .limits(let new) = answer { save(usage?.merged(with: new) ?? new) }
+            switch answer {
+            // Straight from the source, so it replaces what was there, even with a lower number.
+            case .limits(let new): save(new)
+            case .noLimits: save(nil)
+            case .noAnswer, .noProgram: break
+            }
         }
     }
 
@@ -109,9 +114,9 @@ public final class AgentsModule: NotchModule {
         NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
     }
 
-    private func save(_ new: ClaudeUsage) {
+    private func save(_ new: ClaudeUsage?) {
         usage = new
-        UserDefaults.standard.set(try? JSONEncoder().encode(new), forKey: Self.usageKey)
+        UserDefaults.standard.set(new.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.usageKey)
     }
 
     // MARK: Hearing
@@ -189,7 +194,7 @@ public final class AgentsModule: NotchModule {
         guard let service else { return }
         tools = AgentTool.allCases.filter(service.isInstalled).reduce(into: [:]) { $0[$1] = service.isConnected($1) }
         if let off = AgentTool.allCases.first(where: { tools[$0] == true && service.isSwitchedOff($0) }) {
-            notice = "Hooks are switched off in ~/\(off.settingsPath) (disableAllHooks), so \(off.name) can't report here."
+            notice = "Hooks are off in ~/\(off.settingsPath) (disableAllHooks)"
         }
     }
 

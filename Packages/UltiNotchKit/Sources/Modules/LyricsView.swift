@@ -46,7 +46,9 @@ private struct MovingLyrics: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .padding(.vertical, 6)
+                .padding(.top, 6)
+                // Room for the last line to clear the fade below.
+                .padding(.bottom, 40)
             }
             .onChange(of: current) { old, new in
                 // The first time it's already there; after that it glides.
