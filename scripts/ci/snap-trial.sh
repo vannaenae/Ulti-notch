@@ -28,10 +28,8 @@ X
 chmod +x ~/.local/bin/claude
 for id in a b c d; do echo '{"type":"assistant","timestamp":"'$(date -u +%Y-%m-%dT%H:%M:%S)'.000Z","message":{"id":"'$id'","usage":{"input_tokens":3,"cache_creation_input_tokens":90000,"cache_read_input_tokens":2400000,"output_tokens":14000}}}'; done > ~/.claude/projects/my-app/1.jsonl
 
-ax() { # <text>: middle of the control or label in the app's window that says so
-  osascript -e 'tell application "System Events" to tell process "UltiNotch"' -e 'repeat with e in (entire contents of window 1)' -e 'try' \
-   -e "if (name of e as text) contains \"$1\" or (value of e as text) contains \"$1\" or (description of e as text) contains \"$1\" then" \
-   -e 'set {x, y} to position of e' -e 'set {w, h} to size of e' -e 'return ((x as integer) as text) & " " & y & " " & w & " " & h & " " & (class of e as text)' -e 'end if' -e 'end try' -e 'end repeat' -e 'end tell'; }
+in_window() { # <dx> <dy>: a point in the app's window, from its corner
+  osascript -e 'tell application "System Events" to tell process "UltiNotch" to get position of window 1' | tr -d ' ' | awk -F, -v x="$1" -v y="$2" '{print $1+x, $2+y}'; }
 film() { rm -f rec.mov; screencapture -v -C -V "$2" rec.mov & rec=$!; sleep 2.5; t0=$(perl -MTime::HiRes=time -e 'print time-1.5'); echo "FILM $1"; }
 mark() { perl -MTime::HiRes=time -e 'printf "MARK %.1f %s\n", time-$ARGV[0], $ARGV[1]' "$t0" "$1"; }
 send() { wait $rec; ls -l rec.mov; base64 -i rec.mov | tr -d '\n' | fold -w 60000 | awk -v f="$1" '{print "VID" f " " NR " " $0}'; echo; }
@@ -39,14 +37,13 @@ send() { wait $rec; ls -l rec.mov; base64 -i rec.mov | tr -d '\n' | fold -w 6000
 FakePlayer.app/Contents/MacOS/FakePlayer Yellow Coldplay 267 32 > player.log 2>&1 & player=$!; sleep 1
 open $A; sleep 5; ./drag move $C 500
 film 1 82
-mark "Lyrics move with the song"; ./drag move $C 40; sleep 14; shot lyrics; ./drag move $C 500; sleep 1.5
+mark "Lyrics move with the song"; ./drag move $C 8; sleep 1; ./drag move $C 60; sleep 14; shot lyrics; ./drag move $C 500; sleep 1.5
 mark "Claude plan limits and tokens (sample numbers)"; ./drag press 49 option; sleep 1; ./drag type "ai coding"; sleep 0.8; ./drag press 36 none; sleep 0.6; ./drag move $C 60; sleep 6; shot usage; ./drag move $C 500; sleep 1.5
-mark "Hide the menu bar icon in Settings"; open $A; sleep 2.5; read -r x y w h c < <(ax "Show in menu bar"); echo "toggle: $x $y $w $h $c"; shot settings
-[ -n "$x" ] && read -r wx _ ww _ < <(osascript -e 'tell application "System Events" to tell process "UltiNotch" to get {position, size} of window 1' | tr ',' ' ') && T=$((wx + ww - 45)) && Y=$((y + h / 2)); echo "click at ${T:-} ${Y:-}"
-./drag move ${T:-900} ${Y:-300}; sleep 0.6; ./drag click ${T:-900} ${Y:-300}; sleep 3; echo "icon setting $(defaults read $ID menuBar.shows)"; shot hidden-icon
-./drag click ${T:-900} ${Y:-300}; sleep 2; echo "icon setting $(defaults read $ID menuBar.shows)"
+mark "Hide the menu bar icon in Settings"; open $A; sleep 2.5; read -r TX TY < <(in_window 737 119); echo "click at $TX $TY"
+./drag move $TX $TY; sleep 0.6; ./drag click $TX $TY; sleep 3; echo "icon setting $(defaults read $ID menuBar.shows)"; shot hidden-icon
+./drag click $TX $TY; sleep 2; echo "icon setting $(defaults read $ID menuBar.shows)"
 mark "Full screen: hidden, then click the notch"; ./drag full > full.log & full=$!; sleep 6; ./drag move $C 400; sleep 2; ./drag move $C 10; sleep 0.8; ./drag click $C 12; ./drag move $C 40; sleep 5; shot fullscreen; ./drag move $C 500; sleep 3; shot fullscreen-away; kill $full; sleep 2
-mark "Quit from Settings"; open $A; sleep 2; ./drag move $((T-150)) $((Y+60)); ./drag scroll -5; sleep 1; read -r x y w h c < <(ax "Quit UltiNotch"); echo "quit: $x $y $w $h $c"; shot quit; ./drag move $((x + w / 2)) $((y + h / 2)); sleep 0.8; ./drag click $((x + w / 2)) $((y + h / 2)); sleep 2
+mark "Quit from Settings"; open $A; sleep 2; read -r TX TY < <(in_window 698 390); echo "click at $TX $TY"; ./drag move $TX $TY; sleep 0.8; ./drag click $TX $TY; sleep 2
 pgrep -x UltiNotch && echo "RESULT FAIL quit" || echo "RESULT PASS quit"; mark end; send 1
 kill $player
 

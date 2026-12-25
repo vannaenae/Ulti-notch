@@ -149,13 +149,12 @@ echo "beside the camera: hidden $hidden, clicked $out, away $again"
 kill $full; wait $full 2>/dev/null; sleep 2; stop
 
 echo "== the menu bar icon can go, and the app stays"
-icons() { osascript -e 'tell application "System Events" to tell process "UltiNotch" to count (menu bar items of menu bars whose description is "status menu" or description is "UltiNotch")' 2>&1; }
-run -onboarded YES -demoSettings YES; before=$(icons); shot settings-general
-osascript -e 'tell application "System Events" to tell process "UltiNotch"' -e 'repeat with e in (entire contents of window 1)' -e 'try' -e 'if class of e is checkbox and (name of e contains "menu bar" or description of e contains "menu bar") then' -e 'click e' -e 'return "clicked"' -e 'end if' -e 'end try' -e 'end repeat' -e 'end tell'
-sleep 2; shot no-menu-icon; echo "icons: $before then $(icons); setting: $(defaults read $ID menuBar.shows 2>/dev/null)"
-[ "$(defaults read $ID menuBar.shows 2>/dev/null)" = 0 ] && kill -0 $pid && echo "PASS menu bar icon" || bad="$bad menu-icon"
-osascript -e 'tell application "System Events" to tell process "UltiNotch"' -e 'repeat with e in (entire contents of window 1)' -e 'try' -e 'if class of e is button and name of e is "Quit UltiNotch" then' -e 'click e' -e 'return "clicked"' -e 'end if' -e 'end try' -e 'end repeat' -e 'end tell'
-sleep 2; kill -0 $pid 2>/dev/null && { bad="$bad quit"; stop; } || echo "PASS quit from settings"
+press_in_settings() { # <dx> <dy> from the window's corner
+  ./drag click $(osascript -e 'tell application "System Events" to tell process "UltiNotch" to get position of window 1' | tr -d ' ' | awk -F, -v x="$1" -v y="$2" '{print $1+x, $2+y}'); }
+run -onboarded YES -demoSettings YES; shot settings-general; press_in_settings 737 119; sleep 2; shot no-menu-icon
+[ "$(defaults read $ID menuBar.shows)" = 0 ] && kill -0 $pid && echo "PASS menu bar icon" || bad="$bad menu-icon"
+press_in_settings 698 390; sleep 2
+kill -0 $pid 2>/dev/null && { bad="$bad quit"; stop; } || echo "PASS quit from settings"
 defaults delete $ID menuBar.shows 2>/dev/null
 
 echo "== lyrics move with the song"
