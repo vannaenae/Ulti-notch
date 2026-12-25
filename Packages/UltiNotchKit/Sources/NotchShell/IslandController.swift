@@ -45,6 +45,7 @@ final class IslandController {
     private var machine = IslandStateMachine()
     private var timers: [IslandTimer: Task<Void, Never>] = [:]
     private var monitors: [Any] = []
+    private var wasFullScreen = false
     private var isInside = false
     private var scroll = CGSize.zero
     private var scrollHandled = false
@@ -135,14 +136,17 @@ final class IslandController {
     /// Beside a camera there's a black strip to stay in, so the island shrinks into it.
     /// Without one it would cover the film, so it goes away.
     func setFullScreen(_ isFullScreen: Bool) {
+        // Opened by the user over a full-screen app: leave it. It's hidden once closed, when this is checked again.
+        let isLeftOpen = wasFullScreen && machine.state.isOpen
+        wasFullScreen = isFullScreen
         let slim = isFullScreen && model.notch.kind == .hardware
         if model.isSlim != slim { model.isSlim = slim }
-        setSuppressed(isFullScreen && (!slim || preferences.hidesInFullScreen))
+        let hides = isFullScreen && (!slim || preferences.hidesInFullScreen)
+        if !(hides && isLeftOpen) { setSuppressed(hides) }
     }
 
     private func setSuppressed(_ suppressed: Bool) {
-        // Opened by the user over a full-screen app: hide once it's closed, when this is checked again.
-        guard suppressed != machine.isSuppressed, !(suppressed && machine.state.isOpen) else { return }
+        guard suppressed != machine.isSuppressed else { return }
         if suppressed {
             isInside = false
             panel.ignoresMouseEvents = true

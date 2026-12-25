@@ -34,6 +34,7 @@ public final class AgentsModule: NotchModule {
     var hasCopiedSignIn = false
     @ObservationIgnored private var asking: Task<Void, Never>?
     @ObservationIgnored private var askedAt = Date.distantPast
+    @ObservationIgnored private var reportedAt = Date.distantPast
     @ObservationIgnored private var context: ModuleContext?
     @ObservationIgnored private var service: AgentService?
     @ObservationIgnored private var subscriptions: (Int, Int)?
@@ -98,8 +99,9 @@ public final class AgentsModule: NotchModule {
             switch answer {
             // Straight from the source, so it replaces what was there, even with a lower number.
             case .limits(let new): save(new)
-            case .noLimits: save(nil)
-            case .noAnswer, .noProgram: break
+            // Unless a session in the terminal, which can be signed in differently, just reported some.
+            case .noLimits where Date().timeIntervalSince(reportedAt) > 600: save(nil)
+            case .noLimits, .noAnswer, .noProgram: break
             }
         }
     }
@@ -124,6 +126,7 @@ public final class AgentsModule: NotchModule {
     private func hear(_ message: AgentService.Message) {
         switch message {
         case .usage(let new):
+            reportedAt = Date()
             save(usage?.merged(with: new) ?? new)
             return
         case .hungUp(let request):
@@ -195,6 +198,8 @@ public final class AgentsModule: NotchModule {
         tools = AgentTool.allCases.filter(service.isInstalled).reduce(into: [:]) { $0[$1] = service.isConnected($1) }
         if let off = AgentTool.allCases.first(where: { tools[$0] == true && service.isSwitchedOff($0) }) {
             notice = "Hooks are off in ~/\(off.settingsPath) (disableAllHooks)"
+        } else if notice?.hasPrefix("Hooks are off") == true {
+            notice = nil
         }
     }
 
