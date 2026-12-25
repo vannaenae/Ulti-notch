@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.3.0-preview.6] - 2026-12-24
+
 ### Added
 - Convert PDFs to JPG or PNG (several pages go in a folder), and Word, RTF, OpenDocument, text and Markdown files and photos to PDF. When a file can't be converted, the tray says why.
 - Size when open: make the open notch smaller or bigger, from 85% to 150%, in Settings → Appearance. Closed, it stays the size of the notch.
