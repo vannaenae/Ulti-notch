@@ -154,6 +154,9 @@ private struct FeaturePage: View {
                     LabeledContent {
                         Button("Ask Again") { HUDService.askForTrustAgain() }
                     } label: { Explained(title: "Already switched on?", detail: "macOS can forget after an update. This removes the old entry and asks again.") }
+                    LabeledContent {
+                        Button("Reopen UltiNotch") { AppModel.reopen() }
+                    } label: { Explained(title: "Still waiting?", detail: "Sometimes macOS only passes it on to an app that has just opened.") }
                 } else if needsAccessibility, !model.isOn(feature.id) {
                     Text("macOS will ask you to allow Accessibility.").font(.caption).foregroundStyle(.secondary)
                 }

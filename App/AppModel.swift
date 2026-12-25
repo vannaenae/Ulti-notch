@@ -211,6 +211,15 @@ final class AppModel {
         }
     }
 
+    /// Opens again once this copy has quit, so the two never run side by side.
+    static func reopen() {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", "while kill -0 \(getpid()) 2>/dev/null; do sleep 0.2; done; open \"$0\"", Bundle.main.bundlePath]
+        do { try process.run() } catch { return NSSound.beep() }
+        NSApp.terminate(nil)
+    }
+
     func showPermission(for id: ModuleID) {
         settingsPage = id.rawValue
         windows.showSettings()

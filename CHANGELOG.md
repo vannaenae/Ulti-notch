@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Fixed
-- Window Snap stopped working after an update, because macOS forgets the permission while still showing it switched on. UltiNotch now clears the old entry and asks again.
+- Window Snap stopped working after an update, because macOS forgets the permission while still showing it switched on. UltiNotch now clears the old entry and asks again, and its settings have a button to reopen it if macOS still holds back.
 - Without the permission, dropping a window on a layout or pressing a snap shortcut did nothing. Both now open the page where you can allow it.
 
 ## [0.3.0-preview.6] - 2026-12-24

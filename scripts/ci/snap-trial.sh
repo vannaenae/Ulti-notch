@@ -40,13 +40,19 @@ echo "== the update cleared the old entry and asked again; now switch it on"
 echo "old entries left: $(sudo sqlite3 "$DB" "SELECT count(*) FROM access WHERE client='$ID' AND auth_value=2")"
 shot asked; grant $A; sleep 4
 place TextEdit; ./drag press 123 control-option; sleep 1.5; check regranted-shortcut TextEdit
-try regranted-45 TextEdit 45
+osascript -l JavaScript -e 'ObjC.import("Foundation"); $.NSDistributedNotificationCenter.defaultCenter.postNotificationNameObjectUserInfoDeliverImmediately("com.apple.accessibility.api", $(), $(), true)'; sleep 4
+place TextEdit; ./drag press 123 control-option; sleep 1.5; check regranted-told-shortcut TextEdit
+old=$(pgrep -x UltiNotch); shot before-reopen
+osascript -e 'tell application "System Events" to tell process "UltiNotch"' -e 'set frontmost to true' -e 'repeat with e in (entire contents of window 1)' -e 'try' -e 'if class of e is button and name of e is "Reopen UltiNotch" then' -e 'click e' -e 'return "clicked"' -e 'end if' -e 'end try' -e 'end repeat' -e 'end tell'
+sleep 6; echo "RESULT pid $old then $(pgrep -x UltiNotch)"
+place TextEdit; ./drag press 123 control-option; sleep 1.5; check reopened-shortcut TextEdit
+try reopened-45 TextEdit 45
 echo "== video"
-pkill -x UltiNotch; osascript -e 'quit app "Safari"'; sleep 1; start $A; osascript -e 'tell application "System Events" to tell process "UltiNotch" to click button 1 of window 1' 2>/dev/null
+pkill -x UltiNotch; killall universalAccessAuthWarn; osascript -e 'quit app "Safari"'; sleep 1; start $A; osascript -e 'tell application "System Events" to tell process "UltiNotch" to click button 1 of window 1' 2>/dev/null
 put() { osascript -e "tell application \"System Events\" to tell process \"$1\"" -e "set position of window 1 to {$2, $3}" -e "set size of window 1 to {$4, $5}" -e 'end tell' >/dev/null; }
 osascript -e 'tell application "Finder" to activate' -e 'delay 0.5' -e 'tell application "TextEdit" to activate' -e 'delay 0.5'
 put Finder 420 330 540 320; put TextEdit 90 150 520 330; ./drag move 700 560; sleep 1
-rm -f rec.mov; screencapture -v -C -V 26 rec.mov & rec=$!; sleep 2.5
+rm -f rec.mov; screencapture -v -C -V 36 rec.mov & rec=$!; sleep 2.5
 ./drag drag 420 164 $C 30 $((C-190)) 89 1; sleep 1.5; echo "left $(where_ TextEdit)"
 ./drag click 800 345; sleep 0.6
 ./drag drag 800 345 $C 30 $((C-153)) 89 1; sleep 1.5; echo "right $(where_ Finder)"
