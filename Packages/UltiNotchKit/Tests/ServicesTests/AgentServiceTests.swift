@@ -159,7 +159,8 @@ struct AgentServiceTests {
         #expect(claude.copies().filter { $0.path.contains(".vscode") }.first?.path.contains("2.1.358") == true)
         // Quoted, as this folder has a space and an apostrophe in it.
         try install(".local/bin/claude", "echo \"$1 $2\"")
-        #expect(await run(try #require(claude.signInCommand), "") == ("auth login\n", 0))
+        let command = try #require(claude.signInCommand)
+        #expect(await run(command, "") == ("auth login\n", 0))
     }
 
     @Test func readsClaudeHistoryAsItGrows() async throws {
@@ -172,7 +173,7 @@ struct AgentServiceTests {
             #"{"type":"assistant","timestamp":"\#(Date().ISO8601Format())","message":{"id":"\#(id)","usage":{"input_tokens":10,"output_tokens":3}}}"# + "\n"
         }
         let file = folder.appending(path: "agent-1.jsonl")
-        try Data((line("a") + line("a") + line("b").dropLast(20)).utf8).write(to: file)
+        try Data((line("a") + line("a") + String(line("b").dropLast(20))).utf8).write(to: file)
         let history = ClaudeHistory(home: home)
         #expect(await history.tokens(since: start) == ClaudeTokens(input: 10, output: 3))
         // The rest of the line, and another conversation.

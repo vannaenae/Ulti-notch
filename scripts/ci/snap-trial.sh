@@ -10,6 +10,7 @@ swiftc -swift-version 5 -o FakePlayer.app/Contents/MacOS/FakePlayer "$here/FakeP
 codesign --force --sign - FakePlayer.app
 W=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.screens.js[0].frame.size.width'); C=$((${W%.*} / 2)); echo "width $W"
 osascript -e 'tell application "System Events" to tell every desktop to set picture to "/System/Library/Desktop Pictures/Solid Colors/Teal.png"' || true
+defaults write com.apple.finder CreateDesktop -bool false; killall Finder; sleep 2 # no disk icons in the film
 shot() { screencapture -x -C s.png && sips -s format jpeg -s formatOptions 60 -Z 1280 s.png --out s.jpg >/dev/null; echo "IMG $1 $(base64 -i s.jpg | tr -d '\n')"; }
 A=/Applications/UltiNotch.app; rm -rf $A; cp -R "$SRC" /Applications/
 codesign -dr- $A 2>/dev/null | sed 's/^#* *//;s/^designated => //' > req.txt; csreq -r- -b req.bin < req.txt
@@ -29,7 +30,7 @@ chmod +x ~/.local/bin/claude
 for id in a b c d; do echo '{"type":"assistant","timestamp":"'$(date -u +%Y-%m-%dT%H:%M:%S)'.000Z","message":{"id":"'$id'","usage":{"input_tokens":3,"cache_creation_input_tokens":90000,"cache_read_input_tokens":2400000,"output_tokens":14000}}}'; done > ~/.claude/projects/my-app/1.jsonl
 
 in_window() { # <dx> <dy>: a point in the app's window, from its corner
-  osascript -e 'tell application "System Events" to tell process "UltiNotch" to get position of window 1' | tr -d ' ' | awk -F, -v x="$1" -v y="$2" '{print $1+x, $2+y}'; }
+  osascript -e 'tell application "System Events" to tell process "UltiNotch" to get position of window "UltiNotch Settings"' | tr -d ' ' | awk -F, -v x="$1" -v y="$2" '{print $1+x, $2+y}'; }
 film() { rm -f rec.mov; screencapture -v -C -V "$2" rec.mov & rec=$!; sleep 2.5; t0=$(perl -MTime::HiRes=time -e 'print time-1.5'); echo "FILM $1"; }
 mark() { perl -MTime::HiRes=time -e 'printf "MARK %.1f %s\n", time-$ARGV[0], $ARGV[1]' "$t0" "$1"; }
 send() { wait $rec; ls -l rec.mov; base64 -i rec.mov | tr -d '\n' | fold -w 60000 | awk -v f="$1" '{print "VID" f " " NR " " $0}'; echo; }
@@ -48,7 +49,7 @@ pgrep -x UltiNotch && echo "RESULT FAIL quit" || echo "RESULT PASS quit"; mark e
 kill $player
 
 echo hello > note.txt; open -a TextEdit note.txt; open /Applications; sleep 4; open $A; sleep 5
-osascript -e 'tell application "System Events" to tell process "UltiNotch" to click button 1 of window 1' 2>/dev/null
+osascript -e 'tell application "System Events" to tell process "UltiNotch" to click button 1 of window "UltiNotch Settings"' 2>/dev/null
 where_() { osascript -e "tell application \"System Events\" to tell process \"$1\" to get {position, size} of window 1" | tr -d ' '; }
 put() { osascript -e "tell application \"System Events\" to tell process \"$1\"" -e "set position of window 1 to {$2, $3}" -e "set size of window 1 to {$4, $5}" -e 'end tell' >/dev/null; }
 osascript -e 'tell application "Finder" to activate' -e 'delay 0.5' -e 'tell application "TextEdit" to activate' -e 'delay 0.5'
