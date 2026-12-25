@@ -59,6 +59,11 @@ extension AppModel {
 
     func run(_ command: String, of id: ModuleID) async {
         if !isOn(id) { await setEnabled(true, id) }
+        // Still no permission: show where to give it, rather than nothing.
+        if waiting.contains(id) {
+            settingsPage = id.rawValue
+            return windows.showSettings()
+        }
         await (host.instance(of: id) as? any NotchModule)?.perform(command: command)
     }
 
@@ -81,7 +86,7 @@ extension AppModel {
         case .palette: true
         case .clipboard: enabled.contains(ClipboardModule.descriptor.id)
         case .mute: enabled.contains(MicModule.descriptor.id)
-        case .snapLeft, .snapRight, .snapFull: enabled.contains(WindowSnapModule.descriptor.id)
+        case .snapLeft, .snapRight, .snapFull: isOn(WindowSnapModule.descriptor.id)
         }
     }
 }

@@ -36,6 +36,11 @@ start $A; shot updated
 osascript -e 'tell application "TextEdit" to activate'; sleep 1
 try updated-45 TextEdit 45
 place TextEdit; ./drag press 123 control-option; sleep 1.5; check updated-shortcut TextEdit
+echo "== the update cleared the old entry and asked again; now switch it on"
+echo "old entries left: $(sudo sqlite3 "$DB" "SELECT count(*) FROM access WHERE client='$ID' AND auth_value=2")"
+shot asked; grant $A; sleep 4
+place TextEdit; ./drag press 123 control-option; sleep 1.5; check regranted-shortcut TextEdit
+try regranted-45 TextEdit 45
 echo "== does screen recording work"
 screencapture -v -C -V 4 rec.mov; ls -l rec.mov; which ffmpeg avconvert
 exit 0

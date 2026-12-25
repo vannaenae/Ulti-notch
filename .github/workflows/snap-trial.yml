@@ -4,7 +4,7 @@ on:
     branches: [claude/ulti-notch-architecture-6azana]
 concurrency:
   group: snap-trial
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   trial:
     strategy:

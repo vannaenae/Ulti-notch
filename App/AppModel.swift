@@ -102,8 +102,12 @@ final class AppModel {
         if !UserDefaults.standard.bool(forKey: "onboarded") { windows.showWelcome() }
         // A new version says it's here: a closed notch looks like nothing happened.
         else if let last = UserDefaults.standard.string(forKey: "lastVersion"), last != Self.version {
-            // An update can lose the permission. Say so where it can be fixed.
-            if let lost = waiting.first { settingsPage = lost.rawValue }
+            // Without a Developer ID, macOS ties the permission to one build: after an update System
+            // Settings still shows it switched on, but it isn't. Clear that and ask again.
+            if let lost = waiting.first {
+                settingsPage = lost.rawValue
+                HUDService.askForTrustAgain()
+            }
             windows.showSettings()
         }
         UserDefaults.standard.set(Self.version, forKey: "lastVersion")
@@ -128,6 +132,7 @@ final class AppModel {
         waiting.remove(id)
         guard on, needsAccessibility(id), !enabled.contains(id) else { return }
         waiting.insert(id)
+        shortcuts.apply()
         HUDService.requestTrust()
         waitForAccessibility()
     }
