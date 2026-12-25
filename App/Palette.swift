@@ -60,10 +60,7 @@ extension AppModel {
     func run(_ command: String, of id: ModuleID) async {
         if !isOn(id) { await setEnabled(true, id) }
         // Still no permission: show where to give it, rather than nothing.
-        if waiting.contains(id) {
-            settingsPage = id.rawValue
-            return windows.showSettings()
-        }
+        if waiting.contains(id) { return showPermission(for: id) }
         await (host.instance(of: id) as? any NotchModule)?.perform(command: command)
     }
 

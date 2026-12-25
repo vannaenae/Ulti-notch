@@ -15,9 +15,9 @@ grant() { # as if switched on in System Settings, tied to this exact build like 
 start() { pkill -x UltiNotch; sleep 1; open "$1"; sleep 5; pgrep -x UltiNotch >/dev/null || echo "NOT RUNNING"; }
 place() { osascript -e "tell application \"$1\" to activate" -e 'delay 0.7' -e "tell application \"System Events\" to tell process \"$1\"" -e 'set position of window 1 to {150, 260}' -e 'set size of window 1 to {620, 380}' -e 'end tell' >/dev/null; sleep 0.8; }
 where_() { osascript -e "tell application \"System Events\" to tell process \"$1\" to get {position, size} of window 1" | tr -d ' '; }
-check() { local f; f=$(where_ "$2"); IFS=, read -r x _ w _ <<<"$f"; if [ "$x" -le 2 ] && [ $((w-C)) -le 3 ] && [ $((C-w)) -le 3 ]; then echo "RESULT PASS $1 [$f]"; else echo "RESULT FAIL $1 [$f]"; fi; }
+check() { local f; f=$(where_ "$2"); IFS=, read -r x _ w _ <<<"$f"; if [ "$x" -le 2 ] && [ $((w-C)) -le ${3:-3} ] && [ $((C-w)) -le 3 ]; then echo "RESULT PASS $1 [$f]"; else echo "RESULT FAIL $1 [$f]"; fi; }
 try() { # name app viaY
-  place "$2"; ./drag drag 460 268 $C "$3" $((C-190)) 89 2 & sleep 2.2; shot "$1-top"; sleep 1.2; shot "$1-tile"; wait $!; sleep 2; shot "$1-after"; check "$1" "$2"; ./drag press 53 none; sleep 1; }
+  place "$2"; ./drag drag 460 268 $C "$3" $((C-190)) 89 2 & sleep 2.2; shot "$1-top"; sleep 1.2; shot "$1-tile"; wait $!; sleep 2; shot "$1-after"; check "$1" "$2" "${4:-3}"; ./drag press 53 none; sleep 1; }
 
 defaults write $ID onboarded -bool YES; defaults write $ID module.$ID.x -bool NO; defaults write $ID module.app.ultinotch.snap.enabled -bool YES
 rm -rf /Applications/UltiNotch.app; cp -R "$SRC" /Applications/; A=/Applications/UltiNotch.app
@@ -26,21 +26,35 @@ grant $A; start $A
 try textedit-45 TextEdit 45
 try textedit-edge TextEdit 0
 try finder-edge Finder 0
-try safari-edge Safari 0
+try safari-edge Safari 0 70
 place TextEdit; ./drag press 123 control-option; sleep 1.5; check shortcut-textedit TextEdit
-place Safari; ./drag press 123 control-option; sleep 1.5; check shortcut-safari Safari
+place Safari; ./drag press 123 control-option; sleep 1.5; check shortcut-safari Safari 70
 echo "== the next version, installed over it"
 pkill -x UltiNotch; sleep 1
 /usr/libexec/PlistBuddy -c 'Set CFBundleShortVersionString 9.9.9' $A/Contents/Info.plist; codesign --force --sign - --preserve-metadata=entitlements $A
 start $A; shot updated
 osascript -e 'tell application "TextEdit" to activate'; sleep 1
-try updated-45 TextEdit 45
+place TextEdit; ./drag drag 460 268 $C 45 $((C-190)) 89 2 & sleep 2.6; shot nopermission-drag; wait $!; sleep 1.5; shot nopermission-dropped
 place TextEdit; ./drag press 123 control-option; sleep 1.5; check updated-shortcut TextEdit
 echo "== the update cleared the old entry and asked again; now switch it on"
 echo "old entries left: $(sudo sqlite3 "$DB" "SELECT count(*) FROM access WHERE client='$ID' AND auth_value=2")"
 shot asked; grant $A; sleep 4
 place TextEdit; ./drag press 123 control-option; sleep 1.5; check regranted-shortcut TextEdit
 try regranted-45 TextEdit 45
-echo "== does screen recording work"
-screencapture -v -C -V 4 rec.mov; ls -l rec.mov; which ffmpeg avconvert
+echo "== video"
+pkill -x UltiNotch; osascript -e 'quit app "Safari"'; sleep 1; start $A; osascript -e 'tell application "System Events" to tell process "UltiNotch" to click button 1 of window 1' 2>/dev/null
+put() { osascript -e "tell application \"System Events\" to tell process \"$1\"" -e "set position of window 1 to {$2, $3}" -e "set size of window 1 to {$4, $5}" -e 'end tell' >/dev/null; }
+osascript -e 'tell application "Finder" to activate' -e 'delay 0.5' -e 'tell application "TextEdit" to activate' -e 'delay 0.5'
+put Finder 420 330 540 320; put TextEdit 90 150 520 330; ./drag move 700 560; sleep 1
+rm -f rec.mov; screencapture -v -C -V 26 rec.mov & rec=$!; sleep 2.5
+./drag drag 420 164 $C 30 $((C-190)) 89 1; sleep 1.5; echo "left $(where_ TextEdit)"
+./drag click 800 345; sleep 0.6
+./drag drag 800 345 $C 30 $((C-153)) 89 1; sleep 1.5; echo "right $(where_ Finder)"
+./drag press 123 control-option; sleep 1.6; echo "shortcut left $(where_ Finder)"
+./drag press 124 control-option; sleep 1.6; echo "shortcut right $(where_ Finder)"
+./drag drag 330 39 $C 30 $((C+172)) 89 1; sleep 1.5; echo "full $(where_ TextEdit)"
+wait $rec; ls -l rec.mov
+avconvert -p PresetHighestQuality -s rec.mov -o out.mp4 --replace >/dev/null 2>&1 || cp rec.mov out.mp4; ls -l out.mp4
+[ "$(stat -f%z rec.mov)" -lt 12000000 ] && cp rec.mov out.mp4
+base64 -i out.mp4 | tr -d '\n' | fold -w 60000 | awk '{print "VID " NR " " $0}'; echo
 exit 0

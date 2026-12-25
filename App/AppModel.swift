@@ -36,7 +36,12 @@ final class AppModel {
     ]
     private(set) var enabled: Set<ModuleID> = []
     /// Switched on but waiting for the user to allow Accessibility.
-    private(set) var waiting: Set<ModuleID> = []
+    private(set) var waiting: Set<ModuleID> = [] {
+        didSet {
+            connectDragAndLock()
+            shortcuts.apply()
+        }
+    }
     /// `-demoTab shortcuts` picks one at launch, for screenshots.
     var settingsPage: String? = UserDefaults.standard.string(forKey: "demoTab") ?? "general"
     let preferences = IslandPreferences()
@@ -48,6 +53,7 @@ final class AppModel {
     @ObservationIgnored private(set) var displays: DisplayManager?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var accessibilityTask: Task<Void, Never>?
+    @ObservationIgnored private let dragWatcher = WindowService()
 
     init() {
         #if APP_STORE
@@ -132,7 +138,6 @@ final class AppModel {
         waiting.remove(id)
         guard on, needsAccessibility(id), !enabled.contains(id) else { return }
         waiting.insert(id)
-        shortcuts.apply()
         HUDService.requestTrust()
         waitForAccessibility()
     }
@@ -153,7 +158,6 @@ final class AppModel {
                 checks += 1
                 guard HUDService.isTrusted else { continue }
                 for id in self?.waiting ?? [] { await self?.apply(true, id) }
-                self?.shortcuts.apply()
                 self?.waiting = []
             }
         }
@@ -207,11 +211,22 @@ final class AppModel {
         }
     }
 
+    func showPermission(for id: ModuleID) {
+        settingsPage = id.rawValue
+        windows.showSettings()
+    }
+
     private func connectDragAndLock() {
         if let snap = module(WindowSnapModule.self, WindowSnapModule.descriptor.id) {
             content.isDraggingWindow = { [weak snap] in snap?.isDraggingWindow() ?? false }
             content.windowDragWillStart = { [weak snap] in snap?.dragWillStart() }
             content.snapWindow = { [weak snap] in snap?.snap(to: $0) }
+        } else if waiting.contains(WindowSnapModule.descriptor.id) {
+            // Seeing a drag needs no permission, only moving the window does. Offer the layouts
+            // anyway and lead to the permission, rather than do nothing.
+            content.isDraggingWindow = { [dragWatcher] in dragWatcher.isDraggingWindow() }
+            content.windowDragWillStart = { [dragWatcher] in dragWatcher.reset() }
+            content.snapWindow = { [weak self] _ in self?.showPermission(for: WindowSnapModule.descriptor.id) }
         } else {
             content.isDraggingWindow = nil
             content.windowDragWillStart = nil
