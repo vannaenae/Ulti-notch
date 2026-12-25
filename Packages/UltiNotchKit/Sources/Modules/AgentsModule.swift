@@ -1,3 +1,4 @@
+import AppKit
 import NotchModuleKit
 import Observation
 import Services
@@ -10,7 +11,7 @@ public final class AgentsModule: NotchModule {
     public static let descriptor = ModuleDescriptor(
         id: "app.ultinotch.agents",
         name: "AI Coding",
-        summary: "Shows when Claude Code or Codex is working, done, or waiting for you, and how much of your Claude plan is used.",
+        summary: "Shows when Claude Code or Codex is working, done, or waiting for you, and how much of your Claude plan and how many tokens you've used.",
         symbolName: "terminal.fill",
         surfaces: [.compact, .expanded],
         services: [AgentService.key.name]
@@ -26,8 +27,14 @@ public final class AgentsModule: NotchModule {
     var notice: String?
     /// Kept between launches: Claude Code only reports while it's in use.
     var usage: ClaudeUsage?
-    /// Connected, but not yet asked to report usage.
-    var offersUsage = false
+    /// Claude Code's last answer about the plan, nil until asked.
+    var plan: ClaudePlan?
+    /// Today's, on this Mac.
+    var tokens: ClaudeTokens?
+    var hasCopiedSignIn = false
+    @ObservationIgnored private var asking: Task<Void, Never>?
+    @ObservationIgnored private var askedAt = Date.distantPast
+    @ObservationIgnored private var reportedAt = Date.distantPast
     @ObservationIgnored private var context: ModuleContext?
     @ObservationIgnored private var service: AgentService?
     @ObservationIgnored private var subscriptions: (Int, Int)?
@@ -51,6 +58,7 @@ public final class AgentsModule: NotchModule {
             service?.appChanges.unsubscribe(subscriptions.1)
         }
         subscriptions = nil
+        plan = nil
         service = nil
         context = nil
         board = AgentBoard()
@@ -66,13 +74,60 @@ public final class AgentsModule: NotchModule {
         return nil
     }
 
+    // MARK: Claude usage
+
+    /// While the page is open: nothing is asked when nobody is looking.
+    func watchUsage() async {
+        while !Task.isCancelled {
+            await refreshUsage()
+            try? await Task.sleep(for: .seconds(60))
+        }
+    }
+
+    func refreshUsage() async {
+        guard tools[.claude] == true, let service else { return }
+        tokens = await service.claudeHistory.tokens(since: Calendar.current.startOfDay(for: Date()))
+        // Opening and closing the notch shouldn't start it each time, nor twice at once.
+        guard asking == nil, Date().timeIntervalSince(askedAt) > 55 else { return }
+        askedAt = Date()
+        // Its own task, so an answer still counts when the page has closed meanwhile.
+        asking = Task { [weak self] in
+            let answer = await service.claude.plan()
+            guard let self else { return }
+            asking = nil
+            plan = answer
+            switch answer {
+            // Straight from the source, so it replaces what was there, even with a lower number.
+            case .limits(let new): save(new)
+            // Unless a session in the terminal, which can be signed in differently, just reported some.
+            case .noLimits where Date().timeIntervalSince(reportedAt) > 600: save(nil)
+            case .noLimits, .noAnswer, .noProgram: break
+            }
+        }
+    }
+
+    /// The user signs in to Claude Code themselves, in Terminal.
+    func openTerminalToSignIn() {
+        guard let command = service?.claude.signInCommand else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(command, forType: .string)
+        hasCopiedSignIn = true
+        askedAt = .distantPast
+        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
+    }
+
+    private func save(_ new: ClaudeUsage?) {
+        usage = new
+        UserDefaults.standard.set(new.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.usageKey)
+    }
+
     // MARK: Hearing
 
     private func hear(_ message: AgentService.Message) {
         switch message {
         case .usage(let new):
-            usage = usage?.merged(with: new) ?? new
-            UserDefaults.standard.set(try? JSONEncoder().encode(usage), forKey: Self.usageKey)
+            reportedAt = Date()
+            save(usage?.merged(with: new) ?? new)
             return
         case .hungUp(let request):
             board.close(request)
@@ -141,20 +196,22 @@ public final class AgentsModule: NotchModule {
     func refreshTools() {
         guard let service else { return }
         tools = AgentTool.allCases.filter(service.isInstalled).reduce(into: [:]) { $0[$1] = service.isConnected($1) }
-        offersUsage = tools[.claude] == true && !service.reportsUsage
         if let off = AgentTool.allCases.first(where: { tools[$0] == true && service.isSwitchedOff($0) }) {
-            notice = "Hooks are switched off in ~/\(off.settingsPath) (disableAllHooks), so \(off.name) can't report here."
+            notice = "Hooks are off in ~/\(off.settingsPath) (disableAllHooks)"
+        } else if notice?.hasPrefix("Hooks are off") == true {
+            notice = nil
         }
     }
 
     func setConnected(_ on: Bool, _ tool: AgentTool) {
         do {
             try service?.setConnected(on, tool)
-            notice = !on ? nil : tool == .codex ? "In Codex, type /hooks and trust the new hooks." : "Connected. Sessions and usage show up after your next message in Claude Code."
+            notice = !on ? nil : tool == .codex ? "In Codex, type /hooks and trust the new hooks." : "Connected. Sessions show up after your next message in Claude Code."
         } catch {
             notice = "Couldn't read ~/\(tool.settingsPath), so nothing was changed."
         }
         refreshTools()
+        if tool == .claude { Task { await refreshUsage() } }
     }
 }
 
@@ -167,11 +224,10 @@ struct AgentsView: View {
                 RequestCard(module: module, session: session, request: request).id(request.id)
             } else {
                 VStack(spacing: 5) {
-                    if module.tools[.claude] != false, let usage = module.usage?.current() { UsageRow(usage: usage) }
+                    if module.tools[.claude] != false { ClaudeRow(module: module) }
                     if module.board.sessions.isEmpty {
                         connect
                     } else {
-                        if module.offersUsage { usageButton }
                         ScrollView(showsIndicators: false) {
                             VStack(spacing: 2) { ForEach(module.board.sessions) { row($0) } }
                         }
@@ -179,13 +235,10 @@ struct AgentsView: View {
                 }
             }
         }
-        .onAppear { module.refreshTools() }
-    }
-
-    private var usageButton: some View {
-        Button("Show Claude usage") { module.setConnected(true, .claude) }
-            .buttonStyle(PillStyle(tint: .accentColor))
-            .help("Lets Claude Code's status line report how much of your plan is used. Yours keeps working.")
+        .task {
+            module.refreshTools()
+            await module.watchUsage()
+        }
     }
 
     private var connect: some View {
@@ -193,7 +246,6 @@ struct AgentsView: View {
             Text(module.notice ?? (module.tools.isEmpty ? "Install Claude Code or Codex, then connect it here" : module.tools.values.contains(true) ? "Nothing running right now" : "See your coding sessions here, and approve without switching windows"))
                 .font(.system(size: 12)).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center)
             HStack(spacing: 8) {
-                if module.offersUsage { usageButton }
                 ForEach(AgentTool.allCases.filter { module.tools[$0] != nil }, id: \.self) { tool in
                     let isOn = module.tools[tool] == true
                     Button(isOn ? "Disconnect \(tool.name)" : "Connect \(tool.name)") { module.setConnected(!isOn, tool) }
@@ -245,6 +297,51 @@ struct AgentsView: View {
     }
 }
 
+/// The plan's limits and today's tokens, or what's in the way of showing them.
+private struct ClaudeRow: View {
+    let module: AgentsModule
+
+    var body: some View {
+        if let usage = module.usage?.current() {
+            UsageRow(usage: usage)
+        } else if module.plan == .noLimits {
+            HStack(spacing: 8) {
+                Text(module.hasCopiedSignIn ? "Paste it in Terminal and press Return" : "Sign in to Claude Code to see your plan's limits")
+                Spacer(minLength: 4)
+                Button(module.hasCopiedSignIn ? "Copy Again" : "Copy Command") { module.openTerminalToSignIn() }
+                    .buttonStyle(PillStyle(tint: .accentColor))
+                    .help("Copies Claude Code's own sign-in command and opens Terminal. UltiNotch never sees your login.")
+            }
+            .font(.system(size: 11)).foregroundStyle(.white.opacity(0.7))
+        } else if let problem {
+            Text(problem).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+        }
+        if let tokens = module.tokens {
+            HStack(spacing: 4) {
+                Text("Tokens today").foregroundStyle(.white.opacity(0.6))
+                Text("\(Self.short(tokens.input)) in").fontWeight(.semibold)
+                Text("\(Self.short(tokens.output)) out").fontWeight(.semibold)
+                Spacer(minLength: 2)
+                Text("on this Mac").font(.system(size: 10)).foregroundStyle(.white.opacity(0.55))
+            }
+            .font(.system(size: 11)).monospacedDigit().lineLimit(1)
+            .help("Claude Code on this Mac. \(Self.short(tokens.cached)) of what went in was read again from its cache. Chats on claude.ai and cloud sessions aren't counted.")
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var problem: String? {
+        switch module.plan {
+        case nil: module.tools[.claude] == true ? "Asking Claude Code about your plan…" : nil
+        case .noAnswer: "Claude Code didn't say how much is used. Updating it may help."
+        case .noProgram: "Couldn't find Claude Code to ask about your plan"
+        case .limits, .noLimits: nil
+        }
+    }
+
+    static func short(_ count: Int) -> String { count.formatted(.number.notation(.compactName).precision(.significantDigits(1...3))) }
+}
+
 /// The two limits of a Claude plan, side by side.
 struct UsageRow: View {
     let usage: ClaudeUsage
@@ -263,7 +360,9 @@ struct UsageRow: View {
                 Text(name).foregroundStyle(.white.opacity(0.6))
                 Text("\(Int(window.percent.rounded()))%").fontWeight(.semibold).monospacedDigit()
                 Spacer(minLength: 2)
-                Text("resets \(Self.reset(window.resetsAt))").font(.system(size: 10)).foregroundStyle(.white.opacity(0.55))
+                if let reset = window.resetsAt {
+                    Text("resets \(Self.reset(reset))").font(.system(size: 10)).foregroundStyle(.white.opacity(0.55))
+                }
             }
             .font(.system(size: 11))
             .lineLimit(1)

@@ -140,6 +140,48 @@ read -r _ X4 W4 state < <(tail -1 full.log)
 [ "$state" = window ] && [ $((X4 - C)) -le 2 ] && [ $((C - X4)) -le 2 ] && [ $((W4 - C)) -le 2 ] && echo "PASS snap out of full screen" || bad="$bad snap-full-screen"
 kill $full; wait $full 2>/dev/null; sleep 2; stop
 
+echo "== hidden in full screen: a click on the notch brings it out"
+run -onboarded YES -demoNotch YES -island.hidesInFullScreen YES; ./drag full > full.log & full=$!; sleep 5; ./drag move $C 600; sleep 1
+hidden=$(./drag pixel $((C-190)) 100); ./drag click $C 12; sleep 1.5; shot fullscreen-clicked; out=$(./drag pixel $((C-190)) 100)
+./drag move $C 600; sleep 2.5; again=$(./drag pixel $((C-190)) 100); shot fullscreen-hidden-again
+echo "beside the camera: hidden $hidden, clicked $out, away $again"
+[ "${hidden%% *}" -gt 150 ] && [ "${out%% *}" -lt 60 ] && [ "${again%% *}" -gt 150 ] && echo "PASS click in full screen" || bad="$bad full-screen-click"
+kill $full; wait $full 2>/dev/null; sleep 2; stop
+
+echo "== the menu bar icon can go, and the app stays"
+press_in_settings() { # <dx> <dy> from the window's corner
+  ./drag click $(osascript -e 'tell application "System Events" to tell process "UltiNotch" to get position of window "UltiNotch Settings"' | tr -d ' ' | awk -F, -v x="$1" -v y="$2" '{print $1+x, $2+y}'); }
+run -onboarded YES -demoSettings YES; press_in_settings 550 14; sleep 0.5; shot settings-general; press_in_settings 737 119; sleep 2; shot no-menu-icon
+[ "$(defaults read $ID menuBar.shows)" = 0 ] && kill -0 $pid && echo "PASS menu bar icon" || bad="$bad menu-icon"
+press_in_settings 698 390; sleep 2
+kill -0 $pid 2>/dev/null && { bad="$bad quit"; stop; } || echo "PASS quit from settings"
+defaults delete $ID menuBar.shows 2>/dev/null
+
+echo "== lyrics move with the song"
+kill $player; sleep 1; FakePlayer.app/Contents/MacOS/FakePlayer Yellow Coldplay 267 60 > player.log 2>&1 & player=$!; sleep 2
+run -onboarded YES -media.lyrics YES -demoOpen YES; ./drag move $C 60; sleep 4
+for i in 1 2 3; do shot "lyrics-$i"; sleep 5; done
+./drag move $C 600; stop
+
+echo "== Claude Code: the real one, signed out"
+mkdir -p ~/.claude; echo '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/usr/bin/true http://ulti-notch/claude"}]}]}}' > ~/.claude/settings.json
+npm install -g @anthropic-ai/claude-code >/dev/null 2>&1; ls -lL "$(npm prefix -g)/bin/claude"; claude --version
+ai() { ./drag press 49 option; sleep 1; ./drag type "ai coding"; sleep 0.5; ./drag press 36 none; sleep 0.6; ./drag move $C 60; sleep "$1"; }
+run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 8; shot claude-signed-out; ./drag move $C 600; stop
+pgrep -fl "stream-json" && bad="$bad claude-left-running"
+echo "== Claude Code: a stand-in with a plan, and today's history"
+mkdir -p ~/.local/bin ~/.claude/projects/my-app; date=$(date -u +%Y-%m-%dT%H:%M:%S)
+cat > ~/.local/bin/claude <<E
+#!/bin/sh
+read -r line; case "\$line" in *get_usage*) echo '{"type":"control_response","response":{"subtype":"success","response":{"rate_limits_available":true,"rate_limits":{"five_hour":{"utilization":37,"resets_at":"$(date -u -v+2H +%Y-%m-%dT%H:%M:%S)+00:00"},"seven_day":{"utilization":61,"resets_at":"$(date -u -v+3d +%Y-%m-%dT%H:%M:%S)+00:00"}}}}}';; esac
+E
+chmod +x ~/.local/bin/claude
+for id in a a b; do echo '{"type":"assistant","timestamp":"'$date'.000Z","message":{"id":"'$id'","usage":{"input_tokens":3,"cache_creation_input_tokens":90000,"cache_read_input_tokens":2400000,"output_tokens":18000}}}'; done > ~/.claude/projects/my-app/1.jsonl
+defaults delete $ID agents.claudeUsage 2>/dev/null
+run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 4; shot claude-usage; ./drag move $C 600; stop
+defaults read $ID agents.claudeUsage >/dev/null 2>&1 && echo "PASS asked Claude Code" || bad="$bad claude-asked"
+defaults delete $ID agents.claudeUsage 2>/dev/null
+
 echo "== an AI tool asks"
 run -onboarded YES -module.app.ultinotch.agents.enabled YES
 sock="$HOME/Library/Application Support/Ulti Notch/agents.sock"

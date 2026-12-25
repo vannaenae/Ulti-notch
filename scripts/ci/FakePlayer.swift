@@ -25,9 +25,12 @@ func say(_ s: String) { print(s); fflush(stdout) }
 for (name, command) in [("toggle", commands.togglePlayPauseCommand), ("play", commands.playCommand), ("pause", commands.pauseCommand), ("next", commands.nextTrackCommand)] {
     command.addTarget { _ in say("command \(name)"); return .success }
 }
+// Optional: title, artist, length, position.
+let args = CommandLine.arguments
 center.nowPlayingInfo = [
-    MPMediaItemPropertyTitle: "Bridge Test Song", MPMediaItemPropertyArtist: "CI Orchestra",
-    MPMediaItemPropertyPlaybackDuration: 240.0, MPNowPlayingInfoPropertyElapsedPlaybackTime: 60.0, MPNowPlayingInfoPropertyPlaybackRate: 1.0,
+    MPMediaItemPropertyTitle: args.count > 4 ? args[1] : "Bridge Test Song", MPMediaItemPropertyArtist: args.count > 4 ? args[2] : "CI Orchestra",
+    MPMediaItemPropertyPlaybackDuration: args.count > 4 ? Double(args[3])! : 240.0,
+    MPNowPlayingInfoPropertyElapsedPlaybackTime: args.count > 4 ? Double(args[4])! : 60.0, MPNowPlayingInfoPropertyPlaybackRate: 1.0,
     MPMediaItemPropertyArtwork: MPMediaItemArtwork(boundsSize: art.size) { _ in art },
 ]
 center.playbackState = .playing

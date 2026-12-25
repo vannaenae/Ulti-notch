@@ -240,14 +240,14 @@ public final class MediaModule: NotchModule {
             guard !Task.isCancelled else { return }
             let found = await LyricsFetcher.fetch(track)
             guard !Task.isCancelled else { return }
-            self?.setLyrics(found?.lines ?? [])
-            self?.plainLyrics = found?.plain
+            self?.setLyrics(found?.lines ?? [], plain: found?.plain)
             self?.lyricsFailed = found == nil
         }
     }
 
-    func setLyrics(_ lines: [LyricLine]) {
+    func setLyrics(_ lines: [LyricLine], plain: String? = nil) {
         lyrics = lines
+        plainLyrics = plain
         isLoadingLyrics = false
     }
 

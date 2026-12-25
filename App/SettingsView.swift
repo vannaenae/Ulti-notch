@@ -67,6 +67,7 @@ struct SettingsView: View {
 private struct GeneralSettings: View {
     @Bindable var preferences: IslandPreferences
     let updater: Updater
+    @AppStorage(MenuBarIcon.key) private var showsMenuBarIcon = true
     @State private var checksForUpdates = false
     @State private var launchesAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -82,6 +83,12 @@ private struct GeneralSettings: View {
                     Toggle(isOn: $checksForUpdates) { Explained(title: "Update automatically", detail: "Checks once a day and asks before installing.") }
                         .onAppear { checksForUpdates = updater.checksAutomatically }
                         .onChange(of: checksForUpdates) { _, on in updater.checksAutomatically = on }
+                    LabeledContent {
+                        Button("Check Now") { updater.checkNow() }
+                    } label: { Explained(title: "Updates", detail: "This is version \(AppModel.version).") }
+                }
+                Toggle(isOn: $showsMenuBarIcon) {
+                    Explained(title: "Show in menu bar", detail: "When it's off, get here with the gear in the notch, or by opening UltiNotch again.")
                 }
             }
             Section("Opening the notch") {
@@ -92,6 +99,11 @@ private struct GeneralSettings: View {
                     } label: { Explained(title: "Hover delay", detail: "\(Int(preferences.hoverDelay * 1000)) ms before it opens.") }
                 }
                 Toggle(isOn: $preferences.haptics) { Explained(title: "Haptic feedback", detail: "A light tap on the trackpad when it opens.") }
+            }
+            Section {
+                LabeledContent {
+                    Button("Quit UltiNotch") { NSApp.terminate(nil) }
+                } label: { Explained(title: "Quit", detail: "Takes the notch away until you open UltiNotch again.") }
             }
         }
         .formStyle(.grouped)
@@ -123,7 +135,7 @@ private struct AppearanceSettings: View {
                     Text("MacBook only").tag(IslandPreferences.Displays.builtIn)
                 } label: { Explained(title: "Show on", detail: "Screens without a notch get a matching island.") }
                 Toggle(isOn: $preferences.hidesInFullScreen) {
-                    Explained(title: "Hide in full screen", detail: "Off keeps it small, beside the camera. Screens without a notch always hide it.")
+                    Explained(title: "Hide in full screen", detail: "Click the notch to bring it out. Off keeps it small, beside the camera. Screens without a notch always hide it.")
                 }
             }
         }
@@ -154,6 +166,9 @@ private struct FeaturePage: View {
                     LabeledContent {
                         Button("Ask Again") { HUDService.askForTrustAgain() }
                     } label: { Explained(title: "Already switched on?", detail: "macOS can forget after an update. This removes the old entry and asks again.") }
+                    LabeledContent {
+                        Button("Reopen UltiNotch") { AppModel.reopen() }
+                    } label: { Explained(title: "Still waiting?", detail: "Sometimes macOS only passes it on to an app that has just opened.") }
                 } else if needsAccessibility, !model.isOn(feature.id) {
                     Text("macOS will ask you to allow Accessibility.").font(.caption).foregroundStyle(.secondary)
                 }

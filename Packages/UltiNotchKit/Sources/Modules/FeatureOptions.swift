@@ -192,12 +192,9 @@ private struct AgentOptions: View {
                     Explained(title: tool.name, detail: isOn ? "Connected through ~/\(tool.settingsPath)." : "Adds UltiNotch to ~/\(tool.settingsPath) and keeps a copy of the old file.")
                 }
             }
-            if module.offersUsage {
-                LabeledContent {
-                    Button("Show Usage") { module.setConnected(true, .claude) }
-                } label: { Explained(title: "Claude usage", detail: "How much of your 5-hour and weekly limits is used. Uses Claude Code's status line; if you have your own, it keeps working.") }
-            } else if module.tools[.claude] == true, module.usage?.current() == nil {
-                Text("Claude usage appears after your next message in Claude Code in a terminal. Needs a Claude Pro or Max plan.").font(.caption).foregroundStyle(.secondary)
+            if module.tools[.claude] == true {
+                Text("With this page of the notch open, UltiNotch asks Claude Code how much of your plan is used and adds up today's tokens from its history on this Mac. It never sees your login.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         } footer: {
             if let notice = module.notice { Text(notice).font(.caption).foregroundStyle(.secondary) }

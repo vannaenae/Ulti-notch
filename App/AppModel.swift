@@ -36,7 +36,12 @@ final class AppModel {
     ]
     private(set) var enabled: Set<ModuleID> = []
     /// Switched on but waiting for the user to allow Accessibility.
-    private(set) var waiting: Set<ModuleID> = []
+    private(set) var waiting: Set<ModuleID> = [] {
+        didSet {
+            connectDragAndLock()
+            shortcuts.apply()
+        }
+    }
     /// `-demoTab shortcuts` picks one at launch, for screenshots.
     var settingsPage: String? = UserDefaults.standard.string(forKey: "demoTab") ?? "general"
     let preferences = IslandPreferences()
@@ -48,6 +53,7 @@ final class AppModel {
     @ObservationIgnored private(set) var displays: DisplayManager?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var accessibilityTask: Task<Void, Never>?
+    @ObservationIgnored private let dragWatcher = WindowService()
 
     init() {
         #if APP_STORE
@@ -102,8 +108,12 @@ final class AppModel {
         if !UserDefaults.standard.bool(forKey: "onboarded") { windows.showWelcome() }
         // A new version says it's here: a closed notch looks like nothing happened.
         else if let last = UserDefaults.standard.string(forKey: "lastVersion"), last != Self.version {
-            // An update can lose the permission. Say so where it can be fixed.
-            if let lost = waiting.first { settingsPage = lost.rawValue }
+            // Without a Developer ID, macOS ties the permission to one build: after an update System
+            // Settings still shows it switched on, but it isn't. Clear that and ask again.
+            if let lost = waiting.first {
+                settingsPage = lost.rawValue
+                HUDService.askForTrustAgain()
+            }
             windows.showSettings()
         }
         UserDefaults.standard.set(Self.version, forKey: "lastVersion")
@@ -148,7 +158,6 @@ final class AppModel {
                 checks += 1
                 guard HUDService.isTrusted else { continue }
                 for id in self?.waiting ?? [] { await self?.apply(true, id) }
-                self?.shortcuts.apply()
                 self?.waiting = []
             }
         }
@@ -202,11 +211,31 @@ final class AppModel {
         }
     }
 
+    /// Opens again once this copy has quit, so the two never run side by side.
+    static func reopen() {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", "while kill -0 \(getpid()) 2>/dev/null; do sleep 0.2; done; open \"$0\"", Bundle.main.bundlePath]
+        do { try process.run() } catch { return NSSound.beep() }
+        NSApp.terminate(nil)
+    }
+
+    func showPermission(for id: ModuleID) {
+        settingsPage = id.rawValue
+        windows.showSettings()
+    }
+
     private func connectDragAndLock() {
         if let snap = module(WindowSnapModule.self, WindowSnapModule.descriptor.id) {
             content.isDraggingWindow = { [weak snap] in snap?.isDraggingWindow() ?? false }
             content.windowDragWillStart = { [weak snap] in snap?.dragWillStart() }
             content.snapWindow = { [weak snap] in snap?.snap(to: $0) }
+        } else if waiting.contains(WindowSnapModule.descriptor.id) {
+            // Seeing a drag needs no permission, only moving the window does. Offer the layouts
+            // anyway and lead to the permission, rather than do nothing.
+            content.isDraggingWindow = { [dragWatcher] in dragWatcher.isDraggingWindow() }
+            content.windowDragWillStart = { [dragWatcher] in dragWatcher.reset() }
+            content.snapWindow = { [weak self] _ in self?.showPermission(for: WindowSnapModule.descriptor.id) }
         } else {
             content.isDraggingWindow = nil
             content.windowDragWillStart = nil

@@ -71,6 +71,26 @@ public enum Lyrics {
         return lines.sorted { $0.time < $1.time }
     }
 
+    /// A guess for words nobody has timed: spread over the song, longer lines taking longer.
+    /// Good enough to keep the right part in view, not to say which line is being sung.
+    public static func estimated(_ plain: String, duration: Double) -> [LyricLine] {
+        let lines = plain.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+        let weights = lines.map { Double($0.count) + 12 }
+        // Most songs have a few seconds without words at both ends.
+        let start = duration * 0.06, singing = duration * 0.86, total = weights.reduce(0, +)
+        var sung = 0.0
+        return zip(lines, weights).map { line, weight in
+            defer { sung += weight }
+            return LyricLine(time: start + singing * sung / total, text: line)
+        }
+    }
+
+    /// Seconds of song until the next line, nil after the last.
+    public static func untilNext(_ lines: [LyricLine], at position: Double) -> Double? {
+        let next = currentIndex(lines, at: position).map { $0 + 1 } ?? 0
+        return lines.indices.contains(next) ? lines[next].time - 0.25 - position : nil
+    }
+
     /// Index of the line being sung, nil before the first.
     public static func currentIndex(_ lines: [LyricLine], at position: Double) -> Int? {
         // A touch early reads better than late.

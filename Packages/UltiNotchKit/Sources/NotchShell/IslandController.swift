@@ -4,6 +4,12 @@ import SwiftUI
 
 extension DisplayGeometry {
     init(_ screen: NSScreen) {
+        // `-demoNotch YES` pretends there's a camera, to test on Macs without one.
+        if UserDefaults.standard.bool(forKey: "demoNotch") {
+            let side = (screen.frame.width - 185) / 2
+            self.init(frame: screen.frame, safeAreaTop: 32, auxiliaryTopLeftWidth: side, auxiliaryTopRightWidth: side, menuBarHeight: 32)
+            return
+        }
         let notched = NSScreen.screens.first { $0.safeAreaInsets.top > 0 }
         self.init(
             frame: screen.frame,
@@ -39,6 +45,7 @@ final class IslandController {
     private var machine = IslandStateMachine()
     private var timers: [IslandTimer: Task<Void, Never>] = [:]
     private var monitors: [Any] = []
+    private var wasFullScreen = false
     private var isInside = false
     private var scroll = CGSize.zero
     private var scrollHandled = false
@@ -129,9 +136,13 @@ final class IslandController {
     /// Beside a camera there's a black strip to stay in, so the island shrinks into it.
     /// Without one it would cover the film, so it goes away.
     func setFullScreen(_ isFullScreen: Bool) {
+        // Opened by the user over a full-screen app: leave it. It's hidden once closed, when this is checked again.
+        let isLeftOpen = wasFullScreen && machine.state.isOpen
+        wasFullScreen = isFullScreen
         let slim = isFullScreen && model.notch.kind == .hardware
         if model.isSlim != slim { model.isSlim = slim }
-        setSuppressed(isFullScreen && (!slim || preferences.hidesInFullScreen))
+        let hides = isFullScreen && (!slim || preferences.hidesInFullScreen)
+        if !(hides && isLeftOpen) { setSuppressed(hides) }
     }
 
     private func setSuppressed(_ suppressed: Bool) {
@@ -260,7 +271,7 @@ final class IslandController {
         onGlobal(.leftMouseDown) {
             $0.dragBaseline = NSPasteboard(name: .drag).changeCount
             $0.content.windowDragWillStart?()
-            $0.send(.clickedOutside)
+            if $0.machine.isSuppressed { $0.clickedWhileHidden() } else { $0.send(.clickedOutside) }
         }
 
         let local = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .scrollWheel, .keyDown]) { [weak self] event in
@@ -290,8 +301,20 @@ final class IslandController {
         }
     }
 
+    /// Hidden for a full-screen app, but the camera is still there to click. It comes out, and
+    /// hides again once closed. Without a camera there's nothing to aim at, only the film.
+    private func clickedWhileHidden() {
+        var notch = model.notch.rect
+        notch.size.height += 10
+        guard model.notch.kind == .hardware, notch.contains(NSEvent.mouseLocation) else { return }
+        show()
+        // So that moving away closes it.
+        pointerMoved()
+    }
+
     private func pointerMoved() {
-        guard !isMenuOpen else { return }
+        // While hidden, clicks belong to the app underneath.
+        guard !isMenuOpen, !machine.isSuppressed else { return }
         // Reaches past the top edge so slamming the pointer into the notch counts.
         var area = model.islandFrame(for: content).insetBy(dx: -4, dy: -4)
         area.size.height += 10
@@ -304,7 +327,7 @@ final class IslandController {
 
     /// Opens the tray as a dragged file nears the notch, before it's over our window.
     private func fileDragMoved() {
-        guard content.onFileDrop != nil else { return }
+        guard content.onFileDrop != nil, !machine.isSuppressed else { return }
         let pasteboard = NSPasteboard(name: .drag)
         guard pasteboard.changeCount != dragBaseline, pasteboard.types?.contains(.fileURL) == true else { return }
         let near = model.islandFrame(for: content).insetBy(dx: -90, dy: -70).contains(NSEvent.mouseLocation)
