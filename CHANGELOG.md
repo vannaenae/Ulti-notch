@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.3.0-preview.7] - 2026-12-25
+
 ### Added
 - AI Coding: today's tokens, and your Claude plan's limits without needing a terminal session. UltiNotch asks your own copy of Claude Code and never sees your login.
 - Settings → General: hide the menu bar icon, check for updates, and quit.
