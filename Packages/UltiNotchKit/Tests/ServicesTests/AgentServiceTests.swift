@@ -81,7 +81,7 @@ struct AgentServiceTests {
         try Data(#"{"statusLine":{"type":"command","command":"grep -o five_hour"}}"#.utf8).write(to: file)
         let service = AgentService(folder: home.appending(path: "s"), home: home)
         try service.setConnected(true, .claude)
-        #expect(service.reportsUsage)
+        #expect(AgentHooks.reportsUsage(in: try Data(contentsOf: file)))
         let root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         let line = try #require((root["statusLine"] as? [String: Any])?["command"] as? String)
         let input = #"{"session_id":"s","rate_limits":{"five_hour":{"used_percentage":23.5,"resets_at":1738425600}}}"#
@@ -134,6 +134,32 @@ struct AgentServiceTests {
         await LocalServers.stop(server)
         process.waitUntilExit()
         #expect(process.terminationReason == .uncaughtSignal)
+    }
+
+    /// A stand-in program: it checks what it's asked and answers like the real one.
+    @Test func asksEachCopyOfClaudeCode() async throws {
+        defer { try? FileManager.default.removeItem(at: home.deletingLastPathComponent()) }
+        let claude = ClaudeProgram(home: home)
+        func install(_ path: String, _ script: String) throws {
+            let file = home.appending(path: path)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("#!/bin/sh\n\(script)\n".utf8).write(to: file)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        }
+        func reply(_ answer: String) -> String { #"read line; case "$line" in *get_usage*) echo '{"type":"control_response","response":{"response":\#(answer)}}';; esac"# }
+        try install(".local/bin/claude", "exit 1")
+        // Anything else installed on this Mac comes after these, and it isn't signed in.
+        #expect(claude.copies().first?.path == home.appending(path: ".local/bin/claude").path && claude.isInstalled)
+        try install(".vscode/extensions/anthropic.claude-code-2.1.99/resources/native-binary/claude", "exit 1")
+        try install(".vscode/extensions/anthropic.claude-code-2.1.358/resources/native-binary/claude", reply(#"{"rate_limits_available":false}"#))
+        #expect(await claude.plan() == .noLimits)
+        try install("Library/Application Support/Claude/claude-code/2.1.358/build/claude.app/Contents/MacOS/claude", "[ -z \"$ANTHROPIC_API_KEY\" ] && [ \"$HOME\" = \"\(home.path)\" ] && " + reply(#"{"rate_limits_available":true,"rate_limits":{"five_hour":{"utilization":7,"resets_at":null}}}"#))
+        guard case .limits(let usage) = await claude.plan() else { Issue.record("No limits"); return }
+        #expect(usage.session?.percent == 7)
+        #expect(claude.copies().filter { $0.path.contains(".vscode") }.first?.path.contains("2.1.358") == true)
+        // Quoted, as this folder has a space and an apostrophe in it.
+        try install(".local/bin/claude", "echo \"$1 $2\"")
+        #expect(await run(try #require(claude.signInCommand), "") == ("auth login\n", 0))
     }
 
     @Test func readsClaudeHistoryAsItGrows() async throws {

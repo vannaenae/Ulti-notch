@@ -16,6 +16,9 @@ public final class AgentService: ServiceLifecycle {
         case hungUp(UUID)
     }
 
+    /// The program itself, for the plan's limits, and what it wrote down, for tokens.
+    public let claude: ClaudeProgram
+    public let claudeHistory: ClaudeHistory
     public let messages = Broadcast<Message>()
     /// The app the user switched to.
     public let appChanges = Broadcast<String>()
@@ -28,6 +31,8 @@ public final class AgentService: ServiceLifecycle {
     public init(folder: URL = .applicationSupportDirectory.appending(path: "Ulti Notch"), home: URL = .homeDirectory) {
         socket = folder.appending(path: "agents.sock")
         self.home = home
+        claude = ClaudeProgram(home: home)
+        claudeHistory = ClaudeHistory(home: home)
     }
 
     public func start() {
@@ -139,12 +144,11 @@ public final class AgentService: ServiceLifecycle {
 
     public func isInstalled(_ tool: AgentTool) -> Bool {
         FileManager.default.fileExists(atPath: home.appending(path: tool.settingsPath).deletingLastPathComponent().path)
+            || (tool == .claude && claude.isInstalled)
     }
 
     public func isConnected(_ tool: AgentTool) -> Bool { AgentHooks.isInstalled(in: try? Data(contentsOf: settings(tool))) }
 
-    /// Connected by an older version, which didn't ask for usage yet.
-    public var reportsUsage: Bool { AgentHooks.reportsUsage(in: try? Data(contentsOf: settings(.claude))) }
     public func isSwitchedOff(_ tool: AgentTool) -> Bool { AgentHooks.areSwitchedOff(in: try? Data(contentsOf: settings(tool))) }
 
     public func setConnected(_ on: Bool, _ tool: AgentTool) throws {
@@ -155,6 +159,7 @@ public final class AgentService: ServiceLifecycle {
             // The file as it was before the first time, in case anyone wants it back.
             let backup = file.appendingPathExtension("before-ulti-notch")
             if let old, !AgentHooks.isInstalled(in: old) { try old.write(to: backup, options: .atomic) }
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try new.write(to: file, options: .atomic)
         } else if let old {
             try AgentHooks.removing(from: old).write(to: file, options: .atomic)

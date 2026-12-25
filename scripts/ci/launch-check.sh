@@ -164,6 +164,25 @@ run -onboarded YES -media.lyrics YES -demoOpen YES; ./drag move $C 60; sleep 4
 for i in 1 2 3; do shot "lyrics-$i"; sleep 5; done
 ./drag move $C 600; stop
 
+echo "== Claude Code: the real one, signed out"
+mkdir -p ~/.claude; echo '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/usr/bin/true http://ulti-notch/claude"}]}]}}' > ~/.claude/settings.json
+npm install -g @anthropic-ai/claude-code >/dev/null 2>&1; ls -lL "$(npm prefix -g)/bin/claude"; claude --version
+ai() { ./drag press 49 option; sleep 1; ./drag type "ai coding"; sleep 0.5; ./drag press 36 none; sleep 0.6; ./drag move $C 60; sleep "$1"; }
+run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 8; shot claude-signed-out; ./drag move $C 600; stop
+pgrep -fl "stream-json" && bad="$bad claude-left-running"
+echo "== Claude Code: a stand-in with a plan, and today's history"
+mkdir -p ~/.local/bin ~/.claude/projects/my-app; date=$(date -u +%Y-%m-%dT%H:%M:%S)
+cat > ~/.local/bin/claude <<E
+#!/bin/sh
+read -r line; case "\$line" in *get_usage*) echo '{"type":"control_response","response":{"subtype":"success","response":{"rate_limits_available":true,"rate_limits":{"five_hour":{"utilization":37,"resets_at":"$(date -u -v+2H +%Y-%m-%dT%H:%M:%S)+00:00"},"seven_day":{"utilization":61,"resets_at":"$(date -u -v+3d +%Y-%m-%dT%H:%M:%S)+00:00"}}}}}';; esac
+E
+chmod +x ~/.local/bin/claude
+for id in a a b; do echo '{"type":"assistant","timestamp":"'$date'.000Z","message":{"id":"'$id'","usage":{"input_tokens":3,"cache_creation_input_tokens":90000,"cache_read_input_tokens":2400000,"output_tokens":18000}}}'; done > ~/.claude/projects/my-app/1.jsonl
+defaults delete $ID agents.claudeUsage 2>/dev/null
+run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 4; shot claude-usage; ./drag move $C 600; stop
+defaults read $ID agents.claudeUsage >/dev/null 2>&1 && echo "PASS asked Claude Code" || bad="$bad claude-asked"
+defaults delete $ID agents.claudeUsage 2>/dev/null
+
 echo "== an AI tool asks"
 run -onboarded YES -module.app.ultinotch.agents.enabled YES
 sock="$HOME/Library/Application Support/Ulti Notch/agents.sock"

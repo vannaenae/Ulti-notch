@@ -284,7 +284,15 @@ struct SnapshotTests {
         let quiet = AgentsModule()
         quiet.tools = [.claude: true]
         quiet.usage = busy.usage
+        quiet.tokens = ClaudeTokens(input: 11_478_000, output: 56_600, cached: 10_391_000)
         try await snapshot("I2-agents-usage", state: .expanded, page: page(quiet))
+        let signedOut = AgentsModule()
+        signedOut.tools = [.claude: true]
+        signedOut.plan = .noLimits
+        signedOut.tokens = quiet.tokens
+        try await snapshot("I3-agents-sign-in", state: .expanded, page: page(signedOut))
+        busy.tokens = quiet.tokens
+        try await snapshot("I4-agents-all", state: .expanded, page: page(busy))
         let ask = AgentEvent(tool: .claude, session: "3", name: "PermissionRequest", project: "my-app", toolName: "Bash", detail: "git push origin main")
         _ = busy.board.handle(ask, request: UUID())
         try await snapshot("J-agents-ask", state: .expanded, page: page(busy))
