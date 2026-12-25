@@ -151,7 +151,7 @@ kill $full; wait $full 2>/dev/null; sleep 2; stop
 echo "== the menu bar icon can go, and the app stays"
 press_in_settings() { # <dx> <dy> from the window's corner
   ./drag click $(osascript -e 'tell application "System Events" to tell process "UltiNotch" to get position of window "UltiNotch Settings"' | tr -d ' ' | awk -F, -v x="$1" -v y="$2" '{print $1+x, $2+y}'); }
-run -onboarded YES -demoSettings YES; shot settings-general; press_in_settings 737 119; sleep 2; shot no-menu-icon
+run -onboarded YES -demoSettings YES; press_in_settings 550 14; sleep 0.5; shot settings-general; press_in_settings 737 119; sleep 2; shot no-menu-icon
 [ "$(defaults read $ID menuBar.shows)" = 0 ] && kill -0 $pid && echo "PASS menu bar icon" || bad="$bad menu-icon"
 press_in_settings 698 390; sleep 2
 kill -0 $pid 2>/dev/null && { bad="$bad quit"; stop; } || echo "PASS quit from settings"
