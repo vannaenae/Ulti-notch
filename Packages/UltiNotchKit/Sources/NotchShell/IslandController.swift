@@ -4,6 +4,12 @@ import SwiftUI
 
 extension DisplayGeometry {
     init(_ screen: NSScreen) {
+        // `-demoNotch YES` pretends there's a camera, to test on Macs without one.
+        if UserDefaults.standard.bool(forKey: "demoNotch") {
+            let side = (screen.frame.width - 185) / 2
+            self.init(frame: screen.frame, safeAreaTop: 32, auxiliaryTopLeftWidth: side, auxiliaryTopRightWidth: side, menuBarHeight: 32)
+            return
+        }
         let notched = NSScreen.screens.first { $0.safeAreaInsets.top > 0 }
         self.init(
             frame: screen.frame,
@@ -260,7 +266,7 @@ final class IslandController {
         onGlobal(.leftMouseDown) {
             $0.dragBaseline = NSPasteboard(name: .drag).changeCount
             $0.content.windowDragWillStart?()
-            $0.send(.clickedOutside)
+            if $0.machine.isSuppressed { $0.clickedWhileHidden() } else { $0.send(.clickedOutside) }
         }
 
         let local = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .scrollWheel, .keyDown]) { [weak self] event in
@@ -290,8 +296,20 @@ final class IslandController {
         }
     }
 
+    /// Hidden for a full-screen app, but the camera is still there to click. It comes out, and
+    /// hides again once closed. Without a camera there's nothing to aim at, only the film.
+    private func clickedWhileHidden() {
+        var notch = model.notch.rect
+        notch.size.height += 10
+        guard model.notch.kind == .hardware, notch.contains(NSEvent.mouseLocation) else { return }
+        show()
+        // So that moving away closes it.
+        pointerMoved()
+    }
+
     private func pointerMoved() {
-        guard !isMenuOpen else { return }
+        // While hidden, clicks belong to the app underneath.
+        guard !isMenuOpen, !machine.isSuppressed else { return }
         // Reaches past the top edge so slamming the pointer into the notch counts.
         var area = model.islandFrame(for: content).insetBy(dx: -4, dy: -4)
         area.size.height += 10

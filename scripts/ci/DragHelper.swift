@@ -93,6 +93,16 @@ case "rclick":
         CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .right)?.post(tap: .cghidEventTap)
         usleep(60_000)
     }
+case "pixel": // pixel <x> <y>: its colour, 0 to 255. Points, on the main screen.
+    let shot = Process()
+    shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+    shot.arguments = ["-x", "-m", "pixel.png"]
+    try! shot.run()
+    shot.waitUntilExit()
+    let image = NSBitmapImageRep(data: try! Data(contentsOf: URL(fileURLWithPath: "pixel.png")))!
+    let scale = Double(image.pixelsWide) / NSScreen.screens[0].frame.width
+    let c = image.colorAt(x: Int(Double(args[2])! * scale), y: Int(Double(args[3])! * scale))!.usingColorSpace(.sRGB)!
+    print(Int(c.redComponent * 255), Int(c.greenComponent * 255), Int(c.blueComponent * 255))
 case "key":
     for state in [0x0A, 0x0B] {
         NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,

@@ -140,6 +140,30 @@ read -r _ X4 W4 state < <(tail -1 full.log)
 [ "$state" = window ] && [ $((X4 - C)) -le 2 ] && [ $((C - X4)) -le 2 ] && [ $((W4 - C)) -le 2 ] && echo "PASS snap out of full screen" || bad="$bad snap-full-screen"
 kill $full; wait $full 2>/dev/null; sleep 2; stop
 
+echo "== hidden in full screen: a click on the notch brings it out"
+run -onboarded YES -demoNotch YES -island.hidesInFullScreen YES; ./drag full > full.log & full=$!; sleep 5; ./drag move $C 600; sleep 1
+hidden=$(./drag pixel $((C-190)) 100); ./drag click $C 12; sleep 1.5; shot fullscreen-clicked; out=$(./drag pixel $((C-190)) 100)
+./drag move $C 600; sleep 2.5; again=$(./drag pixel $((C-190)) 100); shot fullscreen-hidden-again
+echo "beside the camera: hidden $hidden, clicked $out, away $again"
+[ "${hidden%% *}" -gt 150 ] && [ "${out%% *}" -lt 60 ] && [ "${again%% *}" -gt 150 ] && echo "PASS click in full screen" || bad="$bad full-screen-click"
+kill $full; wait $full 2>/dev/null; sleep 2; stop
+
+echo "== the menu bar icon can go, and the app stays"
+icons() { osascript -e 'tell application "System Events" to tell process "UltiNotch" to count (menu bar items of menu bars whose description is "status menu" or description is "UltiNotch")' 2>&1; }
+run -onboarded YES -demoSettings YES; before=$(icons); shot settings-general
+osascript -e 'tell application "System Events" to tell process "UltiNotch"' -e 'repeat with e in (entire contents of window 1)' -e 'try' -e 'if class of e is checkbox and (name of e contains "menu bar" or description of e contains "menu bar") then' -e 'click e' -e 'return "clicked"' -e 'end if' -e 'end try' -e 'end repeat' -e 'end tell'
+sleep 2; shot no-menu-icon; echo "icons: $before then $(icons); setting: $(defaults read $ID menuBar.shows 2>/dev/null)"
+[ "$(defaults read $ID menuBar.shows 2>/dev/null)" = 0 ] && kill -0 $pid && echo "PASS menu bar icon" || bad="$bad menu-icon"
+osascript -e 'tell application "System Events" to tell process "UltiNotch"' -e 'repeat with e in (entire contents of window 1)' -e 'try' -e 'if class of e is button and name of e is "Quit UltiNotch" then' -e 'click e' -e 'return "clicked"' -e 'end if' -e 'end try' -e 'end repeat' -e 'end tell'
+sleep 2; kill -0 $pid 2>/dev/null && { bad="$bad quit"; stop; } || echo "PASS quit from settings"
+defaults delete $ID menuBar.shows 2>/dev/null
+
+echo "== lyrics move with the song"
+kill $player; sleep 1; FakePlayer.app/Contents/MacOS/FakePlayer Yellow Coldplay 267 60 > player.log 2>&1 & player=$!; sleep 2
+run -onboarded YES -media.lyrics YES -demoOpen YES; ./drag move $C 60; sleep 4
+for i in 1 2 3; do shot "lyrics-$i"; sleep 5; done
+./drag move $C 600; stop
+
 echo "== an AI tool asks"
 run -onboarded YES -module.app.ultinotch.agents.enabled YES
 sock="$HOME/Library/Application Support/Ulti Notch/agents.sock"

@@ -74,6 +74,14 @@ struct VideoFeatureTests {
         #expect(lines[0].text == "First" && lines[3].text == "Again")
         #expect(Lyrics.currentIndex(lines, at: 5) == nil)
         #expect(Lyrics.currentIndex(lines, at: 21) == 2)
+        #expect(Lyrics.untilNext(lines, at: 5) == 7.25 && Lyrics.untilNext(lines, at: 21) == 38.75 && Lyrics.untilNext(lines, at: 60) == nil)
+    }
+
+    @Test func untimedLyricsMoveThroughTheSong() {
+        let lines = Lyrics.estimated("One\r\nTwo two two\n\nLast", duration: 200)
+        #expect(lines.map(\.text) == ["One", "Two two two", "", "Last"])
+        #expect(lines[0].time == 12 && lines.map(\.time) == lines.map(\.time).sorted() && lines[3].time < 184)
+        #expect(Lyrics.currentIndex(lines, at: 0) == nil && Lyrics.currentIndex(lines, at: 199) == 3)
     }
 
     @Test func offersOnlyUsefulFormats() {

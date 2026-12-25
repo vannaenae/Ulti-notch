@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+- Settings → General: hide the menu bar icon, check for updates, and quit.
+- With "Hide in full screen" on, click the notch to bring UltiNotch out. It hides again when you move away.
+
+### Changed
+- Lyrics glide along with the song. Songs nobody has timed move too, at a rough pace.
+
 ### Fixed
 - Window Snap stopped working after an update, because macOS forgets the permission while still showing it switched on. UltiNotch now clears the old entry and asks again, and its settings have a button to reopen it if macOS still holds back.
 - Without the permission, dropping a window on a layout or pressing a snap shortcut did nothing. Both now open the page where you can allow it.

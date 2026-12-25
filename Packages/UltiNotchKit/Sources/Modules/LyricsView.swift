@@ -1,43 +1,71 @@
 import NotchModuleKit
 import SwiftUI
 
-/// The line being sung, with its neighbours. Moves with the song's position.
+/// The song's words, gliding along so the line being sung stays in view.
 struct LyricsView: View {
     let module: MediaModule
-    var lineCount = 5
     var size: CGFloat = 12
 
     var body: some View {
         if let track = module.track, !module.lyrics.isEmpty {
-            TimelineView(.animation(minimumInterval: 0.3, paused: !track.isPlaying)) { context in
-                let current = Lyrics.currentIndex(module.lyrics, at: track.position(at: track.isPlaying ? context.date : track.elapsedAt))
-                let first = max(0, (current ?? 0) - 1)
-                VStack(alignment: .leading, spacing: 5) {
-                    ForEach(module.lyrics[first..<min(module.lyrics.count, first + lineCount)]) { line in
-                        let isCurrent = current.map { module.lyrics[$0] == line } ?? false
-                        Text(line.text.isEmpty ? "♪" : line.text)
-                            .font(.system(size: size, weight: isCurrent ? .bold : .medium))
-                            .foregroundStyle(.white.opacity(isCurrent ? 1 : 0.35))
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .animation(.spring(duration: 0.4), value: current)
-                // Long lines overflow this box instead of stretching the island's layout.
-                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
-            }
-            .clipped()
-            .mask(LinearGradient(stops: [.init(color: .black, location: 0.75), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-        } else if module.track != nil, let plain = module.plainLyrics {
-            ScrollView(showsIndicators: false) {
-                Text(plain).font(.system(size: size, weight: .medium)).foregroundStyle(.white.opacity(0.8))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            MovingLyrics(lines: module.lyrics, isTimed: true, track: track, size: size)
+        } else if let track = module.track, let plain = module.plainLyrics {
+            MovingLyrics(lines: Lyrics.estimated(plain, duration: track.duration ?? 0), isTimed: false, track: track, size: size)
         } else {
             Text(module.track == nil ? "Play a song for lyrics" : module.isLoadingLyrics ? "Finding lyrics…"
                 : module.lyricsFailed ? "Couldn't reach the lyrics site" : "No lyrics for this song")
                 .font(.system(size: 11)).foregroundStyle(.white.opacity(0.45)).multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+private struct MovingLyrics: View {
+    let lines: [LyricLine]
+    /// False when the times are a guess: the words move, but no line is picked out.
+    let isTimed: Bool
+    let track: MediaTrack
+    let size: CGFloat
+    @State private var current: Int?
+
+    /// Start over when the song, its position or its state changes.
+    private struct Moment: Equatable {
+        var lines: [LyricLine], elapsed: Double, at: Date, rate: Double, isPlaying: Bool
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(lines.indices, id: \.self) { i in
+                        let isCurrent = isTimed && i == current
+                        Text(lines[i].text.isEmpty && isTimed ? "♪" : lines[i].text)
+                            .font(.system(size: size, weight: isCurrent ? .bold : .medium))
+                            .foregroundStyle(.white.opacity(isCurrent ? 1 : isTimed ? 0.35 : 0.8))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(.vertical, 6)
+            }
+            .onChange(of: current) { old, new in
+                // The first time it's already there; after that it glides.
+                withAnimation(old == nil ? nil : .smooth(duration: 0.5)) { proxy.scrollTo(new ?? 0, anchor: UnitPoint(x: 0, y: 0.35)) }
+            }
+        }
+        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12), .init(color: .black, location: 0.8), .init(color: .clear, location: 1)],
+                             startPoint: .top, endPoint: .bottom))
+        .task(id: Moment(lines: lines, elapsed: track.elapsed, at: track.elapsedAt, rate: track.rate, isPlaying: track.isPlaying)) { await follow() }
+    }
+
+    /// Sleeps from line to line, so nothing runs in between.
+    private func follow() async {
+        guard isTimed || track.duration != nil else { return }
+        while !Task.isCancelled {
+            let position = track.position(at: Date())
+            current = Lyrics.currentIndex(lines, at: position)
+            guard track.isPlaying, let wait = Lyrics.untilNext(lines, at: position) else { return }
+            try? await Task.sleep(for: .seconds(max(0.02, wait / track.rate)))
         }
     }
 }

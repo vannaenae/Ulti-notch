@@ -206,6 +206,14 @@ struct SnapshotTests {
 
     @Test func lyrics() async throws { try await snapshot("C-lyrics", state: .expanded, showsLyrics: true) }
 
+    @Test func untimedLyrics() async throws {
+        let m = media(), saved = m.showsLyrics
+        defer { m.showsLyrics = saved }
+        m.showsLyrics = true
+        m.setLyrics([], plain: (1...40).map { "Words nobody has timed, line \($0)" }.joined(separator: "\n"))
+        try await snapshot("C-lyrics-untimed", state: .expanded, page: ModulePage(id: "a.b.home", title: "Home", symbol: "house.fill", view: AnyView(HomeView(media: m, calendar: nil))))
+    }
+
     @Test func home() async throws { try await snapshot("5-home", state: .expanded) }
 
     @Test func spotify() async throws {
