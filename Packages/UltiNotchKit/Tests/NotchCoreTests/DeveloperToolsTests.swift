@@ -133,6 +133,21 @@ struct DeveloperToolsTests {
         #expect(ClaudeUsage(statusLine: Data(#"{"rate_limits":{}}"#.utf8)) == nil)
     }
 
+    @Test func countsClaudeTokensOnce() throws {
+        func line(_ id: String, _ time: String, output: Int, type: String = "assistant") -> Data {
+            Data(#"{"type":"\#(type)","timestamp":"\#(time)","message":{"id":"\#(id)","usage":{"input_tokens":2,"cache_creation_input_tokens":30,"cache_read_input_tokens":500,"output_tokens":\#(output)}}}"#.utf8)
+        }
+        var count = ClaudeTokenCount()
+        count.add(line: line("old", "2026-12-24T23:59:59.900Z", output: 1000))
+        // One answer in three parts, the first written before it was finished.
+        for output in [1, 70, 70] { count.add(line: line("a", "2026-12-25T00:00:01.000Z", output: output)) }
+        count.add(line: line("b", "2026-12-25T09:00:00Z", output: 5))
+        count.add(line: line("c", "2026-12-25T09:00:00.000Z", output: 9, type: "user"))
+        count.add(line: Data(#"{"type":"assistant","usage":"#.utf8))
+        let midnight = try Date("2026-12-25T00:00:00Z", strategy: .iso8601)
+        #expect(count.total(since: midnight) == ClaudeTokens(input: 1064, output: 75, cached: 1000))
+    }
+
     @Test func requestArrivesInPieces() {
         let whole = Data("POST /claude HTTP/1.1\r\nHost: x\r\nX-App: com.apple.Terminal\r\nContent-Length: 5\r\n\r\nhello".utf8)
         for n in 0..<whole.count { #expect(HookRequest(whole.prefix(n)) == nil) }
