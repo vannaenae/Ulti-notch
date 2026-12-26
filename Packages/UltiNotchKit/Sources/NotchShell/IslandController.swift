@@ -325,14 +325,16 @@ final class IslandController {
         send(inside ? .pointerEntered : .pointerExited)
     }
 
-    /// Opens the tray as a dragged file nears the notch, before it's over our window.
+    /// Opens the tray as a dragged file nears the notch, before it's over our window. Hidden for
+    /// a full-screen app, it comes out for the file and hides again once closed.
     private func fileDragMoved() {
-        guard content.onFileDrop != nil, !machine.isSuppressed else { return }
+        guard content.onFileDrop != nil else { return }
         let pasteboard = NSPasteboard(name: .drag)
         guard pasteboard.changeCount != dragBaseline, pasteboard.types?.contains(.fileURL) == true else { return }
         let near = model.islandFrame(for: content).insetBy(dx: -90, dy: -70).contains(NSEvent.mouseLocation)
         guard near != isFileDragNear else { return }
         isFileDragNear = near
+        if near, machine.isSuppressed { send(.suppressionChanged(false)) }
         dragChanged()
     }
 
