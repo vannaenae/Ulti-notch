@@ -1,7 +1,7 @@
 name: App Store
 
-# Builds the App Store edition and sends it to App Store Connect, where it shows up under
-# TestFlight. It never submits for review: that stays a button for a person.
+# Builds the App Store edition, sends it to App Store Connect and submits it for review. Apple
+# publishes it once approved. Untick "submit" to stop at TestFlight.
 #
 # Needs the secrets from scripts/setup-app-store.sh and the app record described in docs/APP_STORE.md.
 on:
@@ -13,6 +13,14 @@ on:
       privacy_url:
         description: "Address of the live privacy policy, starting https://"
         required: true
+        default: "https://vannaenae.github.io/Ulti-notch/privacy.html"
+      whats_new:
+        description: "What's new, shown to everyone. Needed for every version after the first"
+        required: false
+      submit:
+        description: "Submit for review, and publish once approved"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -27,7 +35,7 @@ defaults:
 jobs:
   upload:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       VERSION: ${{ inputs.version }}
       PRIVACY_URL: ${{ inputs.privacy_url }}
@@ -63,3 +71,11 @@ jobs:
           plutil -insert teamID -string "$TEAM_ID" "$options"
           xcodebuild -exportArchive -archivePath build/UltiNotch.xcarchive -exportOptionsPlist "$options" -exportPath build/export \
             -allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+      - name: Submit for review
+        if: inputs.submit
+        env:
+          KEY_P8: ${{ secrets.APP_STORE_KEY_P8 }}
+          KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
+          WHATS_NEW: ${{ inputs.whats_new }}
+        run: swift scripts/submit-for-review.swift "$VERSION" "$GITHUB_RUN_NUMBER"
