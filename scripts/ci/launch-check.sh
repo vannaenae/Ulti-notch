@@ -140,6 +140,17 @@ read -r _ X4 W4 state < <(tail -1 full.log)
 [ "$state" = window ] && [ $((X4 - C)) -le 2 ] && [ $((C - X4)) -le 2 ] && [ $((W4 - C)) -le 2 ] && echo "PASS snap out of full screen" || bad="$bad snap-full-screen"
 kill $full; wait $full 2>/dev/null; sleep 2; stop
 
+echo "== drop a file in full screen, on a screen without a camera"
+cp files/photo.png files/fullscreen-photo.png
+run -onboarded YES; ./drag full "$PWD/files/fullscreen-photo.png" > full.log & full=$!; sleep 5; ./drag move $C 600; sleep 1
+hidden=$(./drag pixel $C 12)
+./drag drag $C 500 $C 24 $((C-163)) 85 4 & sleep 5.5; shot fullscreen-filedrag; wait $!; sleep 1.5; grep 'drag ended' full.log
+./drag move $C 600; sleep 3; again=$(./drag pixel $C 12); shot fullscreen-filedrag-after
+echo "top of the screen: before $hidden, after $again"
+defaults read $ID shelf.items 2>/dev/null | grep -q fullscreen-photo.png && echo "PASS drop in full screen" || bad="$bad full-screen-drop"
+[ "${hidden%% *}" -gt 150 ] && [ "${again%% *}" -gt 150 ] && echo "PASS hidden before and after" || bad="$bad full-screen-drop-hides"
+kill $full; wait $full 2>/dev/null; sleep 2; stop
+
 echo "== hidden in full screen: a click on the notch brings it out"
 run -onboarded YES -demoNotch YES -island.hidesInFullScreen YES; ./drag full > full.log & full=$!; sleep 5; ./drag move $C 600; sleep 1
 hidden=$(./drag pixel $((C-190)) 100); ./drag click $C 12; sleep 1.5; shot fullscreen-clicked; out=$(./drag pixel $((C-190)) 100)
