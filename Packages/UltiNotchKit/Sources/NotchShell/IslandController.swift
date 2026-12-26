@@ -151,9 +151,12 @@ final class IslandController {
         guard suppressed != machine.isSuppressed else { return }
         hiddenHover?.cancel()
         // Already there, for example after Escape: it has to leave and come back.
-        isInside = suppressed && isOnCamera
+        // Unless it had just come back and was about to open.
+        let wasOpening = timers[.hoverIntent] != nil
+        isInside = suppressed && isOnCamera && !wasOpening
         if suppressed { panel.ignoresMouseEvents = true }
         send(.suppressionChanged(suppressed))
+        if suppressed, wasOpening { pointerMoved() }
     }
 
     /// Opens on a given page. Used by the welcome guide and for screenshots.
