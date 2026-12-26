@@ -32,9 +32,13 @@ Only a person can do these. Apple has no way to do them from a script.
 3. **Register the bundle ID** at [Identifiers](https://developer.apple.com/account/resources/identifiers/list): App IDs → App → explicit → `com.soulspce.UltiNotch`. No capabilities to tick.
 4. **Create the app** at [App Store Connect](https://appstoreconnect.apple.com/apps): + → New App → macOS. Name `UltiNotch` (one word: `Ulti Notch` is taken), that bundle ID, SKU `ulti-notch`. This is where you find out whether the name is free.
 5. **Store the upload key:** run `scripts/setup-app-store.sh` on your Mac.
-6. **Upload:** GitHub → Actions → App Store → Run workflow. The build appears under TestFlight after Apple processes it.
+6. **Upload:** GitHub → Actions → App Store → Run workflow, with **Submit for review** unticked. The build appears under TestFlight after Apple processes it.
 7. **Try it from TestFlight** on a real Mac, using the list below.
 8. **Fill in the listing** with the text below, add screenshots, press Add for Review.
+
+## Later versions
+
+GitHub → Actions → App Store → Run workflow. Type the version and what's new, and leave **Submit for review** ticked. It uploads, submits, and Apple publishes the version once approved. It stops, and says why, if another version is still with Apple or the last one was rejected.
 
 ## Check on a real Mac before review
 
