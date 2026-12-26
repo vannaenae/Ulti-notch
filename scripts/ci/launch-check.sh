@@ -140,13 +140,19 @@ read -r _ X4 W4 state < <(tail -1 full.log)
 [ "$state" = window ] && [ $((X4 - C)) -le 2 ] && [ $((C - X4)) -le 2 ] && [ $((W4 - C)) -le 2 ] && echo "PASS snap out of full screen" || bad="$bad snap-full-screen"
 kill $full; wait $full 2>/dev/null; sleep 2; stop
 
-echo "== hidden in full screen: a click on the notch brings it out"
-run -onboarded YES -demoNotch YES -island.hidesInFullScreen YES; ./drag full > full.log & full=$!; sleep 5; ./drag move $C 600; sleep 1
-hidden=$(./drag pixel $((C-190)) 100); ./drag click $C 12; sleep 1.5; shot fullscreen-clicked; out=$(./drag pixel $((C-190)) 100)
-./drag move $C 600; sleep 2.5; again=$(./drag pixel $((C-190)) 100); shot fullscreen-hidden-again
-echo "beside the camera: hidden $hidden, clicked $out, away $again"
-[ "${hidden%% *}" -gt 150 ] && [ "${out%% *}" -lt 60 ] && [ "${again%% *}" -gt 150 ] && echo "PASS click in full screen" || bad="$bad full-screen-click"
-kill $full; wait $full 2>/dev/null; sleep 2; stop
+echo "== full screen: point at the notch, or click it"
+from_full_screen() { # <name> <move|click> <settings...>
+  local name=$1 how=$2 full rest out again; shift 2
+  run -onboarded YES -demoNotch YES "$@"; ./drag full > full.log & full=$!; sleep 5; ./drag move $C 600; sleep 1
+  rest=$(./drag pixel $((C-190)) 100); ./drag $how $C 12; sleep 1.5; shot "fullscreen-$name"; out=$(./drag pixel $((C-190)) 100)
+  ./drag move $C 600; sleep 2.5; again=$(./drag pixel $((C-190)) 100); shot "fullscreen-$name-away"
+  echo "beside the camera: at rest $rest, $name $out, away $again"
+  [ "${rest%% *}" -gt 150 ] && [ "${out%% *}" -lt 60 ] && [ "${again%% *}" -gt 150 ] && echo "PASS full screen $name" || bad="$bad full-screen-$name"
+  kill $full; wait $full 2>/dev/null; sleep 2; stop
+}
+from_full_screen click click -island.hidesInFullScreen YES -island.expandsOnHover NO
+from_full_screen point move -island.hidesInFullScreen YES
+from_full_screen point-small move -island.hidesInFullScreen NO
 
 echo "== the menu bar icon can go, and the app stays"
 press_in_settings() { # <dx> <dy> from the window's corner

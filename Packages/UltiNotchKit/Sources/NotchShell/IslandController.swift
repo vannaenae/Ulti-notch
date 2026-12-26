@@ -46,7 +46,9 @@ final class IslandController {
     private var timers: [IslandTimer: Task<Void, Never>] = [:]
     private var monitors: [Any] = []
     private var wasFullScreen = false
+    /// Whether the pointer is on the island, or on the camera while hidden for a full-screen app.
     private var isInside = false
+    private var hiddenHover: Task<Void, Never>?
     private var scroll = CGSize.zero
     private var scrollHandled = false
     /// Drag pasteboard version when the mouse went down; a change means a real drag began.
@@ -147,10 +149,10 @@ final class IslandController {
 
     private func setSuppressed(_ suppressed: Bool) {
         guard suppressed != machine.isSuppressed else { return }
-        if suppressed {
-            isInside = false
-            panel.ignoresMouseEvents = true
-        }
+        hiddenHover?.cancel()
+        // Already there, for example after Escape: it has to leave and come back.
+        isInside = suppressed && isOnCamera
+        if suppressed { panel.ignoresMouseEvents = true }
         send(.suppressionChanged(suppressed))
     }
 
@@ -179,7 +181,10 @@ final class IslandController {
     }
 
     private func show() {
-        if machine.isSuppressed { send(.suppressionChanged(false)) }
+        if machine.isSuppressed {
+            isInside = false
+            send(.suppressionChanged(false))
+        }
         send(.shortcut(.toggleExpanded))
     }
 
@@ -191,6 +196,7 @@ final class IslandController {
         timers.values.forEach { $0.cancel() }
         timers = [:]
         sizePreview?.cancel()
+        hiddenHover?.cancel()
         snapPreview.hide()
         panel.orderOut(nil)
     }
@@ -271,7 +277,7 @@ final class IslandController {
         onGlobal(.leftMouseDown) {
             $0.dragBaseline = NSPasteboard(name: .drag).changeCount
             $0.content.windowDragWillStart?()
-            if $0.machine.isSuppressed { $0.clickedWhileHidden() } else { $0.send(.clickedOutside) }
+            if $0.machine.isSuppressed { $0.bringOut() } else { $0.send(.clickedOutside) }
         }
 
         let local = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .scrollWheel, .keyDown]) { [weak self] event in
@@ -301,20 +307,38 @@ final class IslandController {
         }
     }
 
-    /// Hidden for a full-screen app, but the camera is still there to click. It comes out, and
-    /// hides again once closed. Without a camera there's nothing to aim at, only the film.
-    private func clickedWhileHidden() {
+    /// Without a camera there's nothing to aim at, only the film.
+    private var isOnCamera: Bool {
         var notch = model.notch.rect
         notch.size.height += 10
-        guard model.notch.kind == .hardware, notch.contains(NSEvent.mouseLocation) else { return }
+        return model.notch.kind == .hardware && notch.contains(NSEvent.mouseLocation)
+    }
+
+    /// Hidden for a full-screen app, but the camera is still there to point at or click.
+    /// It comes out, and hides again once closed.
+    private func bringOut() {
+        guard machine.isSuppressed, isOnCamera else { return }
         show()
         // So that moving away closes it.
         pointerMoved()
     }
 
+    private func pointerMovedWhileHidden() {
+        let inside = isOnCamera
+        guard inside != isInside else { return }
+        isInside = inside
+        hiddenHover?.cancel()
+        guard inside, preferences.expandsOnHover else { return }
+        hiddenHover = Task { [weak self, delay = preferences.hoverDelay] in
+            try? await Task.sleep(for: .seconds(delay))
+            if !Task.isCancelled { self?.bringOut() }
+        }
+    }
+
     private func pointerMoved() {
-        // While hidden, clicks belong to the app underneath.
-        guard !isMenuOpen, !machine.isSuppressed else { return }
+        guard !isMenuOpen else { return }
+        // Clicks belong to the app underneath.
+        if machine.isSuppressed { return pointerMovedWhileHidden() }
         // Reaches past the top edge so slamming the pointer into the notch counts.
         var area = model.islandFrame(for: content).insetBy(dx: -4, dy: -4)
         area.size.height += 10

@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+- With "Hide in full screen" on, pointing at the notch brings UltiNotch out, as it does everywhere else. A click still works, and is the way if "Open on hover" is off.
+
 ## [0.3.0-preview.7] - 2026-12-25
 
 ### Added
