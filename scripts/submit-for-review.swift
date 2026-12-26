@@ -132,7 +132,12 @@ if let open = submissions.first {
     ])
     submission = id(made["data"] as? JSON ?? [:])
 }
-if list(try await call("GET", "/v1/reviewSubmissions/\(submission)/items")).isEmpty {
+let items = list(try await call("GET", "/v1/reviewSubmissions/\(submission)/items", ["include": "appStoreVersion"]))
+// Submitting sends everything in the draft, so anything but this version has to be dealt with by hand.
+if items.contains(where: { (((($0["relationships"] as? JSON)?["appStoreVersion"] as? JSON)?["data"] as? JSON).map(id)) != versionID }) {
+    stop("A draft submission in App Store Connect → App Review holds something else. Submit or remove it there, then run this again.")
+}
+if items.isEmpty {
     try await call("POST", "/v1/reviewSubmissionItems", [:], [
         "type": "reviewSubmissionItems",
         "relationships": ["reviewSubmission": link("reviewSubmissions", submission), "appStoreVersion": link("appStoreVersions", versionID)],
