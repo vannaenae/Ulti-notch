@@ -8,7 +8,7 @@ Free, open source (MIT) macOS app that turns the MacBook notch into a Dynamic Is
 
 Free, from [the website](https://vannaenae.github.io/Ulti-notch/) or the [Releases page](https://github.com/vannaenae/Ulti-notch/releases). Open the DMG and drag UltiNotch to Applications.
 
-Preview builds are not notarised yet. The first time you open the app, macOS will block it: go to **System Settings → Privacy & Security** and click **Open Anyway**.
+The app is signed and notarised by Apple. If macOS blocks it, you have a preview from before `v0.3.0-preview.8`: download the latest one.
 
 ## Build from source
 
