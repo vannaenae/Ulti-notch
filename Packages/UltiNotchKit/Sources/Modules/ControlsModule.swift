@@ -13,7 +13,6 @@ public final class ControlsModule: NotchModule {
         name: "Controls",
         summary: "Buttons for your Mac: keep it awake, mute the microphone, capture the screen, pick a colour\(Edition.isAppStore ? "" : ", dark mode, lock, and your own shortcuts").",
         symbolName: "switch.2",
-        surfaces: [.compact, .expanded],
         commands: Control.available.filter { $0 != .mute }.map { CommandDescriptor(id: $0.rawValue, title: $0.title, keywords: $0.keywords, symbolName: $0.symbol) },
         services: [MicService.key.name],
         enabledByDefault: true

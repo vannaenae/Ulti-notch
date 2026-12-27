@@ -1,6 +1,6 @@
 # UltiNotch: Architecture
 
-Status: **Draft for review, updated for the v2 brief** (Droppy parity, intuitiveness first; plan in `PHASE1_PLAN.md`). The app is built and shipping previews; this is the original design, so check the code where they differ. Items marked **[Decision]** are proposals awaiting sign-off (see `docs/SCOPE.md`, open questions).
+Status: **Draft for review, updated for the v2 brief** (Droppy parity, intuitiveness first; plan in `PHASE1_PLAN.md`). The app is built and shipping previews; this is the original design, so check the code where they differ. Items marked **[Decision]** were proposals.
 
 ---
 
@@ -69,7 +69,7 @@ user input  → Shell → IslandEvent → IslandStateMachine → state + timer e
 
 - `DisplayManager` listens to `NSApplication.didChangeScreenParametersNotification` and to `CGDisplayRegisterReconfigurationCallback` for finer events. It diffs screens by **display UUID** (`CGDisplayCreateUUIDFromDisplayID`). That UUID stays stable across reboots and reconnects. `NSScreen` identity and `CGDirectDisplayID` don't.
 - Each display gets one `IslandController`: an `NSPanel`, an `NSHostingView`, and its own `IslandStateMachine`. Live activity resolution is shared, so every island shows the same activity. Expansion is per display.
-- The user chooses which displays show an island: all, built-in only, or the main display only. Per-display notch tuning is keyed by UUID.
+- The user chooses which displays show an island: all, built-in only, or the main display only.
 
 ### 3.2 Window
 
@@ -105,8 +105,7 @@ user input  → Shell → IslandEvent → IslandStateMachine → state + timer e
 
 - A hardware notch exists when `safeAreaInsets.top > 0` and both `auxiliaryTopLeftArea` and `auxiliaryTopRightArea` exist. Width = screen width − left area − right area. Height = top safe-area inset.
 - Otherwise the island is virtual: a floating pill at the top centre, sized by `IslandLayout`.
-- Per-display `NotchTuning` covers width, height and horizontal offset. The top edge stays pinned.
-- Every state's frame grows down and outwards from the notch's centre and is clamped on screen.
+- Every state's frame grows down and outwards from the notch's centre, with its top edge pinned, and is clamped on screen.
 
 ---
 
@@ -173,8 +172,7 @@ Everything unsupported lives in one target, `PlatformBridges`, behind protocols 
 
 1. **Capability probe at runtime**, never an OS version check alone. If the symbol is missing or the self-test fails, the bridge reports `unavailable` and the service falls back.
 2. **Kill switch:** a per-bridge setting under Settings → Advanced → Compatibility.
-3. **Descriptor flag:** `usesPrivateAPI = true` is shown in Settings.
-4. `dlopen`/`dlsym` only. No linking against private frameworks, so a removed framework can't crash at launch.
+3. `dlopen`/`dlsym` only. No linking against private frameworks, so a removed framework can't crash at launch.
 
 ---
 
@@ -190,18 +188,15 @@ Two layers: `ModuleLifecycle` lives in NotchCore so it can be tested without UI,
 }
 
 public struct ModuleDescriptor: Codable, Sendable {      // readable without constructing the module
-    id, name, summary, symbolName, surfaces, permissions, services,
-    defaultPriority, enabledByDefault, usesNetwork, usesPrivateAPI
+    id, name, summary, symbolName, commands, permissions, services,
+    defaultPriority, enabledByDefault, usesNetwork
 }
 
 // NotchModuleKit
 @MainActor public protocol NotchModule: ModuleLifecycle {
     func compactView(for: LiveActivity, side: CompactSide) -> AnyView?  // nil → host renders ActivityContent
     func expandedView() -> AnyView?
-    func panelView() -> AnyView?               // the "full shelf"
-    func shelfWidgetView() -> AnyView?         // reorderable widget in the shelf
     func perform(command id: String) async     // palette actions from descriptor.commands
-    func lockScreenView() -> AnyView?          // Phase 2 spike (RISKS R7)
 }
 
 // What a module can do. Scoped to that module and invalidated on deactivate.
@@ -210,7 +205,7 @@ ModuleContext.withdraw(key:)
 ModuleContext.acquire(ServiceKey<S>) -> S?
 ```
 
-Mapping to the v2 brief: *id, name, permissions, compact view, expanded view, shelf widget, lock screen view, settings view, command palette actions, priority signals* are all present. *Priority signals* are `defaultPriority` on the descriptor plus per-activity `priority`, `lifetime` and `requestsPeek`. State name mapping: `panel` = the brief's "full shelf".
+Mapping to the v2 brief: *id, name, permissions, compact view, expanded view, command palette actions, priority signals* are all present. *Priority signals* are `defaultPriority` on the descriptor plus per-activity `priority`, `lifetime` and `requestsPeek`. State name mapping: `panel` = the brief's "full shelf".
 
 Module rules (also in the protocol's doc comment):
 
@@ -218,25 +213,21 @@ Module rules (also in the protocol's doc comment):
 2. All system access goes through services.
 3. Views read module state. No polling inside views.
 4. `TimelineView` and animation only while on screen.
-5. Return a view only for a surface declared in the descriptor.
 
 ---
 
 ## 7. Live activity arbitration
 
-`ActivityBoard` (pure value type) holds every activity from every module. `resolve(now:policy:)` returns a **primary**, an optional **secondary** (split island, always from a different module) and `nextChange`.
+`ActivityBoard` (pure value type) holds every activity from every module. `resolve(now:)` returns a **primary**, the one the island shows, and `nextChange`.
 
 Ordering, most important first:
 
-1. `.critical` (calls, agent approvals) beats everything, including a pin.
-2. The user-pinned module.
-3. Priority class: background < low < normal < high < critical.
-4. Transient beats ongoing within a class. Examples: AirPods connected, charger plugged in, a HUD change.
-5. User module ranking. This is the Settings layout editor, and it only reorders *within* a class.
-6. Most recently started.
-7. ID, so ties never flicker.
+1. Priority class: background < low < normal < high < critical (calls, agent approvals).
+2. Transient beats ongoing within a class. Examples: AirPods connected, charger plugged in, a HUD change.
+3. Most recently started.
+4. ID, so ties never flicker.
 
-Worked examples. Music + download: music primary, download secondary. Music + charger plugged in (transient): charging for 3 s, then music again. Music + incoming call: call primary, music secondary, even with music pinned.
+Worked examples. Music + download: music. Music + charger plugged in (transient): charging for 3 s, then music again. Music + incoming call: the call.
 
 **Media source choice is a separate concern.** "Which player does the Media module follow when two are playing?" is decided inside `NowPlayingService` by policy: most recent, a preferred app, or manual. The Media module publishes one activity.
 
@@ -244,10 +235,7 @@ Worked examples. Music + download: music primary, download secondary. Music + ch
 
 ## 8. Settings and persistence
 
-- `SettingsStore` is a typed, `Codable` `AppSettings` document with a `schemaVersion`, stored in `UserDefaults` under one key. Writes are debounced.
-- Sections: `behavior: IslandBehavior`, `layout: IslandLayout`, `appearance`, `arbitration: ArbitrationPolicy`, `modules: [ModuleID: ModuleSettings]`, `displays: [DisplayUUID: DisplaySettings]` (tuning, visibility, full-screen behaviour), `shortcuts`, `bridges` (private-API kill switches).
-- Module-specific settings are namespaced (`modules[id].values`) so a module can't overwrite another's.
-- Import/export uses the same JSON. Decoding is tolerant: unknown keys are ignored and missing keys take defaults. Migrations are keyed by `schemaVersion`. Exports never contain shelf files, notes or clipboard content, only preferences.
+- Settings are plain `UserDefaults` keys, read through `NumberSetting` and `IslandPreferences`.
 - Keyboard shortcuts: a Carbon `RegisterEventHotKey` wrapper, which needs no permission. Avoid a third-party dependency unless it is MIT.
 
 ---
@@ -365,59 +353,22 @@ Fallback if there's no account at first: ad-hoc signed builds, with a README sec
 
 ```
 Ulti-notch/
-├── README.md
-├── CHANGELOG.md
-├── project.yml                      # XcodeGen spec (Phase 1). The .xcodeproj is generated, not committed. [Decision]
-├── App/                             # Phase 1
-│   ├── UltiNotchApp.swift           # composition root: registers services and modules
-│   ├── AppDelegate.swift
-│   ├── Info.plist                   # usage descriptions, LSUIElement
-│   ├── UltiNotch.entitlements
-│   └── Assets.xcassets
-├── Packages/
-│   └── UltiNotchKit/
-│       ├── Package.swift
-│       ├── Sources/
-│       │   ├── NotchCore/           # ✅ built: contracts, state machine, arbitration, geometry, host
-│       │   ├── NotchModuleKit/      # ✅ built: NotchModule SwiftUI protocol
-│       │   ├── NotchUI/             # Phase 1: island shape, materials, glyph renderer, components
-│       │   ├── NotchShell/          # Phase 1: IslandPanel, IslandController, DisplayManager, Suppression
-│       │   ├── ServicesAPI/         # Phase 1: service protocols + value types
-│       │   ├── ServicesLive/        # Phase 1: system implementations
-│       │   ├── PlatformBridges/     # Phase 1: private-API quarantine (dlopen only)
-│       │   ├── Settings/            # Phase 1: SettingsStore, schema, migrations, Settings UI
-│       │   └── Modules/
-│       │       ├── MediaModule/
-│       │       ├── HUDModule/
-│       │       ├── BatteryModule/
-│       │       ├── ShelfModule/
-│       │       └── CalendarModule/
-│       └── Tests/
-│           ├── NotchCoreTests/      # ✅ built
-│           ├── ServicesTests/       # services against fakes
-│           └── ModuleTests/         # descriptor rules for every first-party module
-├── Resources/
-│   └── MediaRemoteAdapter/          # only if Q1 = yes; vendored with licence
-├── scripts/                         # release.sh (build, sign, notarise, staple, DMG, appcast)
+├── project.yml                      # XcodeGen spec. The .xcodeproj is generated, not committed.
+├── App/                             # composition root, windows, Settings, welcome guide, shortcuts, updater
+├── Bridge/                          # helper that reads what's playing, hosted by /usr/bin/perl
+├── Packages/UltiNotchKit/
+│   ├── Sources/
+│   │   ├── NotchCore/               # pure Swift, Foundation only: every contract and all testable logic
+│   │   ├── NotchModuleKit/          # SwiftUI half of the module protocol, shared views
+│   │   ├── Services/                # the only code that talks to system APIs
+│   │   ├── Modules/                 # first-party modules; depend on NotchModuleKit + Services, never on the shell
+│   │   └── NotchShell/              # windows, displays, input, island rendering
+│   └── Tests/                       # NotchCoreTests, ServicesTests, ModulesTests, SnapshotTests
+├── scripts/                         # signing, notarising, updates, App Store; ci/ has the launch checks
+├── website/
 ├── docs/
-│   ├── ARCHITECTURE.md              # this file
-│   ├── SCOPE.md                     # scope, assumptions, open questions
-│   ├── RISKS.md                     # technical risk research
-│   ├── TECH_DEBT.md
-│   ├── THIRD_PARTY.md               # licences (from first dependency)
-│   ├── spikes/                      # parked-feature feasibility reports
-│   └── testing/
-│       ├── MANUAL_TEST_CHECKLIST.md
-│       └── PERF.md
-└── .github/workflows/ci.yml         # macOS runner: swift build + swift test
+└── .github/workflows/               # ci, release, app-store
 ```
-
-Each module is its own SwiftPM target. That gives four things:
-
-1. The compiler enforces the dependency rules (modules → `NotchModuleKit` + `ServicesAPI` only).
-2. Incremental builds stay fast.
-3. A module can be deleted without touching the others.
-4. The same boundaries become the plugin SDK later.
 
 ---
 

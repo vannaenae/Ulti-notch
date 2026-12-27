@@ -1,6 +1,6 @@
 # Phase 1 plan: Droppy parity, less to learn
 
-**Status: awaiting your approval.** Nothing here gets built until you say go.
+**Status: approved.** Kept as the original plan.
 
 The "Droppy" column comes from your brief and public listings. It is not verified on a device.
 

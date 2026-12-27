@@ -27,53 +27,29 @@ struct ActivityBoardTests {
     }
 
     @Test func emptyBoardResolvesToNothing() {
-        #expect(ActivityBoard().resolve(now: t0, policy: .init()) == .empty)
+        #expect(ActivityBoard().resolve(now: t0) == .empty)
     }
 
     @Test func higherClassWins() {
         var board = ActivityBoard()
         board.upsert(activity(battery, .background), now: t0)
         board.upsert(activity(media, .normal), now: t0)
-        let r = board.resolve(now: t0, policy: .init())
+        let r = board.resolve(now: t0)
         #expect(r.primary?.id.module == media)
-        #expect(r.secondary == nil) // battery is below the secondary threshold
     }
 
-    @Test func criticalBeatsPinned() {
+    @Test func criticalBeatsEverything() {
         var board = ActivityBoard()
-        board.upsert(activity(media, .normal), now: t0)
         board.upsert(activity(calls, .critical), now: t0)
-        let r = board.resolve(now: t0, policy: .init(pinnedModule: media))
-        #expect(r.primary?.id.module == calls)
-        #expect(r.secondary?.id.module == media)
+        board.upsert(activity(hud, .high, lifetime: .transient(seconds: 2)), now: t0.addingTimeInterval(1))
+        #expect(board.resolve(now: t0.addingTimeInterval(1)).primary?.id.module == calls)
     }
 
-    @Test func pinnedBeatsHigherNonCriticalClass() {
-        var board = ActivityBoard()
-        board.upsert(activity(media, .normal), now: t0)
-        board.upsert(activity(hud, .high, lifetime: .transient(seconds: 2)), now: t0)
-        let r = board.resolve(now: t0, policy: .init(pinnedModule: media))
-        #expect(r.primary?.id.module == media)
-    }
-
-    @Test func userRankingBreaksTiesWithinAClass() {
+    @Test func mostRecentWinsWithinAClass() {
         var board = ActivityBoard()
         board.upsert(activity(media, .normal), now: t0)
         board.upsert(activity(downloads, .normal), now: t0.addingTimeInterval(1))
-
-        // Without ranking, most recent wins.
-        #expect(board.resolve(now: t0, policy: .init()).primary?.id.module == downloads)
-        // With ranking, the user's order wins.
-        let ranked = ArbitrationPolicy(moduleRanking: [media, downloads])
-        #expect(board.resolve(now: t0, policy: ranked).primary?.id.module == media)
-    }
-
-    @Test func rankingNeverCrossesClasses() {
-        var board = ActivityBoard()
-        board.upsert(activity(battery, .low), now: t0)
-        board.upsert(activity(media, .normal), now: t0)
-        let policy = ArbitrationPolicy(moduleRanking: [battery, media])
-        #expect(board.resolve(now: t0, policy: policy).primary?.id.module == media)
+        #expect(board.resolve(now: t0).primary?.id.module == downloads)
     }
 
     @Test func transientInterruptsThenExpires() {
@@ -81,11 +57,11 @@ struct ActivityBoardTests {
         board.upsert(activity(media, .normal), now: t0)
         board.upsert(activity(battery, .normal, key: "plugged", lifetime: .transient(seconds: 3)), now: t0)
 
-        let during = board.resolve(now: t0.addingTimeInterval(1), policy: .init())
+        let during = board.resolve(now: t0.addingTimeInterval(1))
         #expect(during.primary?.id.module == battery)
         #expect(during.nextChange == t0.addingTimeInterval(3))
 
-        let after = board.resolve(now: t0.addingTimeInterval(3), policy: .init())
+        let after = board.resolve(now: t0.addingTimeInterval(3))
         #expect(after.primary?.id.module == media)
         #expect(after.nextChange == nil)
     }
@@ -99,33 +75,15 @@ struct ActivityBoardTests {
         let stored = board.activities[volume.id]
         #expect(stored?.startedAt == t0)
         #expect(stored?.expiresAt == t0.addingTimeInterval(2.5))
-        #expect(board.resolve(now: t0.addingTimeInterval(2), policy: .init()).primary?.id == volume.id)
+        #expect(board.resolve(now: t0.addingTimeInterval(2)).primary?.id == volume.id)
     }
 
     @Test func publishingTheSameAgainChangesNothing() {
         var board = ActivityBoard()
         board.upsert(activity(downloads, .normal), now: t0)
-        let before = board.resolve(now: t0, policy: .init())
+        let before = board.resolve(now: t0)
         board.upsert(activity(downloads, .normal), now: t0.addingTimeInterval(1))
-        #expect(board.resolve(now: t0.addingTimeInterval(1), policy: .init()) == before)
-    }
-
-    @Test func secondaryComesFromADifferentModule() {
-        var board = ActivityBoard()
-        board.upsert(activity(downloads, .low, key: "a"), now: t0)
-        board.upsert(activity(downloads, .low, key: "b"), now: t0)
-        board.upsert(activity(media, .normal), now: t0)
-        board.upsert(activity(media, .normal, key: "other"), now: t0)
-        let r = board.resolve(now: t0, policy: .init())
-        #expect(r.primary?.id.module == media)
-        #expect(r.secondary?.id.module == downloads)
-    }
-
-    @Test func secondaryCanBeDisabled() {
-        var board = ActivityBoard()
-        board.upsert(activity(media, .normal), now: t0)
-        board.upsert(activity(downloads, .normal), now: t0)
-        #expect(board.resolve(now: t0, policy: .init(allowsSecondary: false)).secondary == nil)
+        #expect(board.resolve(now: t0.addingTimeInterval(1)) == before)
     }
 
     @Test func withdrawAllRemovesOnlyThatModule() {
@@ -142,9 +100,9 @@ struct ActivityBoardTests {
         var board = ActivityBoard()
         board.upsert(activity(media, .normal, key: "b"), now: t0)
         board.upsert(activity(media, .normal, key: "a"), now: t0)
-        let first = board.resolve(now: t0, policy: .init())
+        let first = board.resolve(now: t0)
         for _ in 0..<20 {
-            #expect(board.resolve(now: t0, policy: .init()) == first)
+            #expect(board.resolve(now: t0) == first)
         }
         #expect(first.primary?.id.key == "a")
     }

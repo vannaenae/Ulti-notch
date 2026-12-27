@@ -11,7 +11,6 @@ public final class HeadphonesModule: NotchModule {
         name: "Headphones",
         summary: "Shows AirPods and other Bluetooth headphones when they connect\(Edition.isAppStore ? "" : ", with their battery").",
         symbolName: "airpodspro",
-        surfaces: [.compact],
         services: [HeadphonesService.key.name],
         defaultPriority: .high,
         enabledByDefault: true

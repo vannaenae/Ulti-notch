@@ -4,19 +4,11 @@ import Foundation
 public enum PermissionKind: String, Hashable, Sendable, Codable, CaseIterable {
     /// Event taps that modify or swallow events (HUD replacement), window management.
     case accessibility
-    /// Listen-only event taps.
-    case inputMonitoring
     /// Apple Events to a specific app (Music, Spotify). Needs `target`.
     case automation
     case calendars
     case reminders
-    case bluetooth
     case camera
-    case microphone
-    /// Screen and system audio recording (real audio visualizer, screen recording module).
-    case screenRecording
-    case notifications
-    case location
 }
 
 /// A permission a module needs, with the user-facing reason shown *before* the system
@@ -37,12 +29,4 @@ public struct PermissionRequirement: Hashable, Sendable, Codable {
         self.reason = reason
         self.isRequired = isRequired
     }
-}
-
-public enum PermissionStatus: String, Hashable, Sendable, Codable {
-    case notDetermined
-    case granted
-    case denied
-    /// Blocked by MDM or parental controls.
-    case restricted
 }

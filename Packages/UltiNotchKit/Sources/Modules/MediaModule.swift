@@ -12,7 +12,6 @@ public final class MediaModule: NotchModule {
         name: "Now Playing",
         summary: Edition.isAppStore ? "Artwork, controls and scrubbing for Apple Music and Spotify." : "Artwork, controls and scrubbing for whatever is playing, browsers included.",
         symbolName: "music.note",
-        surfaces: [.compact, .shelfWidget],
         commands: [
             CommandDescriptor(id: "playPause", title: "Play or pause music", keywords: ["music", "spotify", "pause", "resume"], symbolName: "playpause.fill"),
             CommandDescriptor(id: "next", title: "Next track", keywords: ["skip", "music"], symbolName: "forward.fill"),
@@ -25,8 +24,7 @@ public final class MediaModule: NotchModule {
             PermissionRequirement(.automation, target: "com.apple.Music", reason: Edition.isAppStore ? "Artwork and controls for Music and Spotify." : "Shuffle in Music and Spotify, and backup controls if system media access stops working.", isRequired: false),
         ],
         services: [NowPlayingService.key.name] + (Edition.isAppStore ? [] : [SpotifyService.key.name]),
-        enabledByDefault: true,
-        usesPrivateAPI: !Edition.isAppStore
+        enabledByDefault: true
     )
 
     public static var registration: ModuleRegistration {
@@ -289,8 +287,6 @@ public final class MediaModule: NotchModule {
         case .trailing: AnyView(CompactEqualizer(module: self))
         }
     }
-
-    public func shelfWidgetView() -> AnyView? { AnyView(MediaView(module: self)) }
 }
 
 struct CompactEqualizer: View {

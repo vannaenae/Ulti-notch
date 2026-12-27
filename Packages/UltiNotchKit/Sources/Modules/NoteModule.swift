@@ -12,7 +12,6 @@ public final class NoteModule: NotchModule {
         name: "Quick Note",
         summary: "One note that's always there. Saved as you type, in a plain text file on this Mac.",
         symbolName: "square.and.pencil",
-        surfaces: [.shelfWidget],
         commands: [CommandDescriptor(id: "open", title: "Open my note", keywords: ["write", "jot", "memo"], symbolName: "square.and.pencil")],
         enabledByDefault: true
     )
@@ -92,8 +91,6 @@ public final class NoteModule: NotchModule {
         text = cleared
         self.cleared = nil
     }
-
-    public func shelfWidgetView() -> AnyView? { AnyView(NoteView(module: self)) }
 }
 
 struct NoteView: View {

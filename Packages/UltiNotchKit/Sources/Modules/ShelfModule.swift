@@ -12,7 +12,6 @@ public final class ShelfModule: NotchModule {
         name: "File Tray",
         summary: "Drop files on the notch to hold them. Drag them out when you need them.",
         symbolName: "tray.full",
-        surfaces: [.compact, .expanded],
         commands: [
             CommandDescriptor(id: "clear", title: "Clear file tray", keywords: ["shelf", "files", "empty"], symbolName: "trash"),
         ],

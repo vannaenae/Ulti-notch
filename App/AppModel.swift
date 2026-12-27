@@ -182,8 +182,7 @@ final class AppModel {
         let media = module(MediaModule.self, MediaModule.descriptor.id)
         let calendar = module(CalendarModule.self, CalendarModule.descriptor.id)
         media?.openSettings = { [weak self] in
-            self?.settingsPage = MediaModule.descriptor.id.rawValue
-            self?.windows.showSettings()
+            self?.showSettings(for: MediaModule.descriptor.id)
         }
         module(ControlsModule.self, ControlsModule.descriptor.id)?.openSettings = { [weak self] in
             self?.showSettings(for: ControlsModule.descriptor.id)

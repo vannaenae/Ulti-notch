@@ -14,7 +14,6 @@ public final class DownloadsModule: NotchModule {
         name: "Downloads",
         summary: "Shows how far a download is, tells you when it's done, and lists the ones that finished.",
         symbolName: "arrow.down.circle.fill",
-        surfaces: [.compact, .expanded],
         commands: [CommandDescriptor(id: "clear", title: "Clear finished downloads", keywords: ["list", "empty"], symbolName: "trash")],
         services: [DownloadService.key.name]
     )

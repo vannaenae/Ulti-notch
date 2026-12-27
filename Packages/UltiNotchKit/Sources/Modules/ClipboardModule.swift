@@ -12,7 +12,6 @@ public final class ClipboardModule: NotchModule {
         name: "Clipboard History",
         summary: "Keeps your recent copies in memory. Passwords are never saved.",
         symbolName: "doc.on.clipboard",
-        surfaces: [.compact, .expanded],
         commands: [
             CommandDescriptor(id: "json", title: "Tidy JSON on the clipboard", keywords: ["format", "pretty", "copy"], symbolName: "curlybraces"),
             CommandDescriptor(id: "plain", title: "Make the clipboard plain text", keywords: ["paste", "formatting", "copy"], symbolName: "textformat"),
