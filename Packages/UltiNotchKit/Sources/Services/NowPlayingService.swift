@@ -17,10 +17,12 @@ public final class NowPlayingService: ServiceLifecycle {
     private let bridgeFolder: URL?
     private var process: Process?
     private var input: FileHandle?
+    private var bridgeStart = Date.distantPast
     private var bridgeTrack: MediaTrack?
     private var fallbackTrack: MediaTrack?
     private var details: Task<Void, Never>?
     private var tokens: [NSObjectProtocol] = []
+    private var quitObserver: (any NSObjectProtocol)?
 
     public init(bridgeFolder: URL? = Bundle.main.resourceURL?.appendingPathComponent("MediaBridge")) {
         self.bridgeFolder = bridgeFolder
@@ -36,11 +38,19 @@ public final class NowPlayingService: ServiceLifecycle {
                 MainActor.assumeIsolated { self?.receiveFallback(track, from: bundleID) }
             })
         }
+        // A player that crashed or was forced to quit never says it stopped.
+        let app = NSWorkspace.applicationUserInfoKey
+        quitObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            guard let gone = (note.userInfo?[app] as? NSRunningApplication)?.bundleIdentifier else { return }
+            MainActor.assumeIsolated { self?.receiveFallback(nil, from: gone) }
+        }
     }
 
     public func stop() {
         for token in tokens { DistributedNotificationCenter.default().removeObserver(token) }
         tokens = []
+        if let quitObserver { NSWorkspace.shared.notificationCenter.removeObserver(quitObserver) }
+        quitObserver = nil
         details?.cancel()
         try? input?.close()
         process?.terminate()
@@ -120,24 +130,30 @@ public final class NowPlayingService: ServiceLifecycle {
                 DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.receiveBridge(track) } }
             }
         }
-        process.terminationHandler = { [weak self] _ in
-            DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.bridgeEnded() } }
+        process.terminationHandler = { [weak self] ended in
+            let id = ended.processIdentifier
+            DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.bridgeEnded(id) } }
         }
         do {
             try process.run()
             self.process = process
             self.input = input.fileHandleForWriting
+            bridgeStart = Date()
         } catch {
             output.fileHandleForReading.readabilityHandler = nil
         }
         #endif
     }
 
-    private func bridgeEnded() {
+    private func bridgeEnded(_ id: Int32) {
+        // Stopped on purpose, and perhaps started again since.
+        guard process?.processIdentifier == id else { return }
         process = nil
         input = nil
         bridgeTrack = nil
         update()
+        // It worked before, so something killed it. One that ends at once can't work on this macOS.
+        if Date().timeIntervalSince(bridgeStart) > 60 { startBridge() }
     }
 
     private func receiveBridge(_ new: MediaTrack?) {

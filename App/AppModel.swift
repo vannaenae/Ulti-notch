@@ -86,6 +86,7 @@ final class AppModel {
         content.compactView = { [weak self] activity, side in
             (self?.host.instance(of: activity.id.module) as? any NotchModule)?.compactView(for: activity, side: side)
         }
+        content.alarmAnswered = { [weak self] in self?.host.withdraw($0) }
         content.openSettings = { [weak self] in self?.windows.showSettings() }
         content.urgentPage = { [weak self] in
             self?.module(AgentsModule.self, AgentsModule.descriptor.id)?.needsAnswer == true ? AgentsModule.descriptor.id : nil
@@ -158,7 +159,7 @@ final class AppModel {
         accessibilityTask = Task { [weak self] in
             var checks = 0
             while self?.waiting.isEmpty == false {
-                try? await Task.sleep(for: .seconds(checks < 300 ? 1 : 15))
+                try? await Task.sleep(for: .seconds(checks < 300 ? 1 : 15), tolerance: .seconds(checks < 300 ? 0.3 : 10))
                 guard !Task.isCancelled else { return }
                 checks += 1
                 guard HUDService.isTrusted else { continue }
@@ -280,8 +281,11 @@ final class AppModel {
         refreshTask?.cancel()
         guard let next = resolution.nextChange else { return }
         refreshTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow)))
-            guard !Task.isCancelled else { return }
+            // Again if the clock was set back meanwhile: looking too early changes nothing, and nothing would look later.
+            repeat {
+                try? await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow)))
+                guard !Task.isCancelled else { return }
+            } while next.timeIntervalSinceNow > 0
             self?.host.refresh()
         }
     }

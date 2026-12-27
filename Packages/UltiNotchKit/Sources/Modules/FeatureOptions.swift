@@ -114,19 +114,6 @@ private struct CalendarOptions: View {
                 } label: { Explained(title: "Calendar access", detail: "UltiNotch can't see your events yet.") }
             }
         }
-        if let module, !module.calendars.isEmpty {
-            Section {
-                ForEach(module.calendars) { calendar in
-                    Toggle(isOn: Binding(get: { calendar.isShown }, set: { module.setShown($0, calendar) })) {
-                        Explained(title: calendar.name, detail: calendar.account)
-                    }
-                }
-            } header: {
-                Text("Calendars to show")
-            } footer: {
-                Text("Meetings you declined never show.").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
     }
 }
 
@@ -234,6 +221,7 @@ private struct AgentOptions: View {
     @AppStorage(AgentsModule.limitsKey) private var limits = true
     @AppStorage(AgentsModule.tokensKey) private var tokens = true
     @AppStorage(AgentsModule.announceKey) private var announces = true
+    @AppStorage(AgentsModule.warnAt.key) private var warnAt = AgentsModule.warnAt.standard
     @AppStorage(AgentsModule.days.key) private var days = AgentsModule.days.standard
 
     var body: some View {
@@ -241,6 +229,10 @@ private struct AgentOptions: View {
         Section {
             Toggle(isOn: $names) { Explained(title: "Conversation names", detail: "Off shows the folder it works in. So does a conversation without a name.") }
             Toggle(isOn: $limits) { Explained(title: "Plan limits", detail: "How much of your Claude and Codex plans is used, and when that starts over.") }
+            Picker(selection: $warnAt) {
+                Text("Off").tag(0)
+                ForEach([75, 80, 90, 95], id: \.self) { Text("\($0)%").tag($0) }
+            } label: { Explained(title: "Warn me when a plan is nearly used", detail: "One line under the notch, and another if you reach the limit.") }
             Toggle(isOn: $tokens) { Explained(title: "Tokens and cost", detail: "Today's tokens. Click them for each conversation's tokens and cost.") }
             if tokens {
                 Picker(selection: $days) {

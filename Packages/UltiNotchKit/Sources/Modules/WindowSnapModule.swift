@@ -8,7 +8,7 @@ public final class WindowSnapModule: NotchModule {
     public static let descriptor = ModuleDescriptor(
         id: "app.ultinotch.snap",
         name: "Window Snap",
-        summary: "Drag a window to the notch and drop it on a layout: halves, thirds, quarters or full. Shortcuts work in full screen too.",
+        summary: "Drag a window to the notch and drop it on a layout: halves, thirds, quarters or full.",
         symbolName: "rectangle.split.2x1",
         commands: [
             CommandDescriptor(id: "left", title: "Move window to the left half", keywords: ["snap", "tile"], symbolName: "rectangle.lefthalf.filled"),

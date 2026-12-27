@@ -26,6 +26,14 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] System sleep and wake (lid close/open) ×10
 - [ ] Display sleep only (hot corner) and wake
 - [ ] Wake with a different display set attached than at sleep
+- [ ] Open the Mirror page with its shortcut and lock with Ctrl-Cmd-Q: the camera light goes off. The same with Controls > Lock, when the display sleeps, and when switching user
+- [ ] Copy something and let the display sleep at once: it's in the clipboard history after waking, and later copies arrive too
+
+## Two displays
+- [ ] One display above the other: resting the pointer, or dragging a file or window, at the bottom of the upper one doesn't open the lower notch. Pushing the pointer into the lower notch still does
+- [ ] ⌥Space with the pointer on one display, move it to the other, ⌥Space again: the palette closes. Open it again and choose Calendar with the pointer elsewhere: it opens on the palette's display
+- [ ] "Displays have separate Spaces" off, Dock on the main display: maximise a window on the other display and switch apps. The notch stays. Real full screen still hides it
+- [ ] While the notch is hidden for full screen, drag a window to the top centre: no blue preview, and the window stays as it was
 
 ## Interaction
 - [ ] Hover expands after the delay; brushing past the notch does not
@@ -94,6 +102,10 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Drag the position bar; the player follows
 - [ ] Pause: the island closes after about 8 seconds
 - [ ] Quit UltiNotch: no `perl` helper left in Activity Monitor
+- [ ] After more than a minute, end the `perl` helper in Activity Monitor: a new one starts, and a YouTube video still shows
+- [ ] Force quit Spotify while it plays: it leaves the notch
+- [ ] The moving bars still look smooth, on a 60 Hz display and on a ProMotion one
+- [ ] Lyrics on, Wi-Fi off, start a song: "Couldn't reach the lyrics site". Wi-Fi on, open the notch again: the words appear
 
 ## Volume & Brightness
 - [ ] Switch on, allow Accessibility: starts working without a relaunch
@@ -104,12 +116,27 @@ Run before every release, and after any change to the shell. Record the Mac mode
 ## Calendar, Timer, Mirror
 - [ ] "Show my events" asks once; events appear without a relaunch
 - [ ] An event with a Zoom/Meet/Teams link shows Join, and counts down in the last 10 minutes
+- [ ] In the last 10 minutes before a meeting, press a volume key with Volume & Brightness on: the meeting's name isn't shown a second time
 - [ ] Decline a meeting: it leaves the notch, and there's no countdown
-- [ ] Settings → Calendar: switch a calendar off and its events go at once; still off after a relaunch
 - [ ] ⌥Space, "Join next meeting": opens the link. With no meeting link in the next 12 hours it says so; without calendar access it asks
 - [ ] Change the Focus length in Settings: ⌥Space, "focus" shows and starts that length
 - [ ] Timer pauses, resumes, cancels, and chimes at the end
+- [ ] When the time is up the notch shakes with "Time's up" for 10 seconds, or until you open it. It also comes out over a full-screen app, and hides again. With Reduce motion on it doesn't shake
+- [ ] Settings → Controls → Add a shortcut: the menu lists your shortcuts. Choose one and it's a button in the notch; Remove takes it away
 - [ ] Mirror: the camera light is on only while the page is open
+
+## Keep awake
+- [ ] Click Keep awake: the times show, and Back returns to the buttons. Nothing is kept awake yet
+- [ ] Choose 30 min: the button lights up with the time left, going down by the minute. `pmset -g assertions` lists "Keep awake is on in UltiNotch". Click it: off, and gone from the list
+- [ ] Until I stop it: lit, without a time
+- [ ] Let 30 min run out: "Your Mac can sleep again", and the screen turns off as usual after that
+- [ ] Choose 30 min, close the lid, and open it after more than 30 min: it ends within a few seconds
+- [ ] On battery, dropping to the level under Settings → Battery (20% at first): "Battery is low, so your Mac can sleep again". Not when the setting under Controls is off
+- [ ] Start it while already that low: it stays on. Plug in, unplug, and get low again: it stops
+- [ ] Desktop Mac (no battery): it never stops because of the battery
+- [ ] ⌥Space, "keep awake": 1 hour and 2 hours start at once; "Keep the Mac awake, or let it sleep" switches it on and off
+- [ ] Switch Controls off in Settings, or quit, while it's on: gone from `pmset -g assertions`
+- [ ] App Store edition: the same
 
 ## Shell v2
 - [ ] Closed island is invisible against the notch
@@ -123,6 +150,8 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Convert a HEIC photo to JPG: right way up, original untouched
 - [ ] Lyrics button: lines follow the song, and scrubbing keeps them in step
 - [ ] Lock screen player on: lock the Mac while music plays, card appears, buttons work, card goes on unlock
+- [ ] While locked: end the music (card goes), start it from headphones or a phone (card appears), switch lyrics on and off (nothing cut off), connect or disconnect a display (card is centred). After the display sleeps and wakes, the card is there again
+- [ ] Lock with nothing playing: the password field and buttons work as usual
 
 ## Headphones, downloads, microphone
 - [ ] Connect AirPods: name appears within a second or so, then the battery. No Bluetooth permission prompt.
@@ -130,6 +159,7 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Join a Zoom or Meet call: microphone appears after a few seconds. Open the notch, mute: the other side can't hear you. Unmute works.
 - [ ] Mute, then leave the call: microphone works again. Same when quitting UltiNotch while muted.
 - [ ] Mute with AirPods as the microphone, then switch to the built-in one.
+- [ ] Mute a USB microphone that has no mute switch, unplug it, plug it back in: its input volume in System Settings is what it was
 
 ## Granola Notes
 - [ ] Turn it on in Settings, open its page, Sign in: Granola's page opens in the browser, then the notch shows your meetings
@@ -144,6 +174,9 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Answer in the terminal instead: the card goes away. "Answer in its window" leaves the question there
 - [ ] Double-click a choice while another question waits: the next one isn't answered by it
 - [ ] With Codex signed in to a plan and used once: its row shows, and matches /status in Codex. With an API key there's no row
+- [ ] Set "Warn me when a plan is nearly used" just below what's used now, then send Claude Code a message: one line under the notch, with the right reset time. Another message, or a relaunch, doesn't bring it back
+- [ ] The same with Codex, and with Claude Code in an editor, where it can take 10 minutes
+- [ ] When it comes just as a conversation is done, "is done" shows first and the warning after it
 
 ## Notes & Reminders
 - [ ] "Show my reminders" asks once, in the signed build and in the App Store one. Reminders appear without a relaunch. **Note if nothing is asked.**

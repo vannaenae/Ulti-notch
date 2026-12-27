@@ -4,6 +4,40 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.3.0-preview.13] - 2026-12-27
+
+### Added
+- Keep awake: choose 30 min, 1, 2 or 5 hours, or until you stop it. The button shows the time left, and the notch says when your Mac can sleep again.
+- Keep awake stops when the battery is low and the Mac isn't plugged in. You can switch this off in Settings → Controls.
+- Command palette: "Keep awake for 1 hour" and "Keep awake for 2 hours".
+- AI Coding warns you once when 80% of a Claude or Codex plan is used, and again when you reach the limit, with the time it resets. Choose another level, or turn it off, in Settings → AI Coding.
+- When a timer is up, the notch shakes until you open it, for up to 10 seconds. It also comes out over a full-screen app.
+
+### Changed
+- Bigger icons everywhere in the notch. The open notch is a little wider to make room; you can still change its size in Settings.
+- Settings → Controls no longer lists every shortcut you have. Choose the ones you want from a menu.
+- With two displays, a shortcut goes to the notch you're typing in, even if the pointer is on the other display. Pressing ⌥Space again closes the palette instead of opening a second one.
+
+### Removed
+- Moving a full-screen window with Window Snap. It wasn't reliable, so a full-screen window now stays as it is.
+- Choosing calendars one by one in Settings → Calendar. All your calendars show.
+
+### Fixed
+- The notch closes when the Mac locks, the screens go off or you switch user. Before, an open page could stay on behind the lock screen, with the camera running if it was the mirror.
+- Muting a microphone and then unplugging it no longer leaves it silent when you plug it back in.
+- Now Playing recovers by itself if its helper stops. Before, browsers and most players were gone until you reopened UltiNotch.
+- Music or Spotify no longer shows as playing after it crashed or was forced to quit.
+- Announcements, such as headphones connecting, no longer stay beside the notch if the Mac's clock is corrected meanwhile.
+- A meeting's name shows once before it starts, not again after each volume change.
+- With one display above another, pointing at the bottom of the upper one no longer opens the notch on the lower one.
+- When displays share Spaces, a maximised window on the second display no longer hides the notch there.
+- Window layouts can't be picked by accident on a display where the notch is hidden.
+- Lock Screen Player: the card appears if music starts while the Mac is locked, goes when it ends, moves when you connect or disconnect a display, and is no longer cut off when you switch lyrics on.
+- Lyrics that couldn't load are tried again when you open the notch.
+- Granola: the first look the next day no longer shows an error when its session had run out.
+- AI Coding: sessions that were closed without a goodbye no longer show as working the next day.
+- Less work in the background: the clipboard and the lock screen's lyrics rest while the screens are off, and the moving sound bars take less power.
+
 ## [0.3.0-preview.12] - 2026-12-27
 
 ### Fixed

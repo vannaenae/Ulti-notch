@@ -56,7 +56,6 @@ public final class WindowService: ServiceLifecycle {
         guard let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier != getpid(),
               let window = Self.windows(of: app.processIdentifier).first else { return NSSound.beep() }
         place(window, after: 0) {
-            // Asked again each time: the usable area is different in full screen.
             guard let frame = Self.frame(of: window), let screen = Self.screen(showing: Self.flip(frame)) else { return nil }
             return (snappedFrame(zone: zone, usable: screen.visibleFrame), screen.visibleFrame)
         }
@@ -68,8 +67,9 @@ public final class WindowService: ServiceLifecycle {
     /// tiling can move a window dropped at the top of the screen after we did.
     private func place(_ window: AXUIElement, after delay: Double, _ target: @escaping @MainActor () -> (zone: CGRect, usable: CGRect)?) {
         placing?.cancel()
+        // macOS ignores a new size for a full-screen window.
+        guard Self.value(window, "AXFullScreen") as? Bool != true else { return NSSound.beep() }
         placing = Task {
-            guard await Self.leaveFullScreen(window) else { return NSSound.beep() }
             Self.stopAnimating(window)
             var settled: CGRect?
             for (attempt, wait) in [delay, 0.1, 0.2, 0.3, 0.5].enumerated() {
@@ -82,23 +82,6 @@ public final class WindowService: ServiceLifecycle {
                 settled = Self.move(window, to: zone, usable: usable)
             }
         }
-    }
-
-    /// macOS ignores a new size for a full-screen window, so take it out of full screen first.
-    private static func leaveFullScreen(_ window: AXUIElement) async -> Bool {
-        func isFullScreen() -> Bool { value(window, "AXFullScreen") as? Bool ?? false }
-        guard isFullScreen() else { return true }
-        AXUIElementSetAttributeValue(window, "AXFullScreen" as CFString, kCFBooleanFalse)
-        for _ in 0..<30 {
-            try? await Task.sleep(for: .milliseconds(100))
-            if Task.isCancelled { return false }
-            if !isFullScreen() {
-                // The window is still flying back to its old place.
-                try? await Task.sleep(for: .milliseconds(600))
-                return true
-            }
-        }
-        return false
     }
 
     /// Chrome, Electron and others switch this on for assistive apps, and then animate or ignore

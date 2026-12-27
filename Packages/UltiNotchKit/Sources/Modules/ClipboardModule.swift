@@ -148,7 +148,7 @@ struct ClipboardCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(alignment: .topTrailing) {
                 if isHovering || item.isPinned {
-                    IslandButton(item.isPinned ? "pin.fill" : "pin", label: item.isPinned ? "Unpin" : "Pin", size: 10) { module.togglePin(item) }
+                    IslandButton(item.isPinned ? "pin.fill" : "pin", label: item.isPinned ? "Unpin" : "Pin", size: 12) { module.togglePin(item) }
                 }
             }
             .overlay {

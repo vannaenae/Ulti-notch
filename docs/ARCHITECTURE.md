@@ -95,8 +95,8 @@ user input  → Shell → IslandEvent → IslandStateMachine → state + timer e
 `SuppressionMonitor` emits `.suppressionChanged(Bool)` per display:
 
 - **Full screen:** active-Space change notifications, then `CGWindowListCopyWindowInfo` checks for a layer-0 window covering the whole display. Bounds and owner need no Screen Recording permission; only window *titles* do, and we don't read them. Behaviour per display is configurable: hide, keep showing, or show only for `.critical` activities.
-- **Screen locked:** `com.apple.screenIsLocked` / `com.apple.screenIsUnlocked` distributed notifications.
-- **Display sleep / system sleep:** `NSWorkspace.screensDidSleepNotification`, `willSleepNotification`, and their wake counterparts. On sleep every service is told to pause (§5.3), and on wake the displays are rebuilt from scratch rather than patched.
+- **Screen locked, or another user switched to:** `com.apple.screenIsLocked` (distributed) and `sessionDidResignActiveNotification`. `DisplayManager` closes every open island, which ends the work its page was doing.
+- **Display sleep / system sleep:** `NSWorkspace.screensDidSleepNotification` closes open islands too. What runs without an open page and is only for someone watching (the clipboard check, the lock screen card) uses `ScreenSleep` in Services to stop and start again. On `didWakeNotification` the displays are looked at again.
 - **Stage Manager:** no special handling expected because of `.stationary` and `.ignoresCycle`. Listed in the manual test checklist.
 
 ### 3.5 Notch geometry

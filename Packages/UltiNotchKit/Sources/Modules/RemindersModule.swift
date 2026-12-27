@@ -107,7 +107,7 @@ struct RemindersView: View {
         if module.hasAccess {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
-                    Image(systemName: "plus").font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+                    Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
                     TextField("Add one, like call mum fri 3pm", text: $module.draft).textFieldStyle(.plain).font(.system(size: 11))
                         .onSubmit { module.add() }
                         .accessibilityLabel("Add a reminder")
@@ -141,8 +141,8 @@ struct RemindersView: View {
         return HStack(spacing: 6) {
             Button { module.toggle(item) } label: {
                 Image(systemName: isTicked ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 13)).foregroundStyle(isTicked ? Color.islandAccent : .white.opacity(0.5))
-                    .frame(width: 20, height: 20)
+                    .font(.system(size: 15)).foregroundStyle(isTicked ? Color.islandAccent : .white.opacity(0.5))
+                    .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressableStyle())

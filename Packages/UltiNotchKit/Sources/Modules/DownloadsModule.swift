@@ -161,7 +161,7 @@ struct DownloadsView: View {
             .buttonStyle(PressableStyle())
             .help("Open")
             if let file = item.file {
-                IslandButton("magnifyingglass", label: "Show in Finder", size: 10) { FileActions.revealInFinder(file) }
+                IslandButton("magnifyingglass", label: "Show in Finder", size: 12) { FileActions.revealInFinder(file) }
             }
         }
         .padding(.horizontal, 8)

@@ -40,6 +40,12 @@ public final class AgentsModule: NotchModule {
     @ObservationIgnored private var asking: Task<Void, Never>?
     @ObservationIgnored private var askedAt = Date.distantPast
     @ObservationIgnored private var reportedAt = Date.distantPast
+    @ObservationIgnored private var savedAt = Date.distantPast
+    /// How many screens show the page right now.
+    @ObservationIgnored private var viewers = 0
+    @ObservationIgnored private var warnings = LimitWarnings()
+    /// When the last "is done" or "has a question" goes away.
+    @ObservationIgnored private var newsEnds = Date.distantPast
     @ObservationIgnored private var context: ModuleContext?
     @ObservationIgnored private var service: AgentService?
     @ObservationIgnored private var subscriptions: (Int, Int)?
@@ -48,6 +54,9 @@ public final class AgentsModule: NotchModule {
     static let limitsKey = "agents.limits"
     static let tokensKey = "agents.tokens"
     static let announceKey = "agents.announce"
+    private static let warningsKey = "agents.limitWarnings"
+    /// How much of a plan is used before saying so, in percent. 0 is never.
+    static let warnAt = NumberSetting("agents.warnAt", 80)
     /// How far back the list of conversations goes.
     static let days = NumberSetting("agents.days", 7)
     private static func isOn(_ key: String) -> Bool { NumberSetting(key, 1).value != 0 }
@@ -59,6 +68,7 @@ public final class AgentsModule: NotchModule {
         guard let service = context.acquire(AgentService.key) else { return }
         self.service = service
         usage = UserDefaults.standard.data(forKey: Self.usageKey).flatMap { try? JSONDecoder().decode(ClaudeUsage.self, from: $0) }
+        warnings = UserDefaults.standard.data(forKey: Self.warningsKey).flatMap { try? JSONDecoder().decode(LimitWarnings.self, from: $0) } ?? LimitWarnings()
         subscriptions = (service.messages.subscribe { [weak self] in self?.hear($0) },
                          service.appChanges.subscribe { [weak self] in self?.switched(to: $0) })
         refreshTools()
@@ -86,6 +96,12 @@ public final class AgentsModule: NotchModule {
         return nil
     }
 
+    /// The first one the user doesn't know about yet.
+    private var unseen: (session: AgentSession, request: AgentRequest)? {
+        for session in board.sessions { if let first = session.requests.first(where: { !$0.isSeen }) { return (session, first) } }
+        return nil
+    }
+
     /// The conversation's own name when it has one, or the folder it works in.
     func title(_ session: AgentSession) -> String {
         (Self.isOn(Self.namesKey) ? names[session.id] : nil) ?? session.project
@@ -106,6 +122,7 @@ public final class AgentsModule: NotchModule {
         conversations = report.conversations
         names = report.names
         codexUsage = report.codexLimits
+        warnAboutLimits()
     }
 
     private func forgetHistory() {
@@ -115,8 +132,10 @@ public final class AgentsModule: NotchModule {
         codexUsage = nil
     }
 
-    /// While the page is open: nothing is asked when nobody is looking.
+    /// While the page is open. Otherwise Claude Code is only asked now and then, when a conversation is done.
     func watchUsage() async {
+        viewers += 1
+        defer { viewers -= 1 }
         while !Task.isCancelled {
             await refreshUsage()
             try? await Task.sleep(for: .seconds(60))
@@ -125,9 +144,13 @@ public final class AgentsModule: NotchModule {
 
     func refreshUsage() async {
         await refreshHistory()
-        guard tools[.claude] == true, Self.isOn(Self.limitsKey), let service else { return }
-        // Opening and closing the notch shouldn't start it each time, nor twice at once.
-        guard asking == nil, Date().timeIntervalSince(askedAt) > 55 else { return }
+        // Opening and closing the notch shouldn't start it each time.
+        if Self.isOn(Self.limitsKey) { askClaude(ifNotAskedFor: 55) }
+    }
+
+    /// Never twice at once.
+    private func askClaude(ifNotAskedFor seconds: TimeInterval) {
+        guard tools[.claude] == true, let service, asking == nil, Date().timeIntervalSince(askedAt) > seconds else { return }
         askedAt = Date()
         // Its own task, so an answer still counts when the page has closed meanwhile.
         asking = Task { [weak self] in
@@ -156,8 +179,44 @@ public final class AgentsModule: NotchModule {
     }
 
     private func save(_ new: ClaudeUsage?) {
+        // A busy session repeats the same numbers all day, and each write wakes everything that follows the settings.
+        let isNews = usage?.session != new?.session || usage?.week != new?.week || Date().timeIntervalSince(savedAt) > 60
         usage = new
+        guard isNews else { return }
+        savedAt = Date()
         UserDefaults.standard.set(new.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.usageKey)
+        warnAboutLimits()
+    }
+
+    /// Says once that a plan is nearly used. Runs when there are new numbers, never by itself.
+    private func warnAboutLimits() {
+        // Later, once a question is answered: it matters more, and its card covers the numbers on the page.
+        guard context != nil, unseen == nil, viewers == 0 || (!needsAnswer && Self.isOn(Self.limitsKey)) else { return }
+        let wait = newsEnds.timeIntervalSinceNow
+        guard wait <= 0 else {
+            // It would take the place of "is done", which often comes at the same moment.
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(wait))
+                self?.warnAboutLimits()
+            }
+            return
+        }
+        var plans: [AgentTool: ClaudeUsage] = [:]
+        if tools[.claude] == true { plans[.claude] = usage }
+        if tools[.codex] == true { plans[.codex] = codexUsage }
+        let before = warnings
+        let warning = warnings.check(plans, level: Self.warnAt.value)
+        if warnings != before { UserDefaults.standard.set(try? JSONEncoder().encode(warnings), forKey: Self.warningsKey) }
+        // Someone looking at the page sees the numbers, so that counts as said.
+        guard let warning, viewers == 0 else { return }
+        // Longer than "is done", so it comes back after one that arrives right behind it.
+        context?.publish(key: "limit", content: Self.limit(warning), priority: .high, lifetime: .transient(seconds: 10), requestsPeek: true)
+    }
+
+    static func limit(_ warning: LimitWarning) -> ActivityContent {
+        let text = warning.text()
+        return ActivityContent(leading: .symbol("terminal.fill"), trailing: .text("\(warning.shownPercent)%", tint: warning.isUsedUp ? .critical : .warning),
+                               accessibilityLabel: text, headline: text)
     }
 
     // MARK: Hearing
@@ -184,6 +243,13 @@ public final class AgentsModule: NotchModule {
                     guard let self, let now = board.sessions.first(where: { $0.id == event.session }), now.status == .done, front == nil || now.app != front else { return }
                     announce(event, now)
                 }
+            } else if event.name == "Stop", event.tool == .codex {
+                // Its limits moved, even if they're looking right at it.
+                Task { [weak self] in await self?.refreshHistory() }
+            }
+            // Only the terminal has a status line that reports by itself. Elsewhere, ask now and then.
+            if event.name == "Stop", event.tool == .claude, Self.warnAt.value > 0, Date().timeIntervalSince(reportedAt) > 600 {
+                askClaude(ifNotAskedFor: 600)
             }
             if event.name == "UserPromptSubmit" { Task { [weak self] in await self?.refreshHistory() } }
         }
@@ -202,16 +268,18 @@ public final class AgentsModule: NotchModule {
         guard isDone ? Self.isOn(Self.announceKey) : event.name == "PermissionRequest" && session.status == .asking else { return }
         let text = "\(Self.short(title(session))) \(isDone ? "is done" : "has a question")"
         let icon = isDone ? Glyph.symbol("checkmark", tint: .positive) : .symbol("questionmark", tint: .warning)
+        newsEnds = Date().addingTimeInterval(5)
         context?.publish(key: "news", content: ActivityContent(leading: .symbol("terminal.fill"), trailing: icon, accessibilityLabel: text, headline: text),
                          priority: isDone ? .high : .critical, lifetime: .transient(seconds: 5), requestsPeek: true)
     }
 
     private func publish() {
-        let unseen = board.sessions.lazy.compactMap { s in s.requests.first { !$0.isSeen }.map { (s, $0) } }.first
         if let (session, request) = unseen {
             context?.publish(key: "ask", content: Self.asking(title(session), request), priority: .critical, requestsPeek: true)
         } else {
             context?.withdraw(key: "ask")
+            // One may have waited for the answer.
+            warnAboutLimits()
         }
         let working = board.sessions.count { $0.status == .working }
         if working > 0 {
@@ -248,6 +316,7 @@ public final class AgentsModule: NotchModule {
 
     func refreshTools() {
         guard let service else { return }
+        board.removeOld()
         tools = AgentTool.allCases.filter(service.isInstalled).reduce(into: [:]) { $0[$1] = service.isConnected($1) }
         if let off = AgentTool.allCases.first(where: { tools[$0] == true && service.isSwitchedOff($0) }) {
             notice = "Hooks are off in ~/\(off.settingsPath) (disableAllHooks)"
@@ -429,7 +498,7 @@ struct ConversationList: View {
     var body: some View {
         VStack(spacing: 4) {
             HStack(spacing: 6) {
-                IslandButton("chevron.left", label: "Back", size: 10, action: back)
+                IslandButton("chevron.left", label: "Back", size: 12, action: back)
                 Text(AgentsModule.days.value == 1 ? "Used today" : "Used in the last \(AgentsModule.days.value) days").fontWeight(.semibold)
                 Text("each counted from its start").foregroundStyle(.white.opacity(0.55)).lineLimit(1)
                 Spacer(minLength: 4)
@@ -597,7 +666,7 @@ private struct QuestionCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 5) {
-                if index > 0 { IslandButton("chevron.left", label: "Previous question", size: 10) { show(index - 1) } }
+                if index > 0 { IslandButton("chevron.left", label: "Previous question", size: 12) { show(index - 1) } }
                 Text(module.title(session)).font(.system(size: 12, weight: .semibold))
                 Text(hint).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).layoutPriority(1)
                 Spacer(minLength: 4)

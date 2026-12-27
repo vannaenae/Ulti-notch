@@ -29,6 +29,8 @@ public final class IslandContent {
     public var palette: [PaletteItem] = []
     /// A page that needs the user now, so the island opens on it.
     @ObservationIgnored public var urgentPage: (@MainActor () -> ModuleID?)?
+    /// The user opened an island while this alarm was on, so it ends on all of them.
+    @ObservationIgnored public var alarmAnswered: (@MainActor (LiveActivity.ID) -> Void)?
     @ObservationIgnored public var openSettings: (@MainActor () -> Void)?
 
     public init() {}

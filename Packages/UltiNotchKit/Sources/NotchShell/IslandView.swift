@@ -196,6 +196,8 @@ struct IslandView: View {
             if model.isAttention, !model.isSlim, let headline = activity.content.headline {
                 Text(headline)
                     .font(.system(size: 11.5, weight: .medium)).lineLimit(1)
+                    // The end can matter, like when a limit resets. A question's end is only the rest of a long command.
+                    .minimumScaleFactor(activity.priority == .critical ? 1 : 0.75)
                     .foregroundStyle(.white.opacity(0.9))
                     .padding(.horizontal, 16)
                     .frame(height: CGFloat(model.layout.headlineHeight) - 4)
@@ -221,7 +223,7 @@ struct IslandView: View {
     /// Icons shrink when many features are on, so they never touch or slide under the camera.
     private var tabIconSize: CGFloat {
         let room = (CGFloat(model.layout.expandedWidth) - model.notch.rect.width) / 2 / model.scale - 10
-        return min(11, room / CGFloat(max(1, content.tabs.count)) * 0.75)
+        return min(14, room / CGFloat(max(1, content.tabs.count)) * 0.75)
     }
 
     /// Tabs left of the camera, status right of it. The gap in the middle is the notch.
@@ -229,14 +231,14 @@ struct IslandView: View {
         HStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(content.tabs) { page in
-                    TabButton(page: page, size: tabIconSize, isSelected: page.id == current?.id) { model.pageID = page.id }
+                    TabButton(page: page, size: tabIconSize, height: min(24, model.headerHeight / model.scale), isSelected: page.id == current?.id) { model.pageID = page.id }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Color.clear.frame(width: model.notch.rect.width / model.scale)
             HStack(spacing: 2) {
                 if let status = content.status { status }
-                IslandButton("gearshape.fill", label: "Settings", size: 11) { content.openSettings?() }
+                IslandButton("gearshape.fill", label: "Settings", size: 14) { content.openSettings?() }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -277,7 +279,7 @@ extension AnyTransition {
 
 private struct TabButton: View {
     let page: ModulePage
-    let size: CGFloat
+    let size: CGFloat, height: CGFloat
     let isSelected: Bool
     let action: () -> Void
     @State private var isHovering = false
@@ -287,7 +289,7 @@ private struct TabButton: View {
             Image(systemName: page.symbol)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(.white.opacity(isSelected ? 1 : isHovering ? 0.8 : 0.45))
-                .frame(minWidth: 11, maxWidth: 25).frame(height: 20)
+                .frame(minWidth: 11, maxWidth: 30).frame(height: height)
                 .background(Capsule().fill(.white.opacity(isSelected ? 0.16 : 0)))
                 .contentShape(Capsule())
         }

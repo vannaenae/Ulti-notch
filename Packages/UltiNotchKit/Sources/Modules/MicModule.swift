@@ -99,7 +99,7 @@ struct MicButton: View {
     var body: some View {
         if module.state.isLive {
             IslandButton(module.state.isMuted ? "mic.slash.fill" : "mic.fill",
-                         label: module.state.isMuted ? "Unmute microphone" : "Mute microphone", size: 11) { module.toggleMute() }
+                         label: module.state.isMuted ? "Unmute microphone" : "Mute microphone", size: 14) { module.toggleMute() }
                 .foregroundStyle(module.state.isMuted ? .red : .orange)
         }
     }

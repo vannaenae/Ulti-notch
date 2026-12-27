@@ -76,7 +76,7 @@ struct PaletteView: View {
 
     private func row(_ item: PaletteItem, isSelected: Bool) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: item.symbol).font(.system(size: 11)).frame(width: 18)
+            Image(systemName: item.symbol).font(.system(size: 13)).frame(width: 20)
             Text(item.title).font(.system(size: 12, weight: .medium))
             Spacer(minLength: 6)
             Text(item.detail).font(.system(size: 10.5)).foregroundStyle(.white.opacity(isSelected ? 0.85 : 0.45))

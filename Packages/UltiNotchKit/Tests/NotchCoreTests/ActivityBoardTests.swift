@@ -52,6 +52,30 @@ struct ActivityBoardTests {
         #expect(board.resolve(now: t0).primary?.id.module == downloads)
     }
 
+    @Test func announcedOnceDespiteInterruptions() throws {
+        var board = ActivityBoard(), announcements = Announcements()
+        func isNew(after seconds: Double) throws -> Bool {
+            let now = t0.addingTimeInterval(seconds)
+            board.pruneExpired(now: now)
+            let primary = try #require(board.resolve(now: now).primary)
+            return announcements.isNew(primary)
+        }
+        let meeting = activity(calls, .normal), volume = activity(hud, .normal, lifetime: .transient(seconds: 2))
+        board.upsert(meeting, now: t0)
+        #expect(try isNew(after: 0))
+        board.upsert(volume, now: t0.addingTimeInterval(1))
+        #expect(try isNew(after: 1))
+        #expect(try !isNew(after: 5))
+        // The same brief one later is news again.
+        board.upsert(volume, now: t0.addingTimeInterval(6))
+        #expect(try isNew(after: 6))
+        #expect(try !isNew(after: 10))
+        // So is an ongoing one that went and came back.
+        board.withdraw(meeting.id)
+        board.upsert(meeting, now: t0.addingTimeInterval(11))
+        #expect(try isNew(after: 11))
+    }
+
     @Test func transientInterruptsThenExpires() {
         var board = ActivityBoard()
         board.upsert(activity(media, .normal), now: t0)

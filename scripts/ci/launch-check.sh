@@ -67,7 +67,7 @@ defaults read $ID shelf.items 2>/dev/null | grep -q photo.png && echo "PASS file
 
 echo "== drop a file on Convert"
 ./drag drag $((X+200)) $((Y+150)) $C 24 $((C+54)) 85 1; sleep 1.5; shot convert
-./drag click $((C-128)) 122; sleep 2; ls files; [ -s files/photo.jpg ] && echo "PASS convert" || bad="$bad convert"
+./drag click $((C-148)) 122; sleep 2; ls files; [ -s files/photo.jpg ] && echo "PASS convert" || bad="$bad convert"
 ./drag move $C 600; sleep 1
 
 echo "== snap a window to the left half"
@@ -116,7 +116,7 @@ run -onboarded YES -island.size 1.5 -island.style glass
 ./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 ./drag move $C 6; sleep 1; shot big-hover; ./drag move $C 600; sleep 1
 ./drag drag $((X+200)) $((Y+150)) $C 24 $((C+81)) 113 1; sleep 1.5; shot big-convert
-./drag click $((C-192)) 168; sleep 2; [ -s files/photo.jpg ] && echo "PASS bigger convert" || bad="$bad big-convert"
+./drag click $((C-222)) 168; sleep 2; [ -s files/photo.jpg ] && echo "PASS bigger convert" || bad="$bad big-convert"
 ./drag move $C 600; sleep 1
 printf 'first copy' | pbcopy; sleep 1.2; printf 'second copy' | pbcopy; sleep 1.2
 ./drag press 9 control-option; sleep 1; shot big-clipboard
@@ -140,9 +140,8 @@ defaults delete $ID island.size 2>/dev/null; stop
 echo "== full screen"
 run -onboarded YES -module.app.ultinotch.snap.enabled YES; ./drag full > full.log & full=$!; sleep 3; ready full.log; sleep 2; shot fullscreen; tail -1 full.log
 grep -q ' full$' full.log || bad="$bad full-screen-setup"
-./drag press 124 control-option; sleep 4; shot fullscreen-snapped; tail -1 full.log
-read -r _ X4 W4 state < <(tail -1 full.log)
-[ "$state" = window ] && [ $((X4 - C)) -le 2 ] && [ $((C - X4)) -le 2 ] && [ $((W4 - C)) -le 2 ] && echo "PASS snap out of full screen" || bad="$bad snap-full-screen"
+./drag press 124 control-option; sleep 3; shot fullscreen-snapped; tail -1 full.log
+tail -1 full.log | grep -q ' full$' && echo "PASS a full-screen window stays as it is" || bad="$bad snap-full-screen"
 kill $full; wait $full 2>/dev/null; sleep 2; stop
 
 echo "== drop a file in full screen, on a screen without a camera"
@@ -186,9 +185,11 @@ cat "$note"; echo; grep -q "Buy oat milk" "$note" && echo "PASS note kept" || ba
 echo "== controls: keep awake, capture, and the way to add a shortcut"
 awake() { pmset -g assertions | grep -c "Keep awake is on in UltiNotch"; }
 run -onboarded YES; ./drag press 49 option; sleep 1; ./drag type "controls"; sleep 0.5; ./drag press 36 none; sleep 0.8; ./drag move $C 100; sleep 0.5; shot controls
-before=$(awake); ./drag click $((C-160)) 70; sleep 1; during=$(awake); shot controls-awake; ./drag click $((C-160)) 70; sleep 1; after=$(awake)
-echo "keep awake: before $before, on $during, off $after"
-[ "$before" = 0 ] && [ "$during" -gt 0 ] && [ "$after" = 0 ] && echo "PASS keep awake" || bad="$bad keep-awake"
+# The first click shows how long: Back is where the button was, and "1 hour" starts the next column, 119 to the right.
+before=$(awake); ./drag click $((C-160)) 70; sleep 1; choosing=$(awake); shot controls-awake-choices
+./drag click $((C-54)) 70; sleep 1; during=$(awake); shot controls-awake; ./drag click $((C-160)) 70; sleep 1; after=$(awake)
+echo "keep awake: before $before, choosing $choosing, on $during, off $after"
+[ "$before" = 0 ] && [ "$choosing" = 0 ] && [ "$during" -gt 0 ] && [ "$after" = 0 ] && echo "PASS keep awake" || bad="$bad keep-awake"
 ./drag click $((C+163)) 70; sleep 2; shot controls-add
 osascript -e 'tell application "System Events" to tell process "UltiNotch" to get name of windows' | grep -q "UltiNotch Settings" && echo "PASS add a shortcut" || bad="$bad add-shortcut"
 stop; run -onboarded YES
@@ -197,6 +198,26 @@ stop; run -onboarded YES
 pgrep -fl "screencaptureui|Screenshot.app" && echo "PASS capture opens" || bad="$bad capture"
 ./drag press 53 none; sleep 1; stop
 echo "shortcuts on this Mac: $(shortcuts list 2>&1 | head -3)"
+
+echo "== the timer is up: the notch moves until it's opened, also over a full-screen app"
+ring() { ./drag press 49 option; sleep 1; ./drag type "quick timer"; sleep 0.5; ./drag press 36 none; ./drag move $C 600; sleep 1; } # done at once
+edges() { # <name>: how far the right edge of the island travels
+  local n all; rm -f edge-*.png
+  for n in 1 2 3 4 5 6; do screencapture -x -m "edge-$n.png"; sleep 0.13; done
+  all=$(./drag edge 12 edge-*.png | sort -n | tr '\n' ' '); echo "$1: right edge at $all"; read -r low _ <<<"$all"; high=${all% }; high=${high##* }; }
+# GitHub's Macs come with Reduce Motion on, and then the notch rightly stays still.
+defaults write com.apple.universalaccess reduceMotion -bool false; echo "reduce motion: $(defaults read com.apple.universalaccess reduceMotion)"
+run -onboarded YES -timer.quick 0; ./drag move $C 600; ring; shot timer-done; edges ringing
+[ "$low" -gt 0 ] && [ $((high - low)) -ge 8 ] && echo "PASS the notch moves" || bad="$bad timer-moves"
+ring; rung=$SECONDS; edges "again"; again=$((high - low)); ./drag move $C 6; sleep 0.6; ./drag move $C 600; sleep 1.2; edges answered; took=$((SECONDS - rung)); shot timer-answered
+echo "answered within $took s" # Longer than the alarm would prove nothing.
+[ "$again" -ge 8 ] && [ "$took" -le 8 ] && [ "$low" -gt 0 ] && [ $((high - low)) -le 1 ] && echo "PASS opening it stops it" || bad="$bad timer-answered"
+sleep 10; ./drag full > full.log & full=$!; sleep 3; ready full.log; sleep 2; ./drag move $C 600; sleep 1
+before=$(./drag pixel $C 6); ring; shot fullscreen-timer-done; during=$(./drag pixel $C 6); sleep 12; after=$(./drag pixel $C 6); shot fullscreen-timer-after
+echo "top of the screen: before $before, ringing $during, after $after"
+[ "${before%% *}" -gt 150 ] && [ "${during%% *}" -lt 60 ] && [ "${after%% *}" -gt 150 ] && echo "PASS comes out over a full-screen app" || bad="$bad timer-full-screen"
+kill $full; wait $full 2>/dev/null; sleep 2; stop
+defaults write com.apple.universalaccess reduceMotion -bool true
 
 echo "== full screen: point at the notch, or click it"
 from_full_screen() { # <name> <move|click> <hidden|small> <settings...>
@@ -256,18 +277,24 @@ mkdir -p ~/.codex/sessions/2026; echo '{"hooks":{"Stop":[{"hooks":[{"type":"comm
 { echo '{"timestamp":"'$date'.000Z","type":"session_meta","payload":{"id":"t","cwd":"/x/site"}}'
   echo '{"timestamp":"'$date'.000Z","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"limit_id":"codex","primary":{"used_percent":12.0,"window_minutes":300,"resets_at":'$(date -v+3H +%s)'},"secondary":{"used_percent":93.0,"window_minutes":10080,"resets_at":'$(date -v+2d +%s)'}}}}'; } > ~/.codex/sessions/2026/rollout-1.jsonl
 run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 4; shot codex-usage; ./drag move $C 600; stop
-rm -f ~/.codex/hooks.json ~/.codex/sessions/2026/rollout-1.jsonl; defaults delete $ID agents.claudeUsage 2>/dev/null
+warned() { defaults export $ID - | python3 -c 'import plistlib,sys; print(plistlib.loads(sys.stdin.buffer.read()).get("agents.limitWarnings"))'; }
+seen=$(warned); echo "$seen"; grep -q '"codex"' <<<"$seen" && echo "PASS a limit seen on the page counts as said" || bad="$bad limit-seen"
+rm -f ~/.codex/hooks.json ~/.codex/sessions/2026/rollout-1.jsonl; defaults delete $ID agents.claudeUsage 2>/dev/null; defaults delete $ID agents.limitWarnings 2>/dev/null
 
 echo "== an AI tool asks"
 run -onboarded YES -module.app.ultinotch.agents.enabled YES
 sock="$HOME/Library/Application Support/Ulti Notch/agents.sock"
 hook() { printf '{"session_id":"1","hook_event_name":"%s","cwd":"/x/my-app","tool_name":"Bash","tool_input":{"command":"git push origin main"}}' "$1" | curl -s -m 20 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude; }
 now=$(date +%s)
-printf '{"session_id":"1","rate_limits":{"five_hour":{"used_percentage":42,"resets_at":%s},"seven_day":{"used_percentage":81,"resets_at":%s}}}' $((now+7800)) $((now+259200)) | curl -s -m 5 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude-usage
-sleep 1; defaults read $ID agents.claudeUsage >/dev/null 2>&1 && echo "PASS claude usage" || bad="$bad usage"
+report() { printf '{"session_id":"1","rate_limits":{"five_hour":{"used_percentage":42,"resets_at":%s},"seven_day":{"used_percentage":81,"resets_at":%s}}}' $((now+7800)) $((now+259200+$1)) | curl -s -m 5 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude-usage; }
+report 0; sleep 1; shot limit-warning; defaults read $ID agents.claudeUsage >/dev/null 2>&1 && echo "PASS claude usage" || bad="$bad usage"
+first=$(warned); echo "$first"; grep -q '"level":80' <<<"$first" && echo "PASS warned about a limit" || bad="$bad limit-warning"
+# Once it's gone, the same again with the reset two minutes off, which happens. The next steps start with a clear notch too.
+sleep 11; report 120; sleep 1; shot limit-warning-once
+[ "$(warned)" = "$first" ] && echo "PASS warned once" || bad="$bad limit-warning-twice"
 hook UserPromptSubmit; hook PermissionRequest > answer.json & asked=$!; sleep 1; shot agent-alert
 ./drag move $C 6; sleep 1.5; shot agent-ask
-./drag click $((C+190)) 124; wait $asked; cat answer.json; echo
+./drag click $((C+210)) 124; wait $asked; cat answer.json; echo
 grep -q '"allow"' answer.json && echo "PASS approve from the notch" || bad="$bad approve"
 echo "== Claude Code asks with choices"
 ask() { printf '{"session_id":"1","hook_event_name":"PermissionRequest","cwd":"/x/my-app","tool_name":"AskUserQuestion","tool_input":{"questions":[%s]}}' "$1" | curl -s -m 40 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude; }
@@ -279,7 +306,7 @@ rooms='{"question":"Which rooms?","header":"Rooms","options":[{"label":"Kitchen"
 grep -q '"answers":{"Which colour?":"Blue"}' answer.json && echo "PASS answer a question" || bad="$bad question"
 ./drag move $C 600; sleep 1; ask "$rooms,$colour" > answer.json & asked=$!; sleep 1; ./drag move $C 6; sleep 1.5
 ./drag click $((C-107)) 100; sleep 0.3; ./drag click $((C+107)) 100; sleep 0.3; shot questions-ticked
-./drag click $((C+190)) 47; sleep 1; ./drag click $((C-107)) 100; sleep 0.3; shot questions-last; ./drag click $((C+190)) 47
+./drag click $((C+210)) 47; sleep 1; ./drag click $((C-107)) 100; sleep 0.3; shot questions-last; ./drag click $((C+210)) 47
 wait $asked; cat answer.json; echo
 grep -q '"answers":{"Which colour?":"Red","Which rooms?":"Kitchen, Hall"}' answer.json && echo "PASS answer several questions" || bad="$bad questions"
 ./drag move $C 600; sleep 1; hook Stop; sleep 1; shot agent-done; stop
@@ -295,10 +322,10 @@ run -onboarded YES
 ./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 tray() { ./drag move $C 6; sleep 1.5; ./drag press 19 control-option; sleep 1; } # the second tab
 tray; shot tray-two
-./drag drag $((C+45)) 122 $C 300 $((X+200)) $((Y+150)) 2 & sleep 3; shot tray-drag-all; wait $!; sleep 1; cat window.log
+./drag drag $((C+65)) 122 $C 300 $((X+200)) $((Y+150)) 2 & sleep 3; shot tray-drag-all; wait $!; sleep 1; cat window.log
 grep -qx 'dropped 2' window.log && echo "PASS drag all" || bad="$bad drag-all"
 ./drag move $C 600; sleep 1; tray; shot tray-after-drag-all
-./drag drag $((C-177)) 60 $C 300 $((X+200)) $((Y+150)) 2; sleep 1; tail -1 window.log
+./drag drag $((C-197)) 60 $C 300 $((X+200)) $((Y+150)) 2; sleep 1; tail -1 window.log
 grep -qx 'dropped 1' window.log && echo "PASS drag one" || bad="$bad drag-one"
 kill $helper; ./drag move $C 600; stop; defaults delete $ID shelf.items
 echo "== lyrics service"

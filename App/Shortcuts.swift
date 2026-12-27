@@ -31,7 +31,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .clipboard: "Search what you copied. Return copies the first match."
         case .note: "Opens your note, ready to type. Again closes it."
         case .mute: "In any call. Needs the Meeting Mute feature."
-        case .snapLeft, .snapRight, .snapFull: "Needs the Window Snap feature. Works in full screen too."
+        case .snapLeft, .snapRight, .snapFull: "Needs the Window Snap feature."
         }
     }
 

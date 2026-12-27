@@ -65,12 +65,15 @@ public struct ActivityContent: Hashable, Sendable, Codable {
     public var accessibilityLabel: String
     /// One line shown briefly under the notch when the activity asks to be noticed.
     public var headline: String?
+    /// The notch shakes until it's opened, and comes out over a full-screen app. For a timer that's done, with `.critical`.
+    public var isAlarm: Bool
 
-    public init(leading: Glyph, trailing: Glyph, accessibilityLabel: String, headline: String? = nil) {
+    public init(leading: Glyph, trailing: Glyph, accessibilityLabel: String, headline: String? = nil, isAlarm: Bool = false) {
         self.leading = leading
         self.trailing = trailing
         self.accessibilityLabel = accessibilityLabel
         self.headline = headline
+        self.isAlarm = isAlarm
     }
 
     public var wingWidth: Double { max(leading.preferredWidth, trailing.preferredWidth) }

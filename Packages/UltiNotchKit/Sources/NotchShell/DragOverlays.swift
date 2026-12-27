@@ -21,7 +21,7 @@ private struct DropTile: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            Image(systemName: action.symbol).font(.system(size: 19, weight: .medium))
+            Image(systemName: action.symbol).font(.system(size: 22, weight: .medium))
             Text(action.title).font(.system(size: 11, weight: .medium))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

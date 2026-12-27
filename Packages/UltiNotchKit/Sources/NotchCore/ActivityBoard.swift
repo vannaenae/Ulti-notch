@@ -15,6 +15,23 @@ public struct ActivityResolution: Hashable, Sendable {
     public static let empty = ActivityResolution()
 }
 
+/// What was announced last, so a meeting isn't announced again each time the volume or the
+/// headphones took its place for a moment.
+public struct Announcements: Sendable {
+    private var ongoing: LiveActivity?
+    private var brief: LiveActivity?
+
+    public init() {}
+
+    /// Call with everything shown, also what doesn't ask to be announced.
+    public mutating func isNew(_ activity: LiveActivity) -> Bool {
+        let last = activity.isTransient ? brief : ongoing
+        if activity.isTransient { brief = activity } else { ongoing = activity }
+        // Withdrawn and published again, the same words are news: a tool asking the same thing twice.
+        return activity.id != last?.id || activity.startedAt != last?.startedAt || activity.content.headline != last?.content.headline
+    }
+}
+
 /// Holds every live activity from every module and decides which one wins.
 ///
 /// A value type with no clock and no timers: callers pass `now`. That keeps the

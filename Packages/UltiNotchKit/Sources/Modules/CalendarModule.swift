@@ -30,7 +30,6 @@ public final class CalendarModule: NotchModule {
     @ObservationIgnored private var settings: SettingsObserver?
 
     public internal(set) var events: [AgendaEvent] = []
-    private(set) var calendars: [AgendaCalendar] = []
     public internal(set) var hasAccess = false
     public private(set) var wasDenied = false
     public var selectedDay = Calendar.current.startOfDay(for: Date())
@@ -68,8 +67,6 @@ public final class CalendarModule: NotchModule {
         }
     }
 
-    func setShown(_ isShown: Bool, _ calendar: AgendaCalendar) { service?.setShown(isShown, calendar.id) }
-
     public func perform(command id: String) async {
         guard id == "join" else { return }
         guard hasAccess else { return requestAccess() }
@@ -89,7 +86,6 @@ public final class CalendarModule: NotchModule {
 
     private func update(_ new: [AgendaEvent]) {
         events = new
-        calendars = service?.calendars ?? []
         hasAccess = service?.hasAccess ?? false
         wasDenied = service?.wasDenied ?? false
         refreshCountdown()
