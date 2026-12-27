@@ -22,8 +22,9 @@ codesign --force --sign - FakePlayer.app
 # A plain light picture, so a black notch stands out on every screen.
 wallpaper() { osascript -e 'tell application "System Events" to tell every desktop to set picture to "/System/Library/Desktop Pictures/Solid Colors/Teal.png"' || true; }
 wallpaper
-W=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.screens.js[0].frame.size.width'); C=$((${W%.*} / 2))
-echo "screen width $W"
+main() { # The middle of the main screen, which changes size when a second one comes or goes.
+  W=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.screens.js[0].frame.size.width'); C=$((${W%.*} / 2)); echo "screen width $W"; }
+main
 
 opens() { # <step> <middle of the screen> <1|2: which screen>: hover opens it, and moving away closes it
   local shut open again
@@ -35,13 +36,16 @@ opens() { # <step> <middle of the screen> <1|2: which screen>: hover opens it, a
 }
 
 echo "== battery"
+# Seconds of work so far by the part of macOS that draws every window, the moving sound bars included.
+drawing() { ps -axo cputime=,comm= | awk '/WindowServer$/ { n = split($1, t, ":"); s = 0; for (i = 1; i <= n; i++) s = s * 60 + t[i]; print s; exit }'; }
 resources() { # <state> <most cpu allowed> <settings...>
-  local state=$1 most=$2 cpu wakeups memory idle count; shift 2
-  run -onboarded YES "$@"; ./drag move $C 600; sleep 9
+  local state=$1 most=$2 cpu wakeups memory idle count drawn; shift 2
+  run -onboarded YES "$@"; ./drag move $C 600; sleep 9; drawn=$(drawing)
   read -r cpu wakeups memory idle count < <(./screens usage $pid 30)
   if [ -z "${count:-}" ]; then echo "no figures for $state"; tail -5 app.log; bad="$bad resources-$state"; stop; return; fi
   echo "RESOURCES $state cpu $cpu wakeups/s $wakeups memory $memory"
   echo "$state: $count processes, $idle of the wakeups/s from idle, app's own time so far $(ps -o cputime= -p $pid | tr -d ' ')"
+  echo "$state: macOS drawing the screen, $(awk -v a="${drawn:-0}" -v b="$(drawing)" 'BEGIN { printf "%.2f", (b - a) / 30 * 100 }')% cpu"
   over "$cpu" "$most" && bad="$bad cpu-$state" || echo "PASS cpu $state"
   stop
 }
@@ -80,7 +84,7 @@ screens() {
   run -onboarded YES; ./drag move $C 600
   step "one screen" 1 all
   plug || { echo "SKIP screens: $(why)"; stop; return; }
-  wallpaper; sleep 2; second
+  wallpaper; sleep 2; second; main
   step "second screen" 2 all
   opens "hover on the main screen" $C 1
   opens "hover on the second screen" $C2 2
@@ -107,7 +111,7 @@ screens() {
 }
 screens
 [ -z "$screen" ] || unplug
-sleep 2
+sleep 2; main
 
 echo "== sixty openings"
 run -onboarded YES; opens "hover before" $C 1; sleep 3
