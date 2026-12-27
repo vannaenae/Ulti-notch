@@ -196,6 +196,8 @@ struct IslandView: View {
             if model.isAttention, !model.isSlim, let headline = activity.content.headline {
                 Text(headline)
                     .font(.system(size: 11.5, weight: .medium)).lineLimit(1)
+                    // The end can matter, like when a limit resets. A question's end is only the rest of a long command.
+                    .minimumScaleFactor(activity.priority == .critical ? 1 : 0.75)
                     .foregroundStyle(.white.opacity(0.9))
                     .padding(.horizontal, 16)
                     .frame(height: CGFloat(model.layout.headlineHeight) - 4)

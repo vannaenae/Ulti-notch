@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+- AI Coding warns you once when 80% of a Claude or Codex plan is used, and again when you reach the limit, with the time it resets. Choose another level, or turn it off, in Settings → AI Coding.
+
 ## [0.3.0-preview.11] - 2026-12-27
 
 ### Added

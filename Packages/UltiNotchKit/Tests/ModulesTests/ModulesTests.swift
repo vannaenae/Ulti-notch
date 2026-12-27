@@ -1,4 +1,5 @@
 import NotchModuleKit
+import Services
 import SwiftUI
 import Testing
 @testable import Modules
@@ -53,6 +54,40 @@ struct ModulesTests {
         #expect(module.total == 2400 && module.end != nil)
         await module.perform(command: "cancel")
         #expect(module.end == nil)
+    }
+
+    @Test func limitWarningWaitsForAQuestionAndComesOnce() async throws {
+        let home = URL(fileURLWithPath: "/tmp/un-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: home.appending(path: ".claude"), withIntermediateDirectories: true)
+        let keys = ["agents.claudeUsage", "agents.limitWarnings"]
+        defer {
+            try? FileManager.default.removeItem(at: home)
+            for key in keys { UserDefaults.standard.removeObject(forKey: key) }
+        }
+        let service = AgentService(folder: home.appending(path: "s"), home: home)
+        try service.setConnected(true, .claude)
+        let services = ServiceRegistry()
+        services.register(AgentService.key) { service }
+        let host = ModuleHost(services: services)
+        try host.register(AgentsModule.registration)
+        let id = AgentsModule.descriptor.id
+        try await host.setEnabled(true, for: id)
+
+        let request = UUID()
+        let usage = ClaudeUsage(session: .init(percent: 85, resetsAt: Date().addingTimeInterval(3600)), week: nil, updatedAt: Date())
+        service.messages.send(.event(AgentEvent(tool: .claude, session: "s", name: "PermissionRequest", project: "my-app", toolName: "Bash", detail: "ls"), request: request))
+        service.messages.send(.usage(usage))
+        let limit = LiveActivity.ID(module: id, key: "limit")
+        #expect(host.resolution.primary?.id.key == "ask" && host.board.activities[limit] == nil)
+        service.messages.send(.hungUp(request))
+        #expect(host.resolution.primary?.id == limit)
+
+        // Switched off and on, like a relaunch.
+        try await host.setEnabled(false, for: id)
+        try await host.setEnabled(true, for: id)
+        service.messages.send(.usage(usage))
+        #expect(host.board.activities[limit] == nil)
+        try await host.setEnabled(false, for: id)
     }
 
     @Test func noteIsSavedClearedAndBroughtBack() throws {

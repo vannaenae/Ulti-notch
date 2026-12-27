@@ -22,10 +22,14 @@ public struct ClaudeUsage: Codable, Equatable, Sendable {
         /// until the reset, so the higher number is the newer one.
         func merged(with new: Window) -> Window {
             guard let reset = new.resetsAt, let resetsAt else { return new }
-            guard abs(reset.timeIntervalSince(resetsAt)) < 300 else { return reset > resetsAt ? new : self }
+            guard ClaudeUsage.isSameReset(reset, resetsAt) else { return reset > resetsAt ? new : self }
             return new.percent >= percent ? new : self
         }
     }
+
+    /// The same reset is given a few minutes apart from one report to the next.
+    static let resetWobble: TimeInterval = 300
+    static func isSameReset(_ a: Date, _ b: Date) -> Bool { abs(a.timeIntervalSince(b)) < resetWobble }
 
     public var session: Window?
     public var week: Window?

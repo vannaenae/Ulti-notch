@@ -234,6 +234,7 @@ private struct AgentOptions: View {
     @AppStorage(AgentsModule.limitsKey) private var limits = true
     @AppStorage(AgentsModule.tokensKey) private var tokens = true
     @AppStorage(AgentsModule.announceKey) private var announces = true
+    @AppStorage(AgentsModule.warnAt.key) private var warnAt = AgentsModule.warnAt.standard
     @AppStorage(AgentsModule.days.key) private var days = AgentsModule.days.standard
 
     var body: some View {
@@ -241,6 +242,10 @@ private struct AgentOptions: View {
         Section {
             Toggle(isOn: $names) { Explained(title: "Conversation names", detail: "Off shows the folder it works in. So does a conversation without a name.") }
             Toggle(isOn: $limits) { Explained(title: "Plan limits", detail: "How much of your Claude and Codex plans is used, and when that starts over.") }
+            Picker(selection: $warnAt) {
+                Text("Off").tag(0)
+                ForEach([75, 80, 90, 95], id: \.self) { Text("\($0)%").tag($0) }
+            } label: { Explained(title: "Warn me when a plan is nearly used", detail: "Under the notch, once until it starts over, and again if you reach the limit.") }
             Toggle(isOn: $tokens) { Explained(title: "Tokens and cost", detail: "Today's tokens. Click them for each conversation's tokens and cost.") }
             if tokens {
                 Picker(selection: $days) {

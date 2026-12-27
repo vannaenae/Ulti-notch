@@ -144,6 +144,9 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Answer in the terminal instead: the card goes away. "Answer in its window" leaves the question there
 - [ ] Double-click a choice while another question waits: the next one isn't answered by it
 - [ ] With Codex signed in to a plan and used once: its row shows, and matches /status in Codex. With an API key there's no row
+- [ ] Set "Warn me when a plan is nearly used" just below what's used now, then send Claude Code a message: one line under the notch, with the right reset time. Another message, or a relaunch, doesn't bring it back
+- [ ] The same with Codex, and with Claude Code in an editor, where it can take 10 minutes
+- [ ] When it comes just as a conversation is done, "is done" shows first and the warning after it
 
 ## Notes & Reminders
 - [ ] "Show my reminders" asks once, in the signed build and in the App Store one. Reminders appear without a relaunch. **Note if nothing is asked.**

@@ -245,15 +245,21 @@ mkdir -p ~/.codex/sessions/2026; echo '{"hooks":{"Stop":[{"hooks":[{"type":"comm
 { echo '{"timestamp":"'$date'.000Z","type":"session_meta","payload":{"id":"t","cwd":"/x/site"}}'
   echo '{"timestamp":"'$date'.000Z","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"limit_id":"codex","primary":{"used_percent":12.0,"window_minutes":300,"resets_at":'$(date -v+3H +%s)'},"secondary":{"used_percent":93.0,"window_minutes":10080,"resets_at":'$(date -v+2d +%s)'}}}}'; } > ~/.codex/sessions/2026/rollout-1.jsonl
 run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 4; shot codex-usage; ./drag move $C 600; stop
-rm -f ~/.codex/hooks.json ~/.codex/sessions/2026/rollout-1.jsonl; defaults delete $ID agents.claudeUsage 2>/dev/null
+warned() { defaults export $ID - | python3 -c 'import plistlib,sys; print(plistlib.loads(sys.stdin.buffer.read()).get("agents.limitWarnings"))'; }
+seen=$(warned); echo "$seen"; grep -q '"codex"' <<<"$seen" && echo "PASS a limit seen on the page counts as said" || bad="$bad limit-seen"
+rm -f ~/.codex/hooks.json ~/.codex/sessions/2026/rollout-1.jsonl; defaults delete $ID agents.claudeUsage 2>/dev/null; defaults delete $ID agents.limitWarnings 2>/dev/null
 
 echo "== an AI tool asks"
 run -onboarded YES -module.app.ultinotch.agents.enabled YES
 sock="$HOME/Library/Application Support/Ulti Notch/agents.sock"
 hook() { printf '{"session_id":"1","hook_event_name":"%s","cwd":"/x/my-app","tool_name":"Bash","tool_input":{"command":"git push origin main"}}' "$1" | curl -s -m 20 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude; }
 now=$(date +%s)
-printf '{"session_id":"1","rate_limits":{"five_hour":{"used_percentage":42,"resets_at":%s},"seven_day":{"used_percentage":81,"resets_at":%s}}}' $((now+7800)) $((now+259200)) | curl -s -m 5 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude-usage
-sleep 1; defaults read $ID agents.claudeUsage >/dev/null 2>&1 && echo "PASS claude usage" || bad="$bad usage"
+report() { printf '{"session_id":"1","rate_limits":{"five_hour":{"used_percentage":42,"resets_at":%s},"seven_day":{"used_percentage":81,"resets_at":%s}}}' $((now+7800)) $((now+259200+$1)) | curl -s -m 5 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude-usage; }
+report 0; sleep 1; shot limit-warning; defaults read $ID agents.claudeUsage >/dev/null 2>&1 && echo "PASS claude usage" || bad="$bad usage"
+first=$(warned); echo "$first"; grep -q '"level":80' <<<"$first" && echo "PASS warned about a limit" || bad="$bad limit-warning"
+# Once it's gone, the same again with the reset two minutes off, which happens. The next steps start with a clear notch too.
+sleep 11; report 120; sleep 1; shot limit-warning-once
+[ "$(warned)" = "$first" ] && echo "PASS warned once" || bad="$bad limit-warning-twice"
 hook UserPromptSubmit; hook PermissionRequest > answer.json & asked=$!; sleep 1; shot agent-alert
 ./drag move $C 6; sleep 1.5; shot agent-ask
 ./drag click $((C+190)) 124; wait $asked; cat answer.json; echo
