@@ -129,9 +129,13 @@ struct NoteView: View {
             .frame(width: 21)
             .foregroundStyle(.white.opacity(0.6))
         }
-        .onAppear {
-            isWriting = module.startsWriting
+        .task {
+            guard module.startsWriting else { return }
             module.startsWriting = false
+            isWriting = true
+            // Again, in case the editor wasn't in the window yet: SwiftUI then sets it back to false.
+            try? await Task.sleep(for: .milliseconds(100))
+            isWriting = true
         }
         .onDisappear {
             module.startsWriting = false

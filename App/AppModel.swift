@@ -202,8 +202,10 @@ final class AppModel {
         let reminders = module(RemindersModule.self, RemindersModule.descriptor.id)
         note?.openPage = { [weak self] in self?.displays?.toggle(page: NoteModule.descriptor.id) }
         if note != nil || reminders != nil {
-            pages.append(ModulePage(id: NoteModule.descriptor.id, title: reminders == nil ? "Quick Note" : note == nil ? "Reminders" : "Notes & Reminders",
-                                    symbol: NoteModule.descriptor.symbolName, view: AnyView(NotesView(note: note, reminders: reminders))))
+            let named = note == nil ? RemindersModule.descriptor : NoteModule.descriptor
+            let hasBoth = note != nil && reminders != nil
+            pages.append(ModulePage(id: NoteModule.descriptor.id, title: hasBoth ? "Notes & Reminders" : named.name,
+                                    symbol: named.symbolName, view: AnyView(NotesView(note: note, reminders: reminders))))
         }
         content.pages = preferences.arranged(pages)
         let mic = module(MicModule.self, MicModule.descriptor.id)?.headerView()

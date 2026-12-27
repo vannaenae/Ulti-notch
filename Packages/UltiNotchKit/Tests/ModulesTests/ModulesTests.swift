@@ -1,3 +1,4 @@
+import NotchModuleKit
 import SwiftUI
 import Testing
 @testable import Modules

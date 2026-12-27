@@ -36,7 +36,7 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         NSHumanReadableCopyright: MIT License
         NSCalendarsFullAccessUsageDescription: Shows your events in the notch and counts down to meetings. Nothing leaves your Mac.
-        NSRemindersFullAccessUsageDescription: Shows your reminders in the notch, and adds or ticks off one when you do. UltiNotch sends them nowhere.
+        NSRemindersFullAccessUsageDescription: Shows your reminders in the notch, so you can tick them off and add new ones. UltiNotch sends them nowhere.
         NSCameraUsageDescription: Shows your camera in the notch so you can check yourself before a call. Nothing is recorded.
         NSAppleEventsUsageDescription: UltiNotch controls Music and Spotify, and switches dark mode, when you press a button in the notch.
     entitlements:
@@ -97,7 +97,7 @@ targets:
         # Apple wants the policy linked inside the app too. The upload stops while this is empty.
         PrivacyPolicyURL: $(PRIVACY_POLICY_URL)
         NSCalendarsFullAccessUsageDescription: Shows your events in the notch and counts down to meetings. Nothing leaves your Mac.
-        NSRemindersFullAccessUsageDescription: Shows your reminders in the notch, and adds or ticks off one when you do. UltiNotch sends them nowhere.
+        NSRemindersFullAccessUsageDescription: Shows your reminders in the notch, so you can tick them off and add new ones. UltiNotch sends them nowhere.
         NSCameraUsageDescription: Shows your camera in the notch so you can check yourself before a call. Nothing is recorded.
         NSAppleEventsUsageDescription: Shows the artwork of the song that's playing in Music or Spotify, and controls it when you press a button in the notch.
     entitlements:

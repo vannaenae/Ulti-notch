@@ -102,7 +102,7 @@ private struct GeneralSettings: View {
                 }
                 LabeledContent {
                     Slider(value: $preferences.closeDelay, in: 0.1...3).frame(width: 160)
-                } label: { Explained(title: "Stay open", detail: "\(preferences.closeDelay.formatted(.number.precision(.fractionLength(1)))) seconds after the pointer leaves.") }
+                } label: { Explained(title: "Stay open", detail: "\(preferences.closeDelay.formatted(.number.precision(.fractionLength(1)))) seconds after the pointer leaves, unless you're typing.") }
                 Toggle(isOn: $preferences.swipes) { Explained(title: "Swipe gestures", detail: "Two fingers down to open, up to close, sideways to change tab.") }
                 Toggle(isOn: $preferences.haptics) { Explained(title: "Haptic feedback", detail: "A light tap on the trackpad when it opens.") }
             }

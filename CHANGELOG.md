@@ -9,7 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Quick note: one note that's always there, saved as you type. ⌃⌥N opens it ready to type.
 
 ### Changed
-- The notch stays open while the keyboard is in one of its text fields, wherever the pointer goes. Escape, or a click elsewhere, closes it.
+- The notch stays open while you're typing in it, wherever the pointer goes. Escape, or a click elsewhere, closes it.
 
 ## [0.3.0-preview.10] - 2026-12-27
 

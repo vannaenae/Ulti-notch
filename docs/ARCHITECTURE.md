@@ -284,7 +284,8 @@ Phase 1 permission map:
 | HUD | Accessibility (event tap that consumes media keys) | Required |
 | Battery | none | — |
 | Shelf | none (Accessibility only if the global drag monitor ships) | Optional |
-| Calendar | Calendars, Reminders (full access) | Required |
+| Calendar | Calendars (full access) | Optional |
+| Reminders | Reminders (full access) | Optional |
 
 ---
 

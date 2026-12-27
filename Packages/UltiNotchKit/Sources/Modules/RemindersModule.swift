@@ -151,6 +151,7 @@ struct RemindersView: View {
             .buttonStyle(PressableStyle())
             .accessibilityLabel(isTicked ? "Undo \(item.title)" : "Tick off \(item.title)")
             Text(item.title).font(.system(size: 11, weight: .medium)).lineLimit(1).strikethrough(isTicked).opacity(isTicked ? 0.5 : 1)
+                .help(item.title)
             Spacer(minLength: 2)
             if let due = item.due {
                 Text(Self.name(due, hasTime: item.hasTime)).font(.system(size: 9.5)).lineLimit(1).fixedSize()

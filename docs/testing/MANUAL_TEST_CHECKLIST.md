@@ -139,7 +139,7 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Tick one off and quit UltiNotch at once: it's done in the Reminders app
 - [ ] Overdue ones are orange and first; one ticked off on the iPhone goes away here
 - [ ] ⌃⌥N: type at once, without clicking. Escape closes, and typing goes to the app you were in.
-- [ ] Type, move the pointer away: the notch stays open. Click another app, or switch with Cmd-Tab: it closes.
+- [ ] Point at the notch, click in the note, type, and move the pointer away: the notch stays open. Click another app, or switch with Cmd-Tab: it closes.
 - [ ] Type and quit UltiNotch at once, then reopen: the text is there
 - [ ] Clear, then the arrow brings the note back
 - [ ] Switch off Reminders in Settings: the note fills the page. Switch off both: the tab goes.

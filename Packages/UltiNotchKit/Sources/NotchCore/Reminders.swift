@@ -42,8 +42,8 @@ public enum Reminders {
         // macOS picks an hour even when nobody typed one, so ask the words.
         let hasTime = when.range(of: #"\d\s*[ap]\.?m\b|\d:\d\d|\bat \d|o.clock|\b(noon|midday|midnight|morning|afternoon|evening|night|tonight|hours?|min(ute)?s?)\b"#, options: .regularExpression) != nil
         var due = hasTime ? date : calendar.startOfDay(for: date)
-        // "3pm" said at five is tomorrow's, and "fri 3pm" is next week's.
-        if hasTime, due < now, calendar.isDate(due, inSameDayAs: now), !when.contains("today") {
+        // "3pm" said at five is tomorrow's, and "fri 3pm" is next week's. "Tonight" stays today's, even late.
+        if hasTime, due < now, calendar.isDate(due, inSameDayAs: now), !when.contains("today"), !when.contains("tonight") {
             let isWeekday = when.range(of: #"\b(mon|tue|wed|thu|fri|sat|sun)"#, options: .regularExpression) != nil
             due = calendar.date(byAdding: .day, value: isWeekday ? 7 : 1, to: due) ?? due
         }
