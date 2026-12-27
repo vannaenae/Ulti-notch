@@ -193,8 +193,7 @@ public struct AgentBoard: Equatable, Sendable {
     /// `request` identifies a hook that waits for an answer. Returns the requests that no longer
     /// need one, so their hooks can be let go.
     public mutating func handle(_ event: AgentEvent, request: UUID? = nil, now: Date = Date()) -> [UUID] {
-        // A tool that was killed never says goodbye.
-        sessions.removeAll { now.timeIntervalSince($0.updatedAt) > 6 * 3600 }
+        removeOld(now: now)
         var session: AgentSession
         if let i = sessions.firstIndex(where: { $0.id == event.session }) {
             session = sessions.remove(at: i)
@@ -256,6 +255,11 @@ public struct AgentBoard: Equatable, Sendable {
         }
         sessions.insert(session, at: 0)
         return released
+    }
+
+    /// A tool that was killed never says goodbye.
+    public mutating func removeOld(now: Date = Date()) {
+        sessions.removeAll { now.timeIntervalSince($0.updatedAt) > 6 * 3600 }
     }
 
     /// Answered here, or its hook went away.

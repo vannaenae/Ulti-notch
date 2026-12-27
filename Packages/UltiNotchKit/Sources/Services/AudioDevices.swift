@@ -190,6 +190,9 @@ public final class MicService: ServiceLifecycle {
     private var quitObserver: (any NSObjectProtocol)?
     /// Set while our mute is on. `volume` is what to go back to on microphones without a mute switch.
     private var muted: (device: AudioObjectID, volume: Float32?)?
+    /// The same volumes by the microphone's own ID, until they're back. One unplugged while muted
+    /// returns with a new number, and macOS remembers that its volume was 0.
+    private var volumes: [String: Float32] = [:]
     /// Muted during a call, so it ends with the call. Muted outside one, it stays until unmuted.
     private var endsWithCall = false
     /// The microphone has reported our mute, so a later "not muted" is someone else's doing.
@@ -242,19 +245,35 @@ public final class MicService: ServiceLifecycle {
         if CoreAudio.write(device, kAudioDevicePropertyMute, scope: input, UInt32(1)) {
             muted = (device, nil)
         } else {
-            let volume = CoreAudio.read(device, kAudioDevicePropertyVolumeScalar, scope: input, default: Float32(1))
-            if CoreAudio.write(device, kAudioDevicePropertyVolumeScalar, scope: input, Float32(0)) { muted = (device, volume) }
+            let id = CoreAudio.string(device, kAudioDevicePropertyDeviceUID)
+            var volume = CoreAudio.read(device, kAudioDevicePropertyVolumeScalar, scope: input, default: Float32(1))
+            if volume == 0, let id, let before = volumes[id] { volume = before }
+            if CoreAudio.write(device, kAudioDevicePropertyVolumeScalar, scope: input, Float32(0)) {
+                muted = (device, volume)
+                if let id { volumes[id] = volume }
+            }
         }
     }
 
     private func unmute() {
         let input = kAudioObjectPropertyScopeInput
         if let muted, let volume = muted.volume {
-            _ = CoreAudio.write(muted.device, kAudioDevicePropertyVolumeScalar, scope: input, volume)
+            // Fails when it's unplugged. Then `refresh` does it once it's back.
+            if CoreAudio.write(muted.device, kAudioDevicePropertyVolumeScalar, scope: input, volume),
+               let id = CoreAudio.string(muted.device, kAudioDevicePropertyDeviceUID) { volumes[id] = nil }
         } else if let target = muted?.device ?? (state.isMuted ? device : nil) {
             _ = CoreAudio.write(target, kAudioDevicePropertyMute, scope: input, UInt32(0))
         }
         muted = nil
+    }
+
+    /// Gives a microphone its volume back that was unplugged while muted.
+    private func restoreVolume() {
+        guard muted == nil, !volumes.isEmpty, device != 0, let id = CoreAudio.string(device, kAudioDevicePropertyDeviceUID), let volume = volumes[id] else { return }
+        let input = kAudioObjectPropertyScopeInput
+        // Not 0: the user has set it since.
+        if CoreAudio.read(device, kAudioDevicePropertyVolumeScalar, scope: input, default: Float32(0)) != 0
+            || CoreAudio.write(device, kAudioDevicePropertyVolumeScalar, scope: input, volume) { volumes[id] = nil }
     }
 
     private func follow(_ next: AudioObjectID) {
@@ -284,6 +303,7 @@ public final class MicService: ServiceLifecycle {
         if carriesMute { unmute() }
         follow(current)
         if carriesMute { mute() }
+        restoreVolume()
 
         let isLive = isInMeeting() && device != 0
         // The call ended: hand the microphone back working.

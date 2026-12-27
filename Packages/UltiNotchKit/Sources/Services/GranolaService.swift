@@ -69,11 +69,18 @@ public final class GranolaService: ServiceLifecycle {
     // MARK: Requests
 
     private func call(_ tool: String, _ arguments: [String: Any]) async throws -> String {
+        let hadSession = session != nil
         if session == nil {
             _ = try await send("initialize", ["protocolVersion": "2025-06-18", "capabilities": [String: Any](), "clientInfo": ["name": "UltiNotch", "version": "1"]])
             _ = try await send("notifications/initialized", nil)
         }
-        let (data, id) = try await send("tools/call", ["name": tool, "arguments": arguments])
+        let data: Data, id: Int
+        do {
+            (data, id) = try await send("tools/call", ["name": tool, "arguments": arguments])
+        } catch Failure.server where hadSession && session == nil {
+            // The session had run out, for example overnight. Once more, with a new one.
+            return try await call(tool, arguments)
+        }
         do { return try MCPReply.text(from: data, id: id) } catch let error as MCPReply.Failure { throw Failure.server(error.message) }
     }
 

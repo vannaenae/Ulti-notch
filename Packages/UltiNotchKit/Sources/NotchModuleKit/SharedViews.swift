@@ -67,6 +67,8 @@ public final class EqualizerBars: NSView {
             animation.repeatCount = .infinity
             animation.calculationMode = .cubic
             animation.isRemovedOnCompletion = false
+            // Plenty for bars this small. Otherwise every display is redrawn up to 120 times a second.
+            animation.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 20)
             bar.add(animation, forKey: "level")
         }
     }

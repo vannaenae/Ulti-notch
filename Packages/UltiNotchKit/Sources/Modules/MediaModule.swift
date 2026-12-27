@@ -154,6 +154,8 @@ public final class MediaModule: NotchModule {
 
     /// Asks the player for what macOS doesn't pass on. Never brings up a permission question.
     func refreshPlayer() {
+        // This runs each time the player is shown, and the connection may be back by now.
+        if lyricsFailed { loadLyrics() }
         playerTask?.cancel()
         guard context != nil, let player else { return }
         playerTask = Task { [weak self] in

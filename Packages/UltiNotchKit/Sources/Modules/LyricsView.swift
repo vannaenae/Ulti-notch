@@ -72,22 +72,26 @@ private struct MovingLyrics: View {
     }
 }
 
-/// Card for the lock screen: the player, and lyrics when they're on.
+/// Card for the lock screen: the player, and lyrics when they're on. Empty while nothing plays.
 public struct LockScreenCard: View {
     let module: MediaModule
-    public static let width: CGFloat = 340
+    /// Has room for the lyrics. Without them the card is lower and sits at the bottom.
+    public static let size = CGSize(width: 340, height: 250)
 
     public init(module: MediaModule) { self.module = module }
 
-    public static func size(for module: MediaModule) -> CGSize { CGSize(width: width, height: module.showsLyrics ? 250 : 120) }
-
     public var body: some View {
+        ZStack { if module.track != nil { card } }
+            .frame(width: Self.size.width, height: Self.size.height, alignment: .bottom)
+    }
+
+    private var card: some View {
         VStack(spacing: 14) {
             MediaView(module: module).frame(height: 88)
             if module.showsLyrics { LyricsView(module: module, size: 15) }
         }
         .padding(16)
-        .frame(width: Self.width, height: Self.size(for: module).height)
+        .frame(width: Self.size.width, height: module.showsLyrics ? Self.size.height : 120)
         .foregroundStyle(.white)
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.black.opacity(0.72)))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.12)))

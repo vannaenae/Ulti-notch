@@ -248,6 +248,7 @@ public final class AgentsModule: NotchModule {
 
     func refreshTools() {
         guard let service else { return }
+        board.removeOld()
         tools = AgentTool.allCases.filter(service.isInstalled).reduce(into: [:]) { $0[$1] = service.isConnected($1) }
         if let off = AgentTool.allCases.first(where: { tools[$0] == true && service.isSwitchedOff($0) }) {
             notice = "Hooks are off in ~/\(off.settingsPath) (disableAllHooks)"
