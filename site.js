@@ -1,8 +1,8 @@
 {
 // Each state is a real screenshot from the app and the size of its island, in points.
 // "closed" and "live" are the working notch below, not pictures.
-const S={closed:[0,242,32],live:[0,460,148],song:["2-new-song",242,58],home:["5-home",460,148],lyrics:["C-lyrics",460,148],tray:["6-tray",460,148],clip:["7-clipboard",460,148],
-  timer:["8-timer",460,148],drop:["A-drop-actions",460,148],snap:["B-window-snap",460,148],soon:["4-meeting",282,32],pods:["D-headphones",259,58],down:["E-download",242,32],mute:["F-mic-muted",242,32],vol:["3-volume",318,32]};
+const S={closed:[0,242,32],live:[0,500,148],song:["2-new-song",242,58],home:["5-home",500,148],lyrics:["C-lyrics",500,148],tray:["6-tray",500,148],clip:["7-clipboard",500,148],
+  timer:["8-timer",500,148],drop:["A-drop-actions",500,148],snap:["B-window-snap",500,148],soon:["4-meeting",282,32],pods:["D-headphones",259,58],down:["E-download",242,32],mute:["F-mic-muted",242,32],vol:["3-volume",318,32]};
 const notch=document.getElementById("notch"),isl=notch.firstElementChild,still=matchMedia("(prefers-reduced-motion:reduce)");
 const imgs={};for(const k in S)if(S[k][0]){const i=new Image();i.src="img/"+S[k][0]+".png";i.alt="";isl.prepend(i);imgs[k]=i}
 let now="",open=false,scene="closed";
