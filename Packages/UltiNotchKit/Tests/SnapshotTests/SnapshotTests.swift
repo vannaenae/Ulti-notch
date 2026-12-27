@@ -320,6 +320,10 @@ struct SnapshotTests {
         try await snapshot("J-agents-ask", state: .expanded, page: page(busy))
         let current = try #require(busy.currentRequest)
         try await snapshot("K-agents-alert", state: .peek, activity: AgentsModule.asking(busy.title(current.session), current.request), attention: true)
+        let limit = LimitWarning(tool: .claude, window: "5 hours", percent: 80, resetsAt: Date().addingTimeInterval(7800))
+        try await snapshot("K4-agents-limit", state: .peek, activity: AgentsModule.limit(limit), attention: true)
+        let weekly = LimitWarning(tool: .codex, window: "Week", percent: 100, resetsAt: Date().addingTimeInterval(2 * 86_400))
+        try await snapshot("K5-agents-limit-reached", state: .peek, activity: AgentsModule.limit(weekly), attention: true)
         let sections = #"{"question":"Which sections should the page have?","header":"Sections","options":[{"label":"Prices","description":"What each plan costs, side by side"},{"label":"Reviews","description":"What people say about it"},{"label":"Questions","description":"Short answers to what people ask most often"},{"label":"Contact","description":"A form and an address"}],"multiSelect":true}"#
         let style = #"{"question":"Which style should the new page follow?","header":"Style","options":[{"label":"Match the rest of the site (Recommended)","description":"Same colours and type as now"},{"label":"Start fresh","description":"A new look, tried on this page first"}],"multiSelect":false}"#
         for (name, list) in [("K2-agents-question", style), ("K3-agents-questions", "\(sections),\(style)")] {

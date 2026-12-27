@@ -315,6 +315,77 @@ struct DeveloperToolsTests {
         #expect(log.total(since: .distantPast) == AgentTokens())
     }
 
+    private let noon = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: 1_798_200_000)).addingTimeInterval(12 * 3600)
+
+    /// Percentages, with the resets in seconds from noon.
+    private func used(_ session: Double, _ sessionReset: Double = 7200, week: Double = 10, _ weekReset: Double = 200_000) -> ClaudeUsage {
+        ClaudeUsage(session: .init(percent: session, resetsAt: noon.addingTimeInterval(sessionReset)), week: .init(percent: week, resetsAt: noon.addingTimeInterval(weekReset)), updatedAt: noon)
+    }
+
+    @Test func warnsOncePerLevelAndReset() {
+        var warnings = LimitWarnings()
+        #expect(warnings.check([.claude: used(79)], level: 80, now: noon) == nil && warnings.said.isEmpty)
+        #expect(warnings.check([.claude: used(99)], level: 0, now: noon) == nil && warnings.said.isEmpty)
+        #expect(warnings.check([.claude: used(81)], level: 80, now: noon)?.percent == 81)
+        #expect(warnings.check([.claude: used(85)], level: 80, now: noon) == nil)
+        // The reset's time wobbles, both ways.
+        #expect(warnings.check([.claude: used(86, 7200 + 290)], level: 80, now: noon) == nil)
+        #expect(warnings.check([.claude: used(86, 7200 - 290)], level: 80, now: noon) == nil)
+        // A lower level was passed on the way.
+        #expect(warnings.check([.claude: used(86)], level: 75, now: noon) == nil)
+        // The other tool has its own.
+        #expect(warnings.check([.claude: used(86), .codex: used(82)], level: 80, now: noon)?.tool == .codex)
+        #expect(warnings.check([.claude: used(100)], level: 80, now: noon)?.isUsedUp == true)
+        #expect(warnings.check([.claude: used(100)], level: 80, now: noon) == nil)
+        // Just after the reset, a late report of the old window isn't news.
+        #expect(warnings.check([.claude: used(100, 7200 + 200)], level: 80, now: noon.addingTimeInterval(7300)) == nil)
+        // The next five hours.
+        let later = noon.addingTimeInterval(20_000)
+        #expect(warnings.check([.claude: used(81, 25_000)], level: 80, now: later)?.percent == 81)
+        #expect(warnings.said.count == 1)
+    }
+
+    @Test func warnsOfTheMostUsedLimit() {
+        var warnings = LimitWarnings()
+        #expect(warnings.check([.claude: used(82, week: 91), .codex: used(85)], level: 80, now: noon)?.window == "Week")
+        #expect(warnings.said.count == 3)
+        #expect(warnings.check([.claude: used(83, week: 92), .codex: used(86)], level: 80, now: noon) == nil)
+        // Straight to the limit is said once, and of two the later reset.
+        var other = LimitWarnings()
+        #expect(other.check([.claude: used(100, week: 100)], level: 80, now: noon)?.window == "Week")
+        #expect(other.check([.claude: used(100, week: 100)], level: 80, now: noon) == nil)
+    }
+
+    @Test func limitWarningsAreRememberedAfterARelaunch() throws {
+        var warnings = LimitWarnings()
+        #expect(warnings.check([.claude: used(81)], level: 80, now: noon) != nil)
+        var relaunched = try JSONDecoder().decode(LimitWarnings.self, from: JSONEncoder().encode(warnings))
+        #expect(relaunched.check([.claude: used(84)], level: 80, now: noon) == nil)
+    }
+
+    @Test func oldLimitsAreNotWarnedAbout() {
+        var warnings = LimitWarnings()
+        // Codex's history from before its last reset. Its week is still going.
+        #expect(warnings.check([.codex: used(95, -60)], level: 80, now: noon) == nil)
+        #expect(warnings.check([.codex: used(95, -60, week: 88)], level: 80, now: noon)?.window == "Week")
+        // Nothing used since the reset, so there's no time for it.
+        #expect(warnings.check([.claude: ClaudeUsage(session: .init(percent: 0, resetsAt: nil), week: nil, updatedAt: noon)], level: 80, now: noon) == nil)
+    }
+
+    @Test func limitWarningsSayWhenItResets() {
+        func text(_ tool: AgentTool, _ window: String, _ percent: Double, _ seconds: Double) -> String {
+            LimitWarning(tool: tool, window: window, percent: percent, resetsAt: noon.addingTimeInterval(seconds)).text(now: noon)
+        }
+        let soon = noon.addingTimeInterval(13_200), far = noon.addingTimeInterval(2 * 86_400)
+        let time = soon.formatted(date: .omitted, time: .shortened)
+        let day = "\(far.formatted(.dateTime.weekday(.abbreviated))) \(far.formatted(date: .omitted, time: .shortened))"
+        #expect(text(.claude, "5 hours", 80.2, 13_200) == "Claude: 80% of 5 hours used, resets \(time)")
+        #expect(text(.claude, "5 hours", 99.7, 13_200) == "Claude: 99% of 5 hours used, resets \(time)")
+        #expect(text(.claude, "5 hours", 100, 13_200) == "Claude: 5-hour limit reached, resets \(time)")
+        #expect(text(.codex, "Week", 91, 2 * 86_400) == "Codex: 91% of week used, resets \(day)")
+        #expect(text(.codex, "Week", 100, 2 * 86_400) == "Codex: weekly limit reached, resets \(day)")
+    }
+
     @Test func requestArrivesInPieces() {
         let whole = Data("POST /claude HTTP/1.1\r\nHost: x\r\nX-App: com.apple.Terminal\r\nContent-Length: 5\r\n\r\nhello".utf8)
         for n in 0..<whole.count { #expect(HookRequest(whole.prefix(n)) == nil) }
