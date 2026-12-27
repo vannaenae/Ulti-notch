@@ -5,6 +5,8 @@ set -uo pipefail
 bad=""
 APP="$1"; BIN="$APP/Contents/MacOS/UltiNotch"; here="$(dirname "$0")"
 fail() { echo "::error::$1"; exit 1; }
+# Waits for the drag window: its first line can take a while on a busy machine.
+ready() { for _ in $(seq 120); do grep -q '^frame' "$1" && return; sleep 0.5; done; fail "the drag window never opened"; }
 shot() { screencapture -x s.png && sips -s format jpeg -s formatOptions 70 -Z 1600 s.png --out s.jpg >/dev/null; echo "IMG store-$1 $(base64 -i s.jpg | tr -d '\n')"; }
 run() { "$BIN" "$@" > app.log 2>&1 & pid=$!; sleep 6; kill -0 $pid || { cat app.log; ls ~/Library/Logs/DiagnosticReports; fail "app crashed with: $*"; }; }
 stop() { kill $pid; wait $pid 2>/dev/null; sleep 1; }
@@ -33,7 +35,7 @@ echo "== a download"
 echo "== files"
 mkdir -p files; sips -s format png "$APP/Contents/Resources/AppIcon.icns" --out files/store-photo.png >/dev/null; FILE="$PWD/files/store-photo.png"
 rm -f ~/Downloads/store-photo*
-./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3
+./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log
 read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 # The four targets sit 109 points apart: tray, AirDrop, convert, compress.
 ./drag drag $((X+200)) $((Y+150)) $C 24 $((C+54)) 85 1; sleep 1.5; shot convert
@@ -46,7 +48,7 @@ kill $helper; rm -f ~/Downloads/store-page* ~/Downloads/store-letter*
 sips -s format pdf files/store-photo.png --out files/store-page.pdf >/dev/null
 printf 'Dear Sam,\n\nThis came from a Word document.' > letter.txt; textutil -convert docx letter.txt -output files/store-letter.docx
 for pair in store-page.pdf:store-page.jpg store-letter.docx:store-letter.pdf; do
-  ./drag window "$PWD/files/${pair%:*}" > window.log 2>&1 & helper=$!; sleep 3
+  ./drag window "$PWD/files/${pair%:*}" > window.log 2>&1 & helper=$!; sleep 3; ready window.log
   read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
   ./drag drag $((X+200)) $((Y+150)) $C 24 $((C+54)) 85 1; sleep 1.5; shot "convert-${pair%:*}"
   ./drag click $((C-128)) 122; sleep 3; ./drag move $C 600; sleep 1
@@ -66,7 +68,7 @@ defaults read ~/Library/Containers/com.soulspce.UltiNotch/Data/Library/Preferenc
 stop
 echo "== drop a file in full screen, on a screen without a camera"
 cp files/store-photo.png files/fullscreen-photo.png
-run -onboarded YES; ./drag full "$PWD/files/fullscreen-photo.png" > full.log & full=$!; sleep 5; ./drag move $C 600; sleep 1
+run -onboarded YES; ./drag full "$PWD/files/fullscreen-photo.png" > full.log & full=$!; sleep 3; ready full.log; sleep 2; ./drag move $C 600; sleep 1
 hidden=$(./drag pixel $C 12)
 ./drag drag $C 500 $C 24 $((C-163)) 85 4 & sleep 5.5; shot fullscreen-filedrag; wait $!; sleep 1.5; grep 'drag ended' full.log
 ./drag move $C 600; sleep 3; again=$(./drag pixel $C 12); shot fullscreen-filedrag-after

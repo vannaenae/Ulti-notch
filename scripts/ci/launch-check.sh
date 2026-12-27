@@ -4,6 +4,8 @@ set -uo pipefail
 bad=""
 APP="$1"; BIN="$APP/Contents/MacOS/UltiNotch"; bridge="$APP/Contents/Resources/MediaBridge"
 fail() { echo "::error::$1"; exit 1; }
+# Waits for the drag window: its first line can take a while on a busy machine.
+ready() { for _ in $(seq 120); do grep -q '^frame' "$1" && return; sleep 0.5; done; fail "the drag window never opened"; }
 shot() { screencapture -x s.png && sips -s format jpeg -s formatOptions 70 -Z 1600 s.png --out s.jpg >/dev/null; echo "IMG app-$1 $(base64 -i s.jpg | tr -d '\n')"; }
 run() { "$BIN" "$@" > app.log 2>&1 & pid=$!; sleep 6; kill -0 $pid || { cat app.log; fail "app crashed with: $*"; }; }
 stop() { kill $pid; wait $pid 2>/dev/null; sleep 1; }
@@ -52,7 +54,7 @@ echo "screen width $W"
 mkdir -p files; sips -s format png "$APP/Contents/Resources/AppIcon.icns" --out files/photo.png >/dev/null; FILE="$PWD/files/photo.png"
 defaults delete $ID shelf.items 2>/dev/null
 run -onboarded YES -module.app.ultinotch.snap.enabled YES -module.app.ultinotch.hud.enabled YES -module.app.ultinotch.downloads.enabled YES
-./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; cat window.log
+./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log; cat window.log
 read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 
 echo "== hover"; ./drag move $C 6; sleep 1; shot hover; ./drag move $C 600; sleep 1
@@ -108,7 +110,7 @@ kill $helper; stop
 echo "== bigger: the same clicks land at 150%"
 rm -f files/photo*.jpg
 run -onboarded YES -island.size 1.5 -island.style glass
-./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
+./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 ./drag move $C 6; sleep 1; shot big-hover; ./drag move $C 600; sleep 1
 ./drag drag $((X+200)) $((Y+150)) $C 24 $((C+81)) 113 1; sleep 1.5; shot big-convert
 ./drag click $((C-192)) 168; sleep 2; [ -s files/photo.jpg ] && echo "PASS bigger convert" || bad="$bad big-convert"
@@ -133,7 +135,7 @@ grep -q '^1\.[1-4]' <<<"$size" && echo "PASS size slider" || bad="$bad size-slid
 defaults delete $ID island.size 2>/dev/null; stop
 
 echo "== full screen"
-run -onboarded YES -module.app.ultinotch.snap.enabled YES; ./drag full > full.log & full=$!; sleep 5; shot fullscreen; tail -1 full.log
+run -onboarded YES -module.app.ultinotch.snap.enabled YES; ./drag full > full.log & full=$!; sleep 3; ready full.log; sleep 2; shot fullscreen; tail -1 full.log
 grep -q ' full$' full.log || bad="$bad full-screen-setup"
 ./drag press 124 control-option; sleep 4; shot fullscreen-snapped; tail -1 full.log
 read -r _ X4 W4 state < <(tail -1 full.log)
@@ -142,7 +144,7 @@ kill $full; wait $full 2>/dev/null; sleep 2; stop
 
 echo "== drop a file in full screen, on a screen without a camera"
 cp files/photo.png files/fullscreen-photo.png
-run -onboarded YES; ./drag full "$PWD/files/fullscreen-photo.png" > full.log & full=$!; sleep 5; ./drag move $C 600; sleep 1
+run -onboarded YES; ./drag full "$PWD/files/fullscreen-photo.png" > full.log & full=$!; sleep 3; ready full.log; sleep 2; ./drag move $C 600; sleep 1
 hidden=$(./drag pixel $C 12)
 ./drag drag $C 500 $C 24 $((C-163)) 85 4 & sleep 5.5; shot fullscreen-filedrag; wait $!; sleep 1.5; grep 'drag ended' full.log
 ./drag move $C 600; sleep 3; again=$(./drag pixel $C 12); shot fullscreen-filedrag-after
@@ -151,13 +153,20 @@ defaults read $ID shelf.items 2>/dev/null | grep -q fullscreen-photo.png && echo
 [ "${hidden%% *}" -gt 150 ] && [ "${again%% *}" -gt 150 ] && echo "PASS hidden before and after" || bad="$bad full-screen-drop-hides"
 kill $full; wait $full 2>/dev/null; sleep 2; stop
 
-echo "== hidden in full screen: a click on the notch brings it out"
-run -onboarded YES -demoNotch YES -island.hidesInFullScreen YES; ./drag full > full.log & full=$!; sleep 5; ./drag move $C 600; sleep 1
-hidden=$(./drag pixel $((C-190)) 100); ./drag click $C 12; sleep 1.5; shot fullscreen-clicked; out=$(./drag pixel $((C-190)) 100)
-./drag move $C 600; sleep 2.5; again=$(./drag pixel $((C-190)) 100); shot fullscreen-hidden-again
-echo "beside the camera: hidden $hidden, clicked $out, away $again"
-[ "${hidden%% *}" -gt 150 ] && [ "${out%% *}" -lt 60 ] && [ "${again%% *}" -gt 150 ] && echo "PASS click in full screen" || bad="$bad full-screen-click"
-kill $full; wait $full 2>/dev/null; sleep 2; stop
+echo "== full screen: point at the notch, or click it"
+from_full_screen() { # <name> <move|click> <hidden|small> <settings...>
+  local name=$1 how=$2 resting=$3 full rest out again before after; shift 3
+  looks() { [ "${1%% *}" -gt 150 ] && echo hidden || echo small; } # the notch itself: orange window or black island
+  run -onboarded YES -demoNotch YES "$@"; ./drag full > full.log & full=$!; sleep 3; ready full.log; sleep 2; ./drag move $C 600; sleep 1
+  before=$(looks "$(./drag pixel $C 12)"); rest=$(./drag pixel $((C-190)) 100); ./drag $how $C 12; sleep 1.5; shot "fullscreen-$name"; out=$(./drag pixel $((C-190)) 100)
+  ./drag move $C 600; sleep 2.5; again=$(./drag pixel $((C-190)) 100); after=$(looks "$(./drag pixel $C 12)"); shot "fullscreen-$name-away"
+  echo "beside the camera: at rest $rest ($before), $name $out, away $again ($after), expected $resting"
+  [ "$before$after" = "$resting$resting" ] && [ "${rest%% *}" -gt 150 ] && [ "${out%% *}" -lt 60 ] && [ "${again%% *}" -gt 150 ] && echo "PASS full screen $name" || bad="$bad full-screen-$name"
+  kill $full; wait $full 2>/dev/null; sleep 2; stop
+}
+from_full_screen click click hidden -island.hidesInFullScreen YES -island.expandsOnHover NO
+from_full_screen point move hidden -island.hidesInFullScreen YES
+from_full_screen point-small move small -island.hidesInFullScreen NO
 
 echo "== the menu bar icon can go, and the app stays"
 press_in_settings() { # <dx> <dy> from the window's corner
