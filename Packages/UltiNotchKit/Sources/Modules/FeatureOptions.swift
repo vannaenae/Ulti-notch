@@ -94,7 +94,7 @@ private struct SpotifyOptions: View {
         } header: {
             Text("Like songs on Spotify")
         } footer: {
-            Text(module.spotifyProblem ?? "You sign in on Spotify's own page. UltiNotch can only see and change your saved music.").font(.caption).foregroundStyle(.secondary)
+            Text(module.spotifyProblem ?? "You sign in on Spotify's own page. UltiNotch can only see and change your saved music.").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -124,7 +124,7 @@ private struct CalendarOptions: View {
             } header: {
                 Text("Calendars to show")
             } footer: {
-                Text("Meetings you declined never show.").font(.caption).foregroundStyle(.secondary)
+                Text("Meetings you declined never show.").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -254,7 +254,7 @@ private struct AgentOptions: View {
             Text("Show")
         } footer: {
             Text("Names and numbers come from the history Claude Code and Codex keep on this Mac. They stay here, and what was said is never kept. UltiNotch never sees your login.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -274,7 +274,7 @@ private struct AgentConnections: View {
                 }
             }
         } footer: {
-            if let notice = module.notice { Text(notice).font(.caption).foregroundStyle(.secondary) }
+            if let notice = module.notice { Text(notice).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
         }
         .onAppear { module.refreshTools() }
     }

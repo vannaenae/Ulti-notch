@@ -196,7 +196,7 @@ private struct TabSettings: View {
                 Text("Tabs, from left to right")
             } footer: {
                 Text("Switching one off here only takes its tab away. The feature keeps working, and opens from the command palette. Features switched on under Features show up here.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
             Section {
                 Picker(selection: $preferences.opensOnLastPage) {
