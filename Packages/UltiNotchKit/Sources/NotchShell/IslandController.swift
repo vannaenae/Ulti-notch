@@ -61,9 +61,8 @@ final class IslandController {
     private var menuObservers: [any NSObjectProtocol] = []
     /// A right-click menu reaches below the island, which must stay put while it's used.
     private var isMenuOpen = false
-    /// An alarm is showing. When it started, if the user has opened the island since.
+    /// An alarm is showing.
     private var isRinging = false
-    private var answeredAlarm: Date?
     /// The keyboard is in a text field or the note. Both type through an NSTextView.
     private var isTyping: Bool { panel.isKeyWindow && panel.firstResponder is NSTextView }
     private var isPaletteOpen: Bool { model.overlay == .palette && machine.state.isOpen }
@@ -138,7 +137,7 @@ final class IslandController {
         let primary = content.resolution.primary
         let wasRinging = isRinging
         isRinging = primary?.content.isAlarm == true
-        if isRinging, machine.isSuppressed { send(.suppressionChanged(false)) }
+        if isRinging { setSuppressed(false) }
         // It may have come out over a full-screen app, and has to hide again.
         if wasRinging, !isRinging { onClosed() }
         send(.activityAvailabilityChanged(primary != nil))
@@ -250,6 +249,7 @@ final class IslandController {
         updateShake()
 
         if isOpen != wasOpen {
+            if isOpen, isRinging, let alarm = content.resolution.primary { content.alarmAnswered?(alarm.id) }
             if isOpen, preferences.haptics {
                 NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
             }
@@ -272,9 +272,7 @@ final class IslandController {
 
     /// An alarm shakes the island from side to side until it's opened. macOS plays this by itself, like the sound bars.
     private func updateShake() {
-        let alarm = isRinging ? content.resolution.primary?.startedAt : nil
-        if machine.state.isOpen { answeredAlarm = alarm }
-        let shakes = alarm != nil && alarm != answeredAlarm && machine.state == .peek && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let shakes = isRinging && machine.state == .peek && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         guard let layer = panel.contentView?.layer, shakes != (layer.animation(forKey: "alarm") != nil) else { return }
         guard shakes else { return layer.removeAnimation(forKey: "alarm") }
         let shake = CAKeyframeAnimation(keyPath: "transform.translation.x")

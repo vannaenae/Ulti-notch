@@ -231,7 +231,7 @@ struct IslandView: View {
         HStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(content.tabs) { page in
-                    TabButton(page: page, size: tabIconSize, isSelected: page.id == current?.id) { model.pageID = page.id }
+                    TabButton(page: page, size: tabIconSize, height: min(24, model.headerHeight / model.scale), isSelected: page.id == current?.id) { model.pageID = page.id }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -279,7 +279,7 @@ extension AnyTransition {
 
 private struct TabButton: View {
     let page: ModulePage
-    let size: CGFloat
+    let size: CGFloat, height: CGFloat
     let isSelected: Bool
     let action: () -> Void
     @State private var isHovering = false
@@ -289,7 +289,7 @@ private struct TabButton: View {
             Image(systemName: page.symbol)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(.white.opacity(isSelected ? 1 : isHovering ? 0.8 : 0.45))
-                .frame(minWidth: 11, maxWidth: 30).frame(height: 24)
+                .frame(minWidth: 11, maxWidth: 30).frame(height: height)
                 .background(Capsule().fill(.white.opacity(isSelected ? 0.16 : 0)))
                 .contentShape(Capsule())
         }

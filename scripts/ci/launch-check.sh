@@ -203,12 +203,13 @@ echo "== the timer is up: the notch moves until it's opened, also over a full-sc
 ring() { ./drag press 49 option; sleep 1; ./drag type "quick timer"; sleep 0.5; ./drag press 36 none; ./drag move $C 600; sleep 1; } # done at once
 edges() { # <name>: how far the right edge of the island travels
   local n all; rm -f edge-*.png
-  for n in 1 2 3 4 5 6 7 8 9 10; do screencapture -x -m "edge-$n.png"; sleep 0.13; done
+  for n in 1 2 3 4 5 6; do screencapture -x -m "edge-$n.png"; sleep 0.13; done
   all=$(./drag edge 12 edge-*.png | sort -n | tr '\n' ' '); echo "$1: right edge at $all"; read -r low _ <<<"$all"; high=${all% }; high=${high##* }; }
 run -onboarded YES -timer.quick 0; ./drag move $C 600; ring; shot timer-done; edges ringing
 [ "$low" -gt 0 ] && [ $((high - low)) -ge 8 ] && echo "PASS the notch moves" || bad="$bad timer-moves"
-ring; ./drag move $C 6; sleep 1; shot timer-answered; ./drag move $C 600; sleep 1.2; edges answered
-[ "$low" -gt 0 ] && [ $((high - low)) -le 1 ] && echo "PASS opening it stops it" || bad="$bad timer-answered"
+ring; rung=$SECONDS; edges "again"; again=$((high - low)); ./drag move $C 6; sleep 0.6; ./drag move $C 600; sleep 1.2; edges answered; took=$((SECONDS - rung)); shot timer-answered
+echo "answered within $took s" # Longer than the alarm would prove nothing.
+[ "$again" -ge 8 ] && [ "$took" -le 8 ] && [ "$low" -gt 0 ] && [ $((high - low)) -le 1 ] && echo "PASS opening it stops it" || bad="$bad timer-answered"
 sleep 10; ./drag full > full.log & full=$!; sleep 3; ready full.log; sleep 2; ./drag move $C 600; sleep 1
 before=$(./drag pixel $C 6); ring; shot fullscreen-timer-done; during=$(./drag pixel $C 6); sleep 12; after=$(./drag pixel $C 6); shot fullscreen-timer-after
 echo "top of the screen: before $before, ringing $during, after $after"

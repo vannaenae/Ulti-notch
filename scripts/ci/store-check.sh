@@ -37,7 +37,7 @@ mkdir -p files; sips -s format png "$APP/Contents/Resources/AppIcon.icns" --out 
 rm -f ~/Downloads/store-photo*
 ./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log
 read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
-# The four targets sit 109 points apart: tray, AirDrop, convert, compress.
+# The four targets sit 119 points apart: tray, AirDrop, convert, compress.
 ./drag drag $((X+200)) $((Y+150)) $C 24 $((C+54)) 85 1; sleep 1.5; shot convert
 ./drag click $((C-148)) 122; sleep 2; ./drag move $C 600; sleep 1
 [ -s ~/Downloads/store-photo.jpg ] && echo "PASS convert" || bad="$bad convert"

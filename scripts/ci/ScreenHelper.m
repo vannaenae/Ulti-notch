@@ -160,7 +160,7 @@ static int dark(int number) {
     if (!image || width <= 0) return 1;
     CGFloat scale = image.pixelsWide / width;
     int black = 0, all = 0;
-    // Inside the open notch, 460 by 148, and below the closed one.
+    // Inside the open notch, 500 by 148, and below the closed one.
     for (int x = -210; x <= 210; x += 6) for (int y = 64; y <= 136; y += 6) {
         NSColor *colour = [[image colorAtX:(NSInteger)((width / 2 + x) * scale) y:(NSInteger)(y * scale)] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
         all++;

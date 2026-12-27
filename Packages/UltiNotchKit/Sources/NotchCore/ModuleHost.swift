@@ -196,7 +196,8 @@ public final class ModuleHost {
         publishResolution()
     }
 
-    fileprivate func withdraw(_ id: LiveActivity.ID) {
+    /// Also for the island, once the user has seen an alarm.
+    public func withdraw(_ id: LiveActivity.ID) {
         if board.withdraw(id) != nil { publishResolution() }
     }
 

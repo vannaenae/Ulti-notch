@@ -86,6 +86,7 @@ final class AppModel {
         content.compactView = { [weak self] activity, side in
             (self?.host.instance(of: activity.id.module) as? any NotchModule)?.compactView(for: activity, side: side)
         }
+        content.alarmAnswered = { [weak self] in self?.host.withdraw($0) }
         content.openSettings = { [weak self] in self?.windows.showSettings() }
         content.urgentPage = { [weak self] in
             self?.module(AgentsModule.self, AgentsModule.descriptor.id)?.needsAnswer == true ? AgentsModule.descriptor.id : nil

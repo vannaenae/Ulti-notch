@@ -108,7 +108,8 @@ public final class TimerModule: NotchModule {
             key: "done",
             content: ActivityContent(leading: .symbol("checkmark.circle.fill", tint: .positive), trailing: .text("Done", tint: .positive),
                                      accessibilityLabel: "Timer finished", headline: "Time's up", isAlarm: true),
-            priority: .high, lifetime: .transient(seconds: 10), requestsPeek: true)
+            // Above a volume bar or the like, which would hide it.
+            priority: .critical, lifetime: .transient(seconds: 10), requestsPeek: true)
     }
 
     public func expandedView() -> AnyView? { AnyView(TimerView(module: self)) }
