@@ -161,6 +161,17 @@ scroll_clipboard() { # <size> <x of the last card from the middle> <x of the fir
 scroll_clipboard 1 180 -50 100
 scroll_clipboard 1.5 270 -75 135
 
+echo "== a quick note: the notch stays open while you type, and the note is still there after a relaunch"
+note="$HOME/Library/Application Support/Ulti Notch/note.txt"; rm -f "$note"
+beside() { ./drag pixel $((C-190)) 100; } # inside the note when the notch is open, below its one line
+run -onboarded YES; ./drag move $C 600; sleep 1; shut=$(beside)
+./drag press 45 control-option; sleep 1; ./drag type "Buy oat milk"; ./drag move $C 60; sleep 1; open=$(beside)
+./drag move $C 600; sleep 2; away=$(beside); shot note
+./drag press 53 none; sleep 1.5; closed=$(beside); echo "beside the camera: shut $shut, typing $open, pointer away $away, after Escape $closed"
+[ "$open" != "$shut" ] && [ "$away" = "$open" ] && [ "$closed" = "$shut" ] && echo "PASS stays open while typing" || bad="$bad note-stays-open"
+stop; run -onboarded YES; ./drag press 45 control-option; sleep 1; shot note-again; ./drag press 53 none; sleep 1; stop
+cat "$note"; echo; grep -q "Buy oat milk" "$note" && echo "PASS note kept" || bad="$bad note"
+
 echo "== controls: keep awake, capture, and the way to add a shortcut"
 awake() { pmset -g assertions | grep -c "Keep awake is on in UltiNotch"; }
 run -onboarded YES; ./drag press 49 option; sleep 1; ./drag type "controls"; sleep 0.5; ./drag press 36 none; sleep 0.8; ./drag move $C 100; sleep 0.5; shot controls
@@ -229,6 +240,13 @@ run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 4; shot claude-u
 defaults read $ID agents.claudeUsage >/dev/null 2>&1 && echo "PASS asked Claude Code" || bad="$bad claude-asked"
 defaults delete $ID agents.claudeUsage 2>/dev/null
 
+echo "== Claude's plan and Codex's"
+mkdir -p ~/.codex/sessions/2026; echo '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/usr/bin/true http://ulti-notch/codex"}]}]}}' > ~/.codex/hooks.json
+{ echo '{"timestamp":"'$date'.000Z","type":"session_meta","payload":{"id":"t","cwd":"/x/site"}}'
+  echo '{"timestamp":"'$date'.000Z","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"limit_id":"codex","primary":{"used_percent":12.0,"window_minutes":300,"resets_at":'$(date -v+3H +%s)'},"secondary":{"used_percent":93.0,"window_minutes":10080,"resets_at":'$(date -v+2d +%s)'}}}}'; } > ~/.codex/sessions/2026/rollout-1.jsonl
+run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 4; shot codex-usage; ./drag move $C 600; stop
+rm -f ~/.codex/hooks.json ~/.codex/sessions/2026/rollout-1.jsonl; defaults delete $ID agents.claudeUsage 2>/dev/null
+
 echo "== an AI tool asks"
 run -onboarded YES -module.app.ultinotch.agents.enabled YES
 sock="$HOME/Library/Application Support/Ulti Notch/agents.sock"
@@ -240,12 +258,38 @@ hook UserPromptSubmit; hook PermissionRequest > answer.json & asked=$!; sleep 1;
 ./drag move $C 6; sleep 1.5; shot agent-ask
 ./drag click $((C+190)) 124; wait $asked; cat answer.json; echo
 grep -q '"allow"' answer.json && echo "PASS approve from the notch" || bad="$bad approve"
+echo "== Claude Code asks with choices"
+ask() { printf '{"session_id":"1","hook_event_name":"PermissionRequest","cwd":"/x/my-app","tool_name":"AskUserQuestion","tool_input":{"questions":[%s]}}' "$1" | curl -s -m 40 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude; }
+colour='{"question":"Which colour?","header":"Colour","options":[{"label":"Red","description":"Warm"},{"label":"Blue","description":"Cool"}],"multiSelect":false}'
+rooms='{"question":"Which rooms?","header":"Rooms","options":[{"label":"Kitchen","description":"Downstairs"},{"label":"Hall","description":"By the door"}],"multiSelect":true}'
+./drag move $C 600; sleep 1; ask "$colour" > answer.json & asked=$!; sleep 1; shot question-alert
+./drag move $C 6; sleep 1.5; shot question
+./drag click $((C+107)) 100; wait $asked; cat answer.json; echo
+grep -q '"answers":{"Which colour?":"Blue"}' answer.json && echo "PASS answer a question" || bad="$bad question"
+./drag move $C 600; sleep 1; ask "$rooms,$colour" > answer.json & asked=$!; sleep 1; ./drag move $C 6; sleep 1.5
+./drag click $((C-107)) 100; sleep 0.3; ./drag click $((C+107)) 100; sleep 0.3; shot questions-ticked
+./drag click $((C+190)) 47; sleep 1; ./drag click $((C-107)) 100; sleep 0.3; shot questions-last; ./drag click $((C+190)) 47
+wait $asked; cat answer.json; echo
+grep -q '"answers":{"Which colour?":"Red","Which rooms?":"Kitchen, Hall"}' answer.json && echo "PASS answer several questions" || bad="$bad questions"
 ./drag move $C 600; sleep 1; hook Stop; sleep 1; shot agent-done; stop
 run -onboarded YES -module.app.ultinotch.agents.enabled YES -demoSettings YES -demoTab app.ultinotch.agents; shot settings-agents; stop
 echo "== tabs in the user's order, in their colour"
 run -onboarded YES -demoSettings YES -demoTab tabs -island.tabOrder '("app.ultinotch.controls")' -island.hiddenTabs '("app.ultinotch.mirror")' -island.accent pink
 shot settings-tabs; ./drag move $C 6; sleep 1; shot tabs-own-order; ./drag move $C 600; stop
 run -onboarded YES -demoSettings YES -demoTab shortcuts; shot shortcuts; stop
+echo "== every file out of the tray at once, then one"
+cp files/photo.png files/second.png
+defaults write $ID shelf.items -array "$FILE" "$PWD/files/second.png"
+run -onboarded YES
+./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
+tray() { ./drag move $C 6; sleep 1.5; ./drag press 19 control-option; sleep 1; } # the second tab
+tray; shot tray-two
+./drag drag $((C+45)) 122 $C 300 $((X+200)) $((Y+150)) 2 & sleep 3; shot tray-drag-all; wait $!; sleep 1; cat window.log
+grep -qx 'dropped 2' window.log && echo "PASS drag all" || bad="$bad drag-all"
+./drag move $C 600; sleep 1; tray; shot tray-after-drag-all
+./drag drag $((C-177)) 60 $C 300 $((X+200)) $((Y+150)) 2; sleep 1; tail -1 window.log
+grep -qx 'dropped 1' window.log && echo "PASS drag one" || bad="$bad drag-one"
+kill $helper; ./drag move $C 600; stop; defaults delete $ID shelf.items
 echo "== lyrics service"
 curl -s -m 15 -A UltiNotch 'https://lrclib.net/api/get?track_name=Bohemian%20Rhapsody&artist_name=Queen&album_name=A%20Night%20at%20the%20Opera&duration=354' | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS lyrics service, synced lines:", (d.get("syncedLyrics") or "").count("["))' || echo "lyrics service did not answer"
 curl -s -m 15 -A UltiNotch 'https://lrclib.net/api/search?track_name=Yellow&artist_name=Coldplay' | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS lyrics search, songs:", len(d), "timed:", sum(bool(e.get("syncedLyrics")) for e in d), "keys:", sorted(d[0]))' || echo "lyrics search did not answer"

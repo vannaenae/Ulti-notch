@@ -135,7 +135,8 @@ footer a{color:inherit}footer nav{display:flex;gap:22px}
 
 .code{background:#ffd34d}.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:48px 40px;margin-top:clamp(40px,6vw,72px)}
 .shots figure{margin:0}.shots div{background:linear-gradient(#7fa9e8,#c79ad0);border-radius:22px;overflow:hidden;aspect-ratio:1668/640}.shots img{width:100%;height:auto}
-.shots h3{margin-top:22px;font-size:clamp(24px,2.4vw,32px)}.shots p{margin-top:8px;color:#4d3d08}
+.shots h3{margin-top:22px;font-size:clamp(24px,2.4vw,32px)}.shots p{margin-top:8px;color:#4d3d08}.two p{color:var(--soft)}
+@media(min-width:1100px){.shots{grid-template-columns:repeat(3,1fr)}}
 
 /* Terms and privacy */
 .legal{max-width:760px;margin-inline:auto}.legal h1{font-size:clamp(34px,5vw,54px);margin-bottom:12px}

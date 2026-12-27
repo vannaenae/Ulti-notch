@@ -13,7 +13,6 @@ public final class AgentsModule: NotchModule {
         name: "AI Coding",
         summary: "Shows when Claude Code or Codex is working, done, or waiting for you, with each conversation's name, tokens and cost.",
         symbolName: "terminal.fill",
-        surfaces: [.compact, .expanded],
         services: [AgentService.key.name]
     )
 
@@ -27,6 +26,8 @@ public final class AgentsModule: NotchModule {
     var notice: String?
     /// Kept between launches: Claude Code only reports while it's in use.
     var usage: ClaudeUsage?
+    /// From Codex's own history, so as old as its last answer on this Mac.
+    var codexUsage: ClaudeUsage?
     /// Claude Code's last answer about the plan, nil until asked.
     var plan: ClaudePlan?
     /// Today's, on this Mac.
@@ -104,12 +105,14 @@ public final class AgentsModule: NotchModule {
         tokens = report.today
         conversations = report.conversations
         names = report.names
+        codexUsage = report.codexLimits
     }
 
     private func forgetHistory() {
         tokens = nil
         conversations = []
         names = [:]
+        codexUsage = nil
     }
 
     /// While the page is open: nothing is asked when nobody is looking.
@@ -226,7 +229,7 @@ public final class AgentsModule: NotchModule {
 
     static func asking(_ title: String, _ request: AgentRequest) -> ActivityContent {
         let text = "\(short(title)) \(request.verb) \(request.detail.prefix { !$0.isNewline })"
-        return ActivityContent(leading: .symbol("terminal.fill", tint: .warning), trailing: .symbol("hand.raised.fill", tint: .warning),
+        return ActivityContent(leading: .symbol("terminal.fill", tint: .warning), trailing: .symbol(request.questions == nil ? "hand.raised.fill" : "questionmark", tint: .warning),
                                accessibilityLabel: text, headline: text)
     }
 
@@ -274,15 +277,22 @@ struct AgentsView: View {
     var body: some View {
         Group {
             if let (session, request) = module.currentRequest {
-                RequestCard(module: module, session: session, request: request).id(request.id)
+                if let questions = request.questions {
+                    QuestionCard(module: module, session: session, request: request, questions: questions).id(request.id)
+                } else {
+                    RequestCard(module: module, session: session, request: request).id(request.id)
+                }
             } else if showsConversations {
                 ConversationList(conversations: module.conversations) { showsConversations = false }
             } else {
+                let codex = showsLimits ? module.codexUsage?.current() : nil
                 VStack(spacing: 5) {
-                    if showsLimits, module.tools[.claude] != false { ClaudeRow(module: module) }
+                    if showsLimits, module.tools[.claude] != false { ClaudeRow(module: module, isNamed: codex != nil) }
+                    if let codex { UsageRow(usage: codex, tool: .codex, isNamed: true) }
                     if showsTokens, let tokens = module.tokens { TokensRow(tokens: tokens) { showsConversations = true } }
                     if module.board.sessions.isEmpty {
-                        connect
+                        // Under both plans and the tokens there's only room for the words. Settings has the buttons too.
+                        connect(hasButtons: codex == nil || module.tools[.claude] == false || !showsTokens || module.tokens == nil)
                     } else {
                         ScrollView(showsIndicators: false) {
                             VStack(spacing: 2) { ForEach(module.board.sessions) { row($0) } }
@@ -297,16 +307,18 @@ struct AgentsView: View {
         }
     }
 
-    private var connect: some View {
+    private func connect(hasButtons: Bool) -> some View {
         VStack(spacing: 9) {
             Text(module.notice ?? (module.tools.isEmpty ? "Install Claude Code or Codex, then connect it here" : module.tools.values.contains(true) ? "Nothing running right now" : "See your coding sessions here, and approve without switching windows"))
                 .font(.system(size: 12)).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center)
-            HStack(spacing: 8) {
-                ForEach(AgentTool.allCases.filter { module.tools[$0] != nil }, id: \.self) { tool in
-                    let isOn = module.tools[tool] == true
-                    Button(isOn ? "Disconnect \(tool.name)" : "Connect \(tool.name)") { module.setConnected(!isOn, tool) }
-                        .buttonStyle(PillStyle(tint: isOn ? .white.opacity(0.14) : .islandAccent))
-                        .help(isOn ? "Takes UltiNotch out of ~/\(tool.settingsPath)" : "Adds UltiNotch to ~/\(tool.settingsPath) and keeps a copy of the old file")
+            if hasButtons {
+                HStack(spacing: 8) {
+                    ForEach(AgentTool.allCases.filter { module.tools[$0] != nil }, id: \.self) { tool in
+                        let isOn = module.tools[tool] == true
+                        Button(isOn ? "Disconnect \(tool.name)" : "Connect \(tool.name)") { module.setConnected(!isOn, tool) }
+                            .buttonStyle(PillStyle(tint: isOn ? .white.opacity(0.14) : .islandAccent))
+                            .help(isOn ? "Takes UltiNotch out of ~/\(tool.settingsPath)" : "Adds UltiNotch to ~/\(tool.settingsPath) and keeps a copy of the old file")
+                    }
                 }
             }
         }
@@ -356,10 +368,11 @@ struct AgentsView: View {
 /// The plan's limits, or what's in the way of showing them.
 private struct ClaudeRow: View {
     let module: AgentsModule
+    let isNamed: Bool
 
     var body: some View {
         if let usage = module.usage?.current() {
-            UsageRow(usage: usage)
+            UsageRow(usage: usage, tool: .claude, isNamed: isNamed)
         } else if module.plan == .noLimits {
             HStack(spacing: 8) {
                 Text(module.hasCopiedSignIn ? "Paste it in Terminal and press Return" : "Sign in to Claude Code to see your plan's limits")
@@ -471,16 +484,28 @@ private extension Double {
     var dollars: String { formatted(.currency(code: "USD").presentation(.narrow)) }
 }
 
-/// The two limits of a Claude plan, side by side.
+/// The two limits of a plan, side by side.
 struct UsageRow: View {
     let usage: ClaudeUsage
+    let tool: AgentTool
+    /// Says whose they are, which only matters with two rows.
+    let isNamed: Bool
+
+    private var plan: String { tool == .claude ? "Claude" : "Codex" }
 
     var body: some View {
         HStack(spacing: 14) {
-            if let session = usage.session { meter("5 hours", session) }
-            if let week = usage.week { meter("Week", week) }
+            if isNamed { Text(plan).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.7)).frame(width: 38, alignment: .leading) }
+            if let session = usage.session { meter(session.name ?? "5 hours", session) }
+            if let week = usage.week { meter(week.name ?? "Week", week) }
         }
-        .help("Your Claude plan, as Claude Code last reported it at \(usage.updatedAt.formatted(date: .omitted, time: .shortened))")
+        .help("Your \(plan) plan, as \(tool.name) last reported it: \(reported)")
+    }
+
+    /// With the day when that wasn't today.
+    private var reported: String {
+        let time = usage.updatedAt.formatted(date: .omitted, time: .shortened)
+        return Calendar.current.isDateInToday(usage.updatedAt) ? time : "\(usage.updatedAt.formatted(.dateTime.weekday(.wide))) \(time)"
     }
 
     private func meter(_ name: String, _ window: ClaudeUsage.Window) -> some View {
@@ -549,5 +574,110 @@ private struct RequestCard: View {
             try? await Task.sleep(for: .milliseconds(600))
             isReady = true
         }
+    }
+}
+
+/// Claude Code's questions, one at a time. One with a single answer is sent by a click.
+private struct QuestionCard: View {
+    let module: AgentsModule
+    let session: AgentSession
+    let request: AgentRequest
+    let questions: AgentQuestions
+    @State private var index = 0
+    /// The places of the choices picked, question by question.
+    @State private var chosen: [Int: Set<Int>] = [:]
+    /// The next question can land right where the last one was, so a double click must not answer it.
+    @State private var isReady = false
+
+    private var question: AgentQuestions.Question { questions.list[index] }
+    private var isLast: Bool { index == questions.list.count - 1 }
+    private var sendsAtOnce: Bool { questions.list.count == 1 && !question.allowsSeveral }
+    private var picked: Set<Int> { chosen[index] ?? [] }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 5) {
+                if index > 0 { IslandButton("chevron.left", label: "Previous question", size: 10) { show(index - 1) } }
+                Text(module.title(session)).font(.system(size: 12, weight: .semibold))
+                Text(hint).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).layoutPriority(1)
+                Spacer(minLength: 4)
+                Button("Answer in \(session.app == nil ? "terminal" : "its window")") { module.answer(request, in: session, .askInTerminal) }
+                    .buttonStyle(PillStyle())
+                    .fixedSize()
+                    .help("To type your own answer")
+                if !sendsAtOnce {
+                    Button(isLast ? "Send" : "Next") { if isLast { send() } else { show(index + 1) } }
+                        .buttonStyle(PillStyle(tint: .islandAccent))
+                        .fixedSize()
+                        .opacity(picked.isEmpty ? 0.4 : 1)
+                        .disabled(picked.isEmpty)
+                }
+            }
+            .lineLimit(1)
+            .frame(height: 23)
+            // Nothing is shortened: a long one scrolls.
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(question.text).font(.system(size: 12, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 5, alignment: .top), GridItem(.flexible(), alignment: .top)], alignment: .leading, spacing: 5) {
+                        ForEach(Array(question.choices.enumerated()), id: \.offset) { choice($0.offset, $0.element) }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            // Its own view for each question, so the next one starts at the top.
+            .id(index)
+        }
+        .disabled(!isReady)
+        .task(id: index) {
+            try? await Task.sleep(for: .milliseconds(600))
+            isReady = true
+        }
+    }
+
+    private var hint: String {
+        let place = questions.list.count > 1 ? "\(index + 1) of \(questions.list.count):" : "asks,"
+        return "\(place) pick \(question.allowsSeveral ? "any" : "one") of \(question.choices.count)"
+    }
+
+    private func choice(_ i: Int, _ choice: AgentQuestions.Choice) -> some View {
+        let isOn = picked.contains(i)
+        return Button { pick(i) } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                if !sendsAtOnce {
+                    Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.system(size: 11))
+                        .foregroundStyle(isOn ? Color.islandAccent : .white.opacity(0.4))
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(choice.label).font(.system(size: 11, weight: .semibold))
+                    if !choice.detail.isEmpty { Text(choice.detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.6)) }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(isOn ? 0.2 : 0.09)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(choice.detail.isEmpty ? choice.label : "\(choice.label). \(choice.detail)")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private func pick(_ i: Int) {
+        var new: Set<Int> = question.allowsSeveral ? picked : []
+        if picked.contains(i) { new.remove(i) } else { new.insert(i) }
+        chosen[index] = new
+        if sendsAtOnce { send() }
+    }
+
+    private func show(_ new: Int) {
+        isReady = false
+        index = new
+    }
+
+    private func send() {
+        module.answer(request, in: session, .choices(questions, questions.list.indices.map { chosen[$0] ?? [] }))
     }
 }

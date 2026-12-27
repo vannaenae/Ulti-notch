@@ -12,7 +12,6 @@ public final class ShelfModule: NotchModule {
         name: "File Tray",
         summary: "Drop files on the notch to hold them. Drag them out when you need them.",
         symbolName: "tray.full",
-        surfaces: [.compact, .expanded],
         commands: [
             CommandDescriptor(id: "clear", title: "Clear file tray", keywords: ["shelf", "files", "empty"], symbolName: "trash"),
         ],
@@ -91,7 +90,17 @@ public final class ShelfModule: NotchModule {
         pendingConversion = status == nil ? urls : []
     }
 
-    public func compressAll(_ urls: [URL]) { Task { for url in urls { await compress(url) } } }
+    public func compressAll(_ urls: [URL]) {
+        Task {
+            // Each file that works clears the message, so keep the one about a file that didn't.
+            var failure: String?
+            for url in urls {
+                await compress(url)
+                failure = status ?? failure
+            }
+            status = failure
+        }
+    }
 
     func cancelConversion() { pendingConversion = [] }
 
@@ -169,9 +178,14 @@ struct ShelfView: View {
     private var footer: some View {
             HStack(spacing: 8) {
                 Text(module.status ?? "\(module.items.count) \(module.items.count == 1 ? "file" : "files")")
-                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).lineLimit(2)
                 Spacer()
                 if module.canUndo { Button("Undo") { module.undo() }.buttonStyle(PillStyle()) }
+                if module.items.count > 1 {
+                    Button("Drag all") {}.buttonStyle(PillStyle())
+                        .help("Press and drag to take every file out")
+                        .overlay { FilesDragArea(files: module.items) }
+                }
                 Button("AirDrop all") { FileActions.airDrop(module.items) }.buttonStyle(PillStyle())
                 Button("Clear") { module.clear() }.buttonStyle(PillStyle())
             }

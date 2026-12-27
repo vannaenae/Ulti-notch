@@ -24,6 +24,36 @@ struct ShelfAndClipboardTests {
         #expect(defaults.stringArray(forKey: "shelf.items") == ["/tmp/a.txt", "/tmp/b.txt"])
     }
 
+    @Test func undoKeepsWhatWasAddedSince() throws {
+        let store = ShelfStore(defaults: try #require(UserDefaults(suiteName: "ShelfTests-\(UUID().uuidString)")))
+        let a = URL(fileURLWithPath: "/tmp/a.txt"), b = URL(fileURLWithPath: "/tmp/b.txt")
+        store.add([a])
+        store.remove(a)
+        store.add([b])
+        store.undo()
+        #expect(store.items == [a, b])
+
+        let clipboard = ClipboardService()
+        for text in ["one", "two"] { clipboard.insert(.init(kind: .text, text: text)) }
+        clipboard.clear()
+        clipboard.clear()
+        for text in ["two", "three"] { clipboard.insert(.init(kind: .text, text: text)) }
+        clipboard.undo()
+        #expect(clipboard.items.map(\.text) == ["three", "two", "one"])
+    }
+
+    @Test func oldPicturesGoWhenTheyTakeTooMuchMemory() {
+        let service = ClipboardService()
+        func picture() -> ClipboardService.Item { .init(kind: .image, imageData: Data(count: 40_000_000), imageType: "public.png") }
+        let pinned = picture(), old = ClipboardService.Item(kind: .text, text: "old")
+        service.insert(pinned)
+        service.togglePin(pinned)
+        service.insert(old)
+        let pictures = [picture(), picture(), picture()]
+        for picture in pictures { service.insert(picture) }
+        #expect(service.items.map(\.id) == [pictures[2].id, pictures[1].id, old.id, pinned.id])
+    }
+
     @Test func trayIgnoresWebLinks() throws {
         let store = ShelfStore(defaults: try #require(UserDefaults(suiteName: "ShelfTests-\(UUID().uuidString)")))
         store.add([try #require(URL(string: "https://example.com"))])

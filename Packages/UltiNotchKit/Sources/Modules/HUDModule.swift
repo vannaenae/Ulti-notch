@@ -12,11 +12,9 @@ public final class HUDModule: NotchModule {
         name: "Volume & Brightness",
         summary: "Shows volume and brightness beside the notch instead of the macOS pop-up.",
         symbolName: "speaker.wave.2.fill",
-        surfaces: [.compact],
         permissions: [PermissionRequirement(.accessibility, reason: "Needed to catch the volume and brightness keys before macOS does.")],
         services: [HUDService.key.name],
-        defaultPriority: .high,
-        usesPrivateAPI: true
+        defaultPriority: .high
     )
 
     public static var registration: ModuleRegistration {

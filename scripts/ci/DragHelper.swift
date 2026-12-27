@@ -1,5 +1,5 @@
 // CI only. "window": shows a window whose body drags a file, and prints its frame when it
-// moves. "drag x1 y1 viaX viaY x2 y2 hold": drags
+// moves. It takes files from other apps too, and prints how many. "drag x1 y1 viaX viaY x2 y2 hold": drags
 // the real mouse, by way of the notch. "move x y". "rclick x y". "key n": media key.
 // "press code modifiers": an ordinary key. "type text".
 // Mouse coordinates have their origin at the top-left of the main screen.
@@ -24,7 +24,17 @@ final class DragView: NSView, NSDraggingSource {
         _ = icon.cgImage(forProposedRect: nil, context: nil, hints: nil)
         return icon
     }()
-    func prepare() -> Self { _ = icon; return self }
+    func prepare() -> Self {
+        _ = icon
+        // SwiftUI may offer a file as a promise or as its contents, not only as a file.
+        registerForDraggedTypes([.fileURL, .png] + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) })
+        return self
+    }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { sender.draggingSource == nil ? .copy : [] }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        print("dropped \(sender.draggingPasteboard.pasteboardItems?.count ?? 0)")
+        return true
+    }
     override func mouseDown(with event: NSEvent) {}
     override func mouseDragged(with event: NSEvent) {
         let item = NSDraggingItem(pasteboardWriter: file as NSURL)

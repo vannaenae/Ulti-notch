@@ -51,20 +51,25 @@ struct AgentServiceTests {
         // App not running: silent, quick, and never an error.
         #expect(await run(ask, json("PermissionRequest")) == ("", 0))
 
+        // A question, answered with its second choice.
+        let question = #"{"session_id":"s","hook_event_name":"PermissionRequest","cwd":"/x/my-app","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which colour?","header":"Colour","options":[{"label":"Red","description":"Warm"},{"label":"It's blue 💙","description":"Cool"}],"multiSelect":false}]}}"#
+        let questions = try #require(AgentEvent(tool: .claude, app: nil, json: Data(question.utf8))?.questions)
+        let blue = AgentAnswer.choices(questions, [[1]])
+        let answers = [AgentAnswer.allow, .deny, blue]
         var heard: [AgentEvent] = []
-        var answer = AgentAnswer.allow
         service.messages.subscribe { message in
             guard case .event(let event, let request) = message else { return }
             heard.append(event)
-            if let request { service.answer(request, answer) }
+            if let request { service.answer(request, answers[heard.count - 1]) }
         }
         service.start()
         try await Task.sleep(for: .milliseconds(300))
         #expect(await run(ask, json("PermissionRequest")) == (AgentAnswer.allow.reply, 0))
-        answer = .deny
         #expect(await run(ask, json("PermissionRequest")) == (AgentAnswer.deny.reply, 0))
+        #expect(await run(ask, question) == (blue.reply, 0))
+        #expect(blue.reply.contains(#""answers":{"Which colour?":"It's blue 💙"}"#))
         #expect(await run(stop, json("Stop", padding: 3_000_000)) == ("", 0))
-        #expect(heard.map(\.name) == ["PermissionRequest", "PermissionRequest", "Stop"])
+        #expect(heard.map(\.name) == ["PermissionRequest", "PermissionRequest", "PermissionRequest", "Stop"])
         #expect(heard.first?.app == "com.example.terminal" && heard.first?.detail == "ls")
         service.stop()
 
@@ -72,6 +77,22 @@ struct AgentServiceTests {
         #expect(!service.isConnected(.claude))
         #expect(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: String] == ["model": "opus"])
         #expect(try Data(contentsOf: file.appendingPathExtension("before-ulti-notch")) == Data(#"{"model":"opus"}"#.utf8))
+    }
+
+    @Test func backupIsTheFirstFileAndStaysPrivate() throws {
+        try FileManager.default.createDirectory(at: home.appending(path: ".claude"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home.deletingLastPathComponent()) }
+        let file = home.appending(path: ".claude/settings.json"), backup = file.appendingPathExtension("before-ulti-notch")
+        let original = Data(#"{"theme":"dark"}"#.utf8)
+        try original.write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        let service = AgentService(folder: home.appending(path: "s"), home: home)
+        try service.setConnected(true, .claude)
+        #expect(try FileManager.default.attributesOfItem(atPath: backup.path)[.posixPermissions] as? Int == 0o600)
+        try service.setConnected(false, .claude)
+        try Data(#"{"theme":"light"}"#.utf8).write(to: file)
+        try service.setConnected(true, .claude)
+        #expect(try Data(contentsOf: backup) == original)
     }
 
     @Test func usageArrivesAndTheirStatusLineStillShows() async throws {
@@ -193,12 +214,14 @@ struct AgentServiceTests {
         let now = Date().ISO8601Format()
         try Data("""
         {"timestamp":"\(now)","type":"session_meta","payload":{"id":"t","cwd":"/x/site"}}
-        {"timestamp":"\(now)","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":3},"last_token_usage":{"input_tokens":2,"output_tokens":1}}}}
+        {"timestamp":"\(now)","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":3},"last_token_usage":{"input_tokens":2,"output_tokens":1}},"rate_limits":{"limit_id":"codex","primary":{"used_percent":12.0,"window_minutes":300,"resets_at":1798173000}}}}
 
         """.utf8).write(to: codex.appending(path: "rollout-1.jsonl"))
         let report = await history.report(today: start, since: start)
         #expect(report.today == AgentTokens(input: 32, output: 10) && report.conversations.map(\.name) == ["Landing page"] && report.names == ["t": "Landing page"])
-        #expect(await history.report(on: [.claude], today: start, since: start).conversations.isEmpty)
+        #expect(report.codexLimits?.session?.percent == 12)
+        let claudeOnly = await history.report(on: [.claude], today: start, since: start)
+        #expect(claudeOnly.conversations.isEmpty && claudeOnly.codexLimits == nil)
         // Used today, copied from one used long ago, and with a helper that finished long ago.
         let old = Date().addingTimeInterval(-90 * 86_400)
         func write(_ text: String, _ path: String, _ date: Date) throws {
@@ -223,5 +246,11 @@ struct AgentServiceTests {
         #expect(later.first { $0.id == "long" }?.tokens == AgentTokens(input: 20, output: 6))
         #expect(later.first { $0.id == "copy" }?.tokens == AgentTokens(input: 100, output: 50) && !later.contains { $0.id == "first" })
         #expect(await history.report(today: Date().addingTimeInterval(60), since: start).today == AgentTokens())
+        // Codex was last used three days ago, and only today's conversations are asked for.
+        let earlier = Date().addingTimeInterval(-3 * 86_400)
+        try write(#"{"timestamp":"\#(earlier.ISO8601Format())","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"secondary":{"used_percent":40.0,"window_minutes":10080,"resets_at":1798173000}}}}"# + "\n",
+                  "rested/.codex/sessions/2026/rollout-1.jsonl", earlier)
+        let rested = await AgentHistory(home: home.appending(path: "rested")).report(today: start, since: start)
+        #expect(rested.codexLimits?.week?.percent == 40 && rested.conversations.isEmpty)
     }
 }

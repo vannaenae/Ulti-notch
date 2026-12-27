@@ -1,8 +1,7 @@
 import Foundation
 
-/// Priority classes. A higher class always beats a lower one. User ranking only
-/// reorders activities *within* a class, so a user can put music above downloads
-/// but can never hide an incoming call behind a battery indicator.
+/// Priority classes. A higher class always beats a lower one, so a battery indicator
+/// can never hide an incoming call.
 public enum ActivityPriority: Int, Hashable, Sendable, Codable, Comparable, CaseIterable {
     /// Ambient state, e.g. battery level while not charging.
     case background = 0

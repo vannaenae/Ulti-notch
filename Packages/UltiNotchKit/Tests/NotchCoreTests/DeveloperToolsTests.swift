@@ -43,6 +43,62 @@ struct DeveloperToolsTests {
         #expect(board.sessions[0].status == .working)
     }
 
+    /// What Claude Code sends with its questions, whole.
+    private func asking(_ questions: String, _ name: String = "PermissionRequest", more: String = "") throws -> AgentEvent {
+        try #require(AgentEvent(tool: .claude, app: nil, json: Data(#"{"session_id":"s","hook_event_name":"\#(name)","cwd":"/x/my-app","tool_name":"AskUserQuestion","tool_input":{"questions":[\#(questions)]\#(more)}}"#.utf8)))
+    }
+
+    private let framework = #"{"question":"Which \"framework\"?","header":"Framework","options":[{"label":"React 🚀","description":"Component library"},{"label":"Vue \"3\"","description":"Progressive"}],"multiSelect":false}"#
+    private let parts = #"{"question":"Which parts?","header":"Parts","options":[{"label":"Intro","description":"Start"},{"label":"Middle","description":""},{"label":"End","description":"Finish"}],"multiSelect":true}"#
+
+    @Test func answersQuestionsAsDocumented() throws {
+        let questions = try #require(try asking("\(framework),\(parts)", more: #","metadata":{"source":"x/y"}"#).questions)
+        #expect(questions.list.map(\.text) == [#"Which "framework"?"#, "Which parts?"] && questions.list.map(\.allowsSeveral) == [false, true])
+        #expect(questions.list[0].choices[1] == .init(label: #"Vue "3""#, detail: "Progressive"))
+        // The questions and anything else go back as they came, with the answers beside them.
+        let expected = #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow","updatedInput":{"questions":[\#(framework),\#(parts)],"metadata":{"source":"x/y"},"answers":{"Which \"framework\"?":"React 🚀","Which parts?":"Intro, End"}}}}}"#
+        let reply = AgentAnswer.choices(questions, [[0], [2, 0]]).reply
+        let documented = try #require(JSONSerialization.jsonObject(with: Data(expected.utf8)) as? NSDictionary)
+        #expect(try JSONSerialization.jsonObject(with: Data(reply.utf8)) as? NSDictionary == documented)
+        // Anything unanswered or impossible is left to the terminal.
+        for chosen: [Set<Int>] in [[], [[0]], [[0], []], [[0, 1], [0]], [[7], [0]]] { #expect(AgentAnswer.choices(questions, chosen).reply.isEmpty) }
+    }
+
+    @Test func questionsItCantReadStayInTheTerminal() throws {
+        #expect(try asking(framework.replacingOccurrences(of: #","multiSelect":false"#, with: "")).questions?.list.first?.allowsSeveral == false)
+        for (old, new) in [(#""question":"#, #""ask":"#), (#""label":"React 🚀""#, #""label":5"#), (#""description":"Progressive""#, #""text":"""#), (":false", #":"no""#),
+                           ("React 🚀", #"Vue \"3\""#), (#""description":"Progressive""#, #""description":"","preview":"+--+""#)] {
+            #expect(framework.contains(old))
+            let event = try asking(framework.replacingOccurrences(of: old, with: new))
+            #expect(event.questions == nil)
+            var board = AgentBoard()
+            let request = UUID()
+            #expect(board.handle(event, request: request) == [request])
+            #expect(board.sessions[0].status == .asking && board.sessions[0].requests.isEmpty)
+        }
+        #expect(try asking("").questions == nil)
+        #expect(try asking("\(framework),\(framework)").questions == nil)
+    }
+
+    @Test func answeringAQuestionInTheTerminalClearsIt() throws {
+        var board = AgentBoard()
+        let a = UUID(), b = UUID()
+        let first = try asking(framework), second = try asking(parts)
+        #expect(board.handle(first, request: a).isEmpty)
+        #expect(board.handle(second, request: b).isEmpty)
+        #expect(board.sessions[0].status == .needsApproval && board.sessions[0].requests[0].verb == "asks" && board.sessions[0].requests[0].detail == #"Which "framework"?"#)
+        // It comes back with the answers added.
+        let answered = try asking(parts, "PostToolUse", more: #","answers":{"Which parts?":"Intro"}"#)
+        #expect(board.handle(answered) == [b])
+        // Or in a way we can't read.
+        #expect(board.handle(event("PostToolUse", "AskUserQuestion", "{}")) == [a])
+        #expect(board.sessions[0].status == .working)
+        // Left for its window, it's still open.
+        _ = board.handle(first, request: a)
+        board.close(a)
+        #expect(board.sessions[0].status == .asking)
+    }
+
     @Test func escapeAndForgottenSessions() {
         var board = AgentBoard()
         _ = board.handle(event("UserPromptSubmit"), now: Date(timeIntervalSince1970: 0))
@@ -69,6 +125,12 @@ struct DeveloperToolsTests {
         #expect(event.project == "my-app" && event.detail == "rm -rf build" && event.app == nil)
         #expect(AgentEvent.describe(["file_path": "/a.txt", "new_string": "hi"]) == "/a.txt\nhi")
         #expect(AgentEvent.describe(["b": 1, "a": "x/y"]) == #"{"a":"x/y","b":1}"#)
+        // Anything beyond the usual is shown, not left out.
+        #expect(AgentEvent.describe(["command": "ls", "timeout": 5]) == "ls")
+        #expect(AgentEvent.describe(["command": "ls", "dangerouslyDisableSandbox": true]) == #"{"command":"ls","dangerouslyDisableSandbox":true}"#)
+        #expect(AgentEvent.describe(["url": "https://a.b", "prompt": "Sum it up"]) == "https://a.b")
+        #expect(AgentEvent.describe(["url": "https://a.b", "method": "DELETE"]) == #"{"method":"DELETE","url":"https://a.b"}"#)
+        #expect(AgentEvent.describe(["file_path": "/a.txt", "edits": ["x"]]) == #"{"edits":["x"],"file_path":"/a.txt"}"#)
         #expect(AgentEvent(tool: .claude, app: nil, json: Data("[]".utf8)) == nil)
         for answer in [AgentAnswer.allow, .deny] {
             #expect((try? JSONSerialization.jsonObject(with: Data(answer.reply.utf8))) != nil)
@@ -222,6 +284,35 @@ struct DeveloperToolsTests {
         add(count(1_300_010, 5, 0, 5, at: "11:01:00"), "three")
         #expect(log.conversations(since: .distantPast).map(\.id) == ["t3", "t2", "t1"])
         #expect(log.total(since: .distantPast).output == 100_010 && log.total(of: [.claude], since: .distantPast) == AgentTokens())
+    }
+
+    @Test func readsCodexLimits() {
+        var log = AgentUsageLog()
+        func add(_ limits: String, at time: String, info: String = "") {
+            log.add(line: Data(#"{"timestamp":"2026-12-25T\#(time):00.000Z","type":"event_msg","payload":{"type":"token_count"\#(info),"rate_limits":\#(limits)}}"#.utf8), tool: .codex, file: "one")
+        }
+        func window(_ used: String, _ minutes: Int, _ reset: Int) -> String { #"{"used_percent":\#(used),"window_minutes":\#(minutes),"resets_at":\#(reset)}"# }
+        add("null", at: "09:00", info: #","info":null"#)
+        add(#"{"limit_id":"codex","primary":null,"secondary":null,"credits":null}"#, at: "09:00")
+        #expect(log.codexLimits == nil)
+        // A window that leaves something out isn't guessed at.
+        add(#"{"primary":{"used_percent":5.0,"window_minutes":null,"resets_at":10000}}"#, at: "09:00")
+        #expect(log.codexLimits == nil)
+        // Both windows, without `info` and before anything says whose file it is.
+        add(#"{"limit_id":"codex","primary":\#(window("23.5", 299, 10_000)),"secondary":\#(window("104.0", 10_080, 900_000))}"#, at: "10:00")
+        #expect(log.codexLimits?.session == .init(percent: 23.5, resetsAt: Date(timeIntervalSince1970: 10_000), name: "5 hours"))
+        #expect(log.codexLimits?.week == .init(percent: 100, resetsAt: Date(timeIntervalSince1970: 900_000), name: "Week"))
+        #expect(log.codexLimits?.current(at: Date(timeIntervalSince1970: 20_000))?.session == nil && log.codexLimits?.current(at: Date(timeIntervalSince1970: 20_000))?.week != nil)
+        #expect(log.codexLimits?.current(at: Date(timeIntervalSince1970: 1_000_000)) == nil)
+        // An older line read later, and one model's own limit.
+        add(#"{"primary":\#(window("2", 300, 10_000))}"#, at: "08:00")
+        add(#"{"limit_id":"codex_other","primary":\#(window("90", 300, 10_000))}"#, at: "11:00")
+        #expect(log.codexLimits?.session?.percent == 23.5)
+        // A plan with a week only, from a version that names no limit.
+        add(#"{"primary":\#(window("30", 10_080, 900_000)),"secondary":null}"#, at: "12:00", info: #","info":null"#)
+        #expect(log.codexLimits?.session?.name == "Week" && log.codexLimits?.session?.percent == 30 && log.codexLimits?.week == nil)
+        #expect([15, 60, 90, 1441, 4320].map { ClaudeUsage.name(minutes: $0) } == ["15 minutes", "1 hour", "90 minutes", "1 day", "3 days"])
+        #expect(log.total(since: .distantPast) == AgentTokens())
     }
 
     @Test func requestArrivesInPieces() {

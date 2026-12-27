@@ -1,3 +1,4 @@
+import AppKit
 import NotchModuleKit
 import Observation
 import Services
@@ -12,7 +13,7 @@ public final class CalendarModule: NotchModule {
         name: "Calendar",
         summary: "Your day at a glance, and a countdown before each meeting.",
         symbolName: "calendar",
-        surfaces: [.compact, .shelfWidget],
+        commands: [CommandDescriptor(id: "join", title: "Join next meeting", keywords: ["call", "video", "link"], symbolName: "video.fill")],
         permissions: [PermissionRequirement(.calendars, reason: "Show your events and count down to meetings.", isRequired: false)],
         services: [CalendarService.key.name],
         defaultPriority: .high,
@@ -29,6 +30,7 @@ public final class CalendarModule: NotchModule {
     @ObservationIgnored private var settings: SettingsObserver?
 
     public internal(set) var events: [AgendaEvent] = []
+    private(set) var calendars: [AgendaCalendar] = []
     public internal(set) var hasAccess = false
     public private(set) var wasDenied = false
     public var selectedDay = Calendar.current.startOfDay(for: Date())
@@ -66,6 +68,20 @@ public final class CalendarModule: NotchModule {
         }
     }
 
+    func setShown(_ isShown: Bool, _ calendar: AgendaCalendar) { service?.setShown(isShown, calendar.id) }
+
+    public func perform(command id: String) async {
+        guard id == "join" else { return }
+        guard hasAccess else { return requestAccess() }
+        if let url = Agenda.toJoin(events, now: Date())?.joinURL {
+            NSWorkspace.shared.open(url)
+        } else {
+            let text = "No meeting to join soon"
+            context?.publish(key: "join", content: ActivityContent(leading: .symbol("calendar"), trailing: .none, accessibilityLabel: text, headline: text),
+                             lifetime: .transient(seconds: 2.5), requestsPeek: true)
+        }
+    }
+
     func events(on day: Date) -> [AgendaEvent] {
         guard let end = Calendar.current.date(byAdding: .day, value: 1, to: day) else { return [] }
         return events.filter { $0.start < end && $0.end > day }
@@ -73,6 +89,7 @@ public final class CalendarModule: NotchModule {
 
     private func update(_ new: [AgendaEvent]) {
         events = new
+        calendars = service?.calendars ?? []
         hasAccess = service?.hasAccess ?? false
         wasDenied = service?.wasDenied ?? false
         refreshCountdown()
@@ -98,18 +115,17 @@ public final class CalendarModule: NotchModule {
         } else {
             context.withdraw(key: "next")
         }
-        let midnight = Calendar.current.startOfDay(for: now).addingTimeInterval(86_400 + 60)
+        let today = Calendar.current.startOfDay(for: now)
+        if selectedDay < today { selectedDay = today }
+        let midnight = Agenda.nextDay(after: now)
         let next = min(Agenda.nextCheck(events, now: now, lead: lead) ?? midnight, midnight)
         wake = Task { [weak self] in
             try? await Task.sleep(for: .seconds(next.timeIntervalSince(now) + 0.5))
             guard !Task.isCancelled, let self else { return }
-            if next == midnight { selectedDay = Calendar.current.startOfDay(for: Date()) }
             service?.reload()
             refreshCountdown()
         }
     }
-
-    public func shelfWidgetView() -> AnyView? { AnyView(CalendarView(module: self)) }
 }
 
 struct CalendarView: View {

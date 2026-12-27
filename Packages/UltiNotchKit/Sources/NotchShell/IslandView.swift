@@ -218,12 +218,18 @@ struct IslandView: View {
         content.page(model.pageID)
     }
 
+    /// Icons shrink when many features are on, so they never touch or slide under the camera.
+    private var tabIconSize: CGFloat {
+        let room = (CGFloat(model.layout.expandedWidth) - model.notch.rect.width) / 2 / model.scale - 10
+        return min(11, room / CGFloat(max(1, content.tabs.count)) * 0.75)
+    }
+
     /// Tabs left of the camera, status right of it. The gap in the middle is the notch.
     private var header: some View {
         HStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(content.tabs) { page in
-                    TabButton(page: page, isSelected: page.id == current?.id) { model.pageID = page.id }
+                    TabButton(page: page, size: tabIconSize, isSelected: page.id == current?.id) { model.pageID = page.id }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -271,6 +277,7 @@ extension AnyTransition {
 
 private struct TabButton: View {
     let page: ModulePage
+    let size: CGFloat
     let isSelected: Bool
     let action: () -> Void
     @State private var isHovering = false
@@ -278,10 +285,9 @@ private struct TabButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: page.symbol)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(.white.opacity(isSelected ? 1 : isHovering ? 0.8 : 0.45))
-                // Narrows when many features are on, so tabs never slide under the camera.
-                .frame(minWidth: 12, maxWidth: 25).frame(height: 20)
+                .frame(minWidth: 11, maxWidth: 25).frame(height: 20)
                 .background(Capsule().fill(.white.opacity(isSelected ? 0.16 : 0)))
                 .contentShape(Capsule())
         }

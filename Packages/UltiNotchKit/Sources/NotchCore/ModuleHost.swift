@@ -49,8 +49,6 @@ public final class ModuleContext {
         self.host = host
     }
 
-    public var moduleID: ModuleID { descriptor.id }
-
     /// Publish or update a live activity. Priority defaults to the module's class.
     public func publish(
         key: String,
@@ -99,9 +97,6 @@ public final class ModuleHost {
     }
 
     public let services: ServiceRegistry
-    public var policy: ArbitrationPolicy {
-        didSet { publishResolution() }
-    }
     /// Called whenever what the island should show changes.
     public var onResolutionChange: (@MainActor (ActivityResolution) -> Void)?
 
@@ -116,11 +111,9 @@ public final class ModuleHost {
 
     public init(
         services: ServiceRegistry? = nil,
-        policy: ArbitrationPolicy = ArbitrationPolicy(),
         now: @escaping @MainActor () -> Date = { Date() }
     ) {
         self.services = services ?? ServiceRegistry()
-        self.policy = policy
         self.now = now
     }
 
@@ -214,7 +207,7 @@ public final class ModuleHost {
     }
 
     private func publishResolution() {
-        let next = board.resolve(now: now(), policy: policy)
+        let next = board.resolve(now: now())
         guard next != resolution else { return }
         resolution = next
         onResolutionChange?(next)

@@ -66,6 +66,20 @@ struct SettingsView: View {
     }
 }
 
+/// Returns whether it's on now, which is up to macOS and the user.
+@MainActor
+func setOpensAtLogin(_ on: Bool) -> Bool {
+    let app = SMAppService.mainApp
+    // The switch going back by itself also gets here. Switching off then would cancel an approval the user still has to give.
+    guard on != (app.status == .enabled) else { return on }
+    do { try on ? app.register() : app.unregister() } catch {
+        // Waiting for the user's approval also counts as an error. The page for that says enough.
+        if app.status != .requiresApproval { NSAlert(error: error).runModal() }
+    }
+    if on, app.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+    return app.status == .enabled
+}
+
 private struct GeneralSettings: View {
     @Bindable var preferences: IslandPreferences
     let updater: Updater
@@ -77,10 +91,7 @@ private struct GeneralSettings: View {
         Form {
             Section {
                 Toggle(isOn: $launchesAtLogin) { Explained(title: "Open at login", detail: "Start UltiNotch when you sign in.") }
-                    .onChange(of: launchesAtLogin) { _, on in
-                        do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch {}
-                        launchesAtLogin = SMAppService.mainApp.status == .enabled
-                    }
+                    .onChange(of: launchesAtLogin) { _, on in launchesAtLogin = setOpensAtLogin(on) }
                 if updater.isAvailable {
                     Toggle(isOn: $checksForUpdates) { Explained(title: "Update automatically", detail: "Checks once a day and asks before installing.") }
                         .onAppear { checksForUpdates = updater.checksAutomatically }
@@ -102,7 +113,7 @@ private struct GeneralSettings: View {
                 }
                 LabeledContent {
                     Slider(value: $preferences.closeDelay, in: 0.1...3).frame(width: 160)
-                } label: { Explained(title: "Stay open", detail: "\(preferences.closeDelay.formatted(.number.precision(.fractionLength(1)))) seconds after the pointer leaves.") }
+                } label: { Explained(title: "Stay open", detail: "\(preferences.closeDelay.formatted(.number.precision(.fractionLength(1)))) seconds after the pointer leaves, unless you're typing.") }
                 Toggle(isOn: $preferences.swipes) { Explained(title: "Swipe gestures", detail: "Two fingers down to open, up to close, sideways to change tab.") }
                 Toggle(isOn: $preferences.haptics) { Explained(title: "Haptic feedback", detail: "A light tap on the trackpad when it opens.") }
             }
@@ -185,7 +196,7 @@ private struct TabSettings: View {
                 Text("Tabs, from left to right")
             } footer: {
                 Text("Switching one off here only takes its tab away. The feature keeps working, and opens from the command palette. Features switched on under Features show up here.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
             Section {
                 Picker(selection: $preferences.opensOnLastPage) {

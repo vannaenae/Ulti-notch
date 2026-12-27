@@ -101,10 +101,7 @@ private struct ConnectStep: View {
                 }
                 row("power", .gray, "Open at login", "So it's always there.") {
                     Toggle("Open at login", isOn: $launchesAtLogin)
-                        .onChange(of: launchesAtLogin) { _, on in
-                            do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch {}
-                            launchesAtLogin = SMAppService.mainApp.status == .enabled
-                        }
+                        .onChange(of: launchesAtLogin) { _, on in launchesAtLogin = setOpensAtLogin(on) }
                 }
             }
             .toggleStyle(.switch)

@@ -12,7 +12,6 @@ public final class ClipboardModule: NotchModule {
         name: "Clipboard History",
         summary: "Keeps your recent copies in memory. Passwords are never saved.",
         symbolName: "doc.on.clipboard",
-        surfaces: [.compact, .expanded],
         commands: [
             CommandDescriptor(id: "json", title: "Tidy JSON on the clipboard", keywords: ["format", "pretty", "copy"], symbolName: "curlybraces"),
             CommandDescriptor(id: "plain", title: "Make the clipboard plain text", keywords: ["paste", "formatting", "copy"], symbolName: "textformat"),
@@ -138,6 +137,8 @@ struct ClipboardCard: View {
     let module: ClipboardModule
     @State private var isHovering = false
     @State private var wasCopied = false
+    /// Kept, or the picture would be decoded again each time the pointer crosses the card.
+    @State private var image: NSImage?
 
     var body: some View {
         preview
@@ -169,16 +170,22 @@ struct ClipboardCard: View {
                 }
             }
             .help("Click to copy")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(item.text.map { String($0.prefix(100)) } ?? "Picture")
             .accessibilityAddTraits(.isButton)
+            .accessibilityAction { module.copy(item) }
+            .accessibilityAction(named: item.isPinned ? "Unpin" : "Pin") { module.togglePin(item) }
     }
 
     @ViewBuilder
     private var preview: some View {
         switch item.kind {
         case .image:
-            if let data = item.imageData, let image = NSImage(data: data) {
-                Image(nsImage: image).resizable().scaledToFill().frame(width: 104).clipped()
-            }
+            Color.clear
+                .overlay(alignment: .top) {
+                    if let image { Image(nsImage: image).resizable().scaledToFill().frame(width: 104) }
+                }
+                .onAppear { if image == nil { image = item.imageData.flatMap { NSImage(data: $0) } } }
         case .color:
             VStack(alignment: .leading, spacing: 0) {
                 Color(hex: item.text ?? "") ?? .clear

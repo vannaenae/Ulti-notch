@@ -125,3 +125,52 @@ public struct PillStyle: ButtonStyle {
             .contentShape(Capsule())
     }
 }
+
+/// Lies over a button and drags all these files out at once. SwiftUI can only drag several
+/// things from macOS 26.
+public struct FilesDragArea: NSViewRepresentable {
+    let files: [URL]
+
+    public init(files: [URL]) { self.files = files }
+
+    public func makeNSView(context: Context) -> FilesDragView { FilesDragView() }
+    public func updateNSView(_ view: FilesDragView, context: Context) { view.files = files }
+}
+
+public final class FilesDragView: NSView {
+    /// The notch checks this, so it doesn't offer to take its own files back.
+    public internal(set) static var isDragging = false
+    var files: [URL] = []
+
+    /// The notch never takes focus, so every click is a first click.
+    public override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    public override func mouseDown(with event: NSEvent) {}
+
+    public override func mouseDragged(with event: NSEvent) {
+        let pointer = convert(event.locationInWindow, from: nil)
+        let items = files.map { file in
+            let item = NSDraggingItem(pasteboardWriter: file as NSURL)
+            // Not each file's own icon: looking one up can take seconds, and macOS adds the count.
+            item.setDraggingFrame(CGRect(x: pointer.x - 20, y: pointer.y - 20, width: 40, height: 40), contents: NSImage(named: NSImage.multipleDocumentsName))
+            return item
+        }
+        guard !items.isEmpty else { return }
+        Self.isDragging = true
+        beginDraggingSession(with: items, event: event, source: FilesDragSource.shared)
+    }
+}
+
+/// Lives as long as the app, because the notch may close, and its views go, during the drag.
+@MainActor
+private final class FilesDragSource: NSObject, NSDraggingSource {
+    static let shared = FilesDragSource()
+
+    nonisolated func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        context == .outsideApplication ? [.copy, .generic] : []
+    }
+
+    nonisolated func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        MainActor.assumeIsolated { FilesDragView.isDragging = false }
+    }
+}

@@ -1,4 +1,4 @@
-# Scope, assumptions and open questions (v2 brief)
+# Scope and assumptions (v2 brief)
 
 ## The brief, restated
 
@@ -32,7 +32,7 @@ Phase 1 is the shell plus "the 80%":
 - Onboarding
 - Signing and Sparkle
 
-Feature-by-feature plan and proposed cuts: [`PHASE1_PLAN.md`](PHASE1_PLAN.md). **Needs your approval before any feature code.**
+Feature-by-feature plan and proposed cuts: [`PHASE1_PLAN.md`](PHASE1_PLAN.md).
 
 **Added by you:** a meeting helper that screen sharing can't see. Planned for Phase 2 alongside Meetings and Teleprompter. The technical limits are in [`RISKS.md`](RISKS.md) R9.
 
@@ -55,7 +55,7 @@ Feature-by-feature plan and proposed cuts: [`PHASE1_PLAN.md`](PHASE1_PLAN.md). *
 
 1. **The direct download is not sandboxed.** Its feature set (event taps, Apple Events, window snapping, terminal) rules out the sandbox. A second edition with fewer features goes to the App Store: [`APP_STORE.md`](APP_STORE.md).
 2. **Apple silicon first**, macOS 14.6 minimum, built with the Xcode 26 SDK.
-3. **Droppy behaviour comes from public listings, reviews and your brief.** I haven't used it on a device. Each "how Droppy does it" line is marked accordingly. Installing Droppy and checking those lines is a cheap step before approving the plan.
+3. **Droppy behaviour comes from public listings, reviews and your brief.** I haven't used it on a device. Each "how Droppy does it" line is marked accordingly. Installing Droppy and checking those lines is a cheap step.
 4. **No Droppy code, assets or wording is used.** It's a closed product, and its older open-source versions are not used either. Behaviour is studied, the code is original.
 5. **Native frameworks before dependencies.**
    - AVFoundation for video and audio transforms. FFmpeg only if a format gap appears.
@@ -63,9 +63,3 @@ Feature-by-feature plan and proposed cuts: [`PHASE1_PLAN.md`](PHASE1_PLAN.md). *
    - Carbon hotkeys for shortcuts, which need no permission.
 6. **No telemetry.** "Learn from use" (principle 6) is computed and stored on device only.
 7. **The agent can't run macOS.** Code is verified by CI (`swift test` on a macOS runner) and by you on hardware.
-
-## Open questions
-
-Only one remains, and it doesn't block building:
-
-**Apple Developer membership.** Until it exists, releases are ad-hoc signed previews. Users must click "Open Anyway" once, and must re-grant Accessibility after each update. Add the secrets listed in ARCHITECTURE §12 and the release workflow can switch to notarised builds.

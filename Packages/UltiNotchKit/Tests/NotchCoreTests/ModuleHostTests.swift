@@ -57,7 +57,6 @@ func descriptor(_ id: ModuleID, services: [String] = []) -> ModuleDescriptor {
         name: "Fake",
         summary: "Test module",
         symbolName: "star",
-        surfaces: [.compact, .expanded],
         services: services
     )
 }
@@ -210,7 +209,6 @@ struct ModuleDescriptorTests {
             name: "Calendar",
             summary: "Today and next meeting",
             symbolName: "calendar",
-            surfaces: [.expanded],
             permissions: [PermissionRequirement(.calendars, reason: "Show your events in the notch.")],
             enabledByDefault: true
         )
@@ -223,7 +221,6 @@ struct ModuleDescriptorTests {
             name: "Media",
             summary: "Now playing",
             symbolName: "music.note",
-            surfaces: [.compact, .expanded],
             permissions: [PermissionRequirement(.automation, target: "com.spotify.client", reason: "Control Spotify playback.", isRequired: false)],
             enabledByDefault: true
         )
@@ -236,7 +233,6 @@ struct ModuleDescriptorTests {
             name: "Weather",
             summary: "Current conditions",
             symbolName: "cloud.sun",
-            surfaces: [.compact],
             enabledByDefault: true,
             usesNetwork: true
         )
@@ -250,7 +246,6 @@ struct ModuleDescriptorTests {
             name: "Pomodoro",
             summary: "Focus timer",
             symbolName: "timer",
-            surfaces: [.shelfWidget],
             commands: [command, command]
         )
         #expect(d.validationIssues == [.duplicateCommandID])
@@ -262,11 +257,9 @@ struct ModuleDescriptorTests {
             name: "Media",
             summary: "Now playing",
             symbolName: "music.note",
-            surfaces: [.compact, .expanded, .settings, .shelfWidget],
             commands: [CommandDescriptor(id: "playPause", title: "Play or pause", keywords: ["music"], symbolName: "playpause")],
             permissions: [PermissionRequirement(.automation, target: "com.apple.Music", reason: "Control Music.", isRequired: false)],
-            services: ["nowPlaying"],
-            usesPrivateAPI: true
+            services: ["nowPlaying"]
         )
         let data = try JSONEncoder().encode(d)
         #expect(try JSONDecoder().decode(ModuleDescriptor.self, from: data) == d)

@@ -18,11 +18,11 @@ xcodegen generate
 open UltiNotch.xcodeproj
 ```
 
-**What works:** system-wide Now Playing with artwork and scrubbing, volume and brightness HUD, calendar with meeting countdown, synced lyrics, file tray with convert and compress, a page of Mac controls (keep awake, dark mode, mute, lock, capture, colour picker, your own shortcuts), clipboard history, command palette (⌥Space), timer, camera mirror, battery, window snapping (drag to the notch, or ⌃⌥← ⌃⌥→ ⌃⌥↩, full-screen windows included), Claude Code and Codex status with approvals, and Claude plan usage.
+**What works:** system-wide Now Playing with artwork and scrubbing, volume and brightness HUD, calendar with meeting countdown, Apple Reminders in plain words, a quick note (⌃⌥N), synced lyrics, file tray with convert and compress, a page of Mac controls (keep awake, dark mode, mute, lock, capture, colour picker, your own shortcuts), clipboard history, download progress, Granola meeting notes, headphones with their battery, mute in meetings, command palette (⌥Space), timer, camera mirror, battery, window snapping (drag to the notch, or ⌃⌥← ⌃⌥→ ⌃⌥↩, full-screen windows included), Claude Code and Codex status with approvals, and how much of your Claude and Codex plans is used.
 
 | Doc | What it covers |
 |---|---|
-| [`docs/SCOPE.md`](docs/SCOPE.md) | Scope, assumptions, open questions |
+| [`docs/SCOPE.md`](docs/SCOPE.md) | Scope and assumptions |
 | [`docs/PHASE1_PLAN.md`](docs/PHASE1_PLAN.md) | Phase 1 features: Droppy parity, simpler  |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Architecture, module protocol, folder structure |
 | [`docs/APP_STORE.md`](docs/APP_STORE.md) | The App Store edition and how to upload it |

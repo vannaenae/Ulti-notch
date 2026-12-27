@@ -74,6 +74,32 @@ struct FeatureLogicTests {
         #expect(Agenda.nextCheck([e], now: t0, lead: 300) == t0.addingTimeInterval(600))
     }
 
+    @Test func nextDayIsAheadWhenTheClocksChange() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/London"))
+        // 25 hours, 23 hours, and an ordinary day.
+        for (month, day) in [(10, 25), (3, 29), (6, 10)] {
+            let late = try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: 23, minute: 30)))
+            #expect(Agenda.nextDay(after: late, in: calendar) == late.addingTimeInterval(31 * 60))
+        }
+    }
+
+    @Test func joinsTheMeetingThatIsOnOrTheNextOne() {
+        let link = URL(string: "https://zoom.us/j/1")
+        func event(_ id: String, _ from: Double, _ to: Double, link: URL?) -> AgendaEvent {
+            AgendaEvent(id: id, title: id, start: t0.addingTimeInterval(from * 60), end: t0.addingTimeInterval(to * 60), joinURL: link)
+        }
+        let running = event("running", -5, 55, link: link)
+        let soon = event("soon", 20, 50, link: link)
+        #expect(Agenda.toJoin([event("no link", 1, 30, link: nil), soon, running], now: t0) == running)
+        #expect(Agenda.toJoin([soon], now: t0) == soon)
+        // Still on, though the next one is nearer.
+        #expect(Agenda.toJoin([running, soon], now: t0.addingTimeInterval(9 * 60)) == running)
+        // The next one is about to start.
+        #expect(Agenda.toJoin([running, soon], now: t0.addingTimeInterval(15 * 60)) == soon)
+        #expect(Agenda.toJoin([event("over", -60, -1, link: link), event("tomorrow", 1440, 1500, link: link)], now: t0) == nil)
+    }
+
     @Test func onlyMeetingAppsCountAsMeetings() {
         #expect(MeetingApps.contains("us.zoom.xos"))
         #expect(MeetingApps.contains("com.google.Chrome.helper"))
@@ -101,6 +127,35 @@ struct FeatureLogicTests {
         #expect(Agenda.joinURL(in: [nil, "Docs https://example.com/a then https://us02web.zoom.us/j/123?pwd=x."])?.host == "us02web.zoom.us")
         #expect(Agenda.joinURL(in: ["https://meet.google.com/abc-defg-hij"]) != nil)
         #expect(Agenda.joinURL(in: ["https://zoom.us.evil.com/j/1", "no link"]) == nil)
+    }
+
+    /// macOS reads dates from the real clock, so these do too.
+    @Test func remindersInPlainWords() throws {
+        let calendar = Calendar.current
+        let dentist = Reminders.parse("dentist fri 3pm")
+        let friday = try #require(dentist.due)
+        #expect(dentist.title == "dentist" && dentist.hasTime && friday > Date())
+        #expect(calendar.component(.weekday, from: friday) == 6 && calendar.component(.hour, from: friday) == 15)
+
+        let rent = Reminders.parse("pay rent tomorrow")
+        let tomorrow = try #require(rent.due)
+        #expect(rent.title == "pay rent" && !rent.hasTime && calendar.isDateInTomorrow(tomorrow))
+        #expect(tomorrow == calendar.startOfDay(for: tomorrow))
+
+        for words in ["buy milk", "call 555 1234"] {
+            #expect(Reminders.parse(words) == ReminderItem(title: words))
+        }
+    }
+
+    @Test func remindersOverdueThenTodayThenUndated() {
+        let day = Calendar.current.startOfDay(for: t0), now = day.addingTimeInterval(12 * 3600)
+        let undated = ReminderItem(id: "1", title: "Someday")
+        let today = ReminderItem(id: "2", title: "Today", due: day)
+        let soon = ReminderItem(id: "3", title: "At two", due: day.addingTimeInterval(14 * 3600), hasTime: true)
+        let missed = ReminderItem(id: "4", title: "At ten", due: day.addingTimeInterval(10 * 3600), hasTime: true)
+        let old = ReminderItem(id: "5", title: "Last week", due: day.addingTimeInterval(-7 * 86_400))
+        #expect(Reminders.sorted([undated, today, soon, missed, old], now: now).map(\.id) == ["5", "4", "2", "3", "1"])
+        #expect(old.isOverdue(at: now) && missed.isOverdue(at: now) && !today.isOverdue(at: now) && !soon.isOverdue(at: now) && !undated.isOverdue(at: now))
     }
 
     @Test func wingsFollowContent() {

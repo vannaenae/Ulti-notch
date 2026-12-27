@@ -2,16 +2,20 @@ import Foundation
 
 /// How much of a Claude plan is used. Claude Code says so when asked, and also hands it to its
 /// status line command, so this needs no password or token: https://code.claude.com/docs/en/statusline
+/// Codex's limits have the same shape and use it too.
 public struct ClaudeUsage: Codable, Equatable, Sendable {
     public struct Window: Codable, Equatable, Sendable {
         /// 0 to 100.
         public var percent: Double
         /// Nil when nothing has been used since the last reset.
         public var resetsAt: Date?
+        /// Its length in words. Nil for Claude, whose windows are always 5 hours and a week.
+        public var name: String?
 
-        public init(percent: Double, resetsAt: Date?) {
+        public init(percent: Double, resetsAt: Date?, name: String? = nil) {
             self.percent = percent
             self.resetsAt = resetsAt
+            self.name = name
         }
 
         /// Several sessions report, and an idle one repeats what it heard last. Usage only grows
@@ -44,6 +48,27 @@ public struct ClaudeUsage: Codable, Equatable, Sendable {
         }
         self.init(session: window("five_hour"), week: window("seven_day"), updatedAt: now)
         if session == nil, week == nil { return nil }
+    }
+
+    /// Codex's `rate_limits`. A window that doesn't say how long it is or when it starts over is
+    /// left out: https://github.com/openai/codex, codex-rs/protocol/src/protocol.rs
+    init?(codex limits: [String: Any], at date: Date) {
+        func window(_ key: String) -> Window? {
+            guard let limit = limits[key] as? [String: Any], let used = limit["used_percent"] as? Double,
+                  let minutes = limit["window_minutes"] as? Int, minutes > 0, let reset = limit["resets_at"] as? Double else { return nil }
+            return Window(percent: min(max(used, 0), 100), resetsAt: Date(timeIntervalSince1970: reset), name: Self.name(minutes: minutes))
+        }
+        self.init(session: window("primary"), week: window("secondary"), updatedAt: date)
+        if session == nil, week == nil { return nil }
+    }
+
+    static func name(minutes: Int) -> String {
+        // Codex can be a minute off, like 299 for 5 hours.
+        let hours = Int((Double(minutes) / 60).rounded())
+        guard hours > 0, abs(minutes - hours * 60) <= 3 else { return "\(minutes) minutes" }
+        if hours == 7 * 24 { return "Week" }
+        if hours % 24 == 0 { return hours == 24 ? "1 day" : "\(hours / 24) days" }
+        return hours == 1 ? "1 hour" : "\(hours) hours"
     }
 
     public func merged(with new: ClaudeUsage) -> ClaudeUsage {

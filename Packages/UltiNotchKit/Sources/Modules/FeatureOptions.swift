@@ -94,7 +94,7 @@ private struct SpotifyOptions: View {
         } header: {
             Text("Like songs on Spotify")
         } footer: {
-            Text(module.spotifyProblem ?? "You sign in on Spotify's own page. UltiNotch can only see and change your saved music.").font(.caption).foregroundStyle(.secondary)
+            Text(module.spotifyProblem ?? "You sign in on Spotify's own page. UltiNotch can only see and change your saved music.").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -112,6 +112,19 @@ private struct CalendarOptions: View {
                 LabeledContent {
                     Button("Allow…") { module.requestAccess() }
                 } label: { Explained(title: "Calendar access", detail: "UltiNotch can't see your events yet.") }
+            }
+        }
+        if let module, !module.calendars.isEmpty {
+            Section {
+                ForEach(module.calendars) { calendar in
+                    Toggle(isOn: Binding(get: { calendar.isShown }, set: { module.setShown($0, calendar) })) {
+                        Explained(title: calendar.name, detail: calendar.account)
+                    }
+                }
+            } header: {
+                Text("Calendars to show")
+            } footer: {
+                Text("Meetings you declined never show.").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -227,7 +240,7 @@ private struct AgentOptions: View {
         if let module { AgentConnections(module: module) }
         Section {
             Toggle(isOn: $names) { Explained(title: "Conversation names", detail: "Off shows the folder it works in. So does a conversation without a name.") }
-            Toggle(isOn: $limits) { Explained(title: "Claude plan limits", detail: "How much of your 5 hours and your week is used.") }
+            Toggle(isOn: $limits) { Explained(title: "Plan limits", detail: "How much of your Claude and Codex plans is used, and when that starts over.") }
             Toggle(isOn: $tokens) { Explained(title: "Tokens and cost", detail: "Today's tokens. Click them for each conversation's tokens and cost.") }
             if tokens {
                 Picker(selection: $days) {
@@ -241,7 +254,7 @@ private struct AgentOptions: View {
             Text("Show")
         } footer: {
             Text("Names and numbers come from the history Claude Code and Codex keep on this Mac. They stay here, and what was said is never kept. UltiNotch never sees your login.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -261,7 +274,7 @@ private struct AgentConnections: View {
                 }
             }
         } footer: {
-            if let notice = module.notice { Text(notice).font(.caption).foregroundStyle(.secondary) }
+            if let notice = module.notice { Text(notice).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
         }
         .onAppear { module.refreshTools() }
     }

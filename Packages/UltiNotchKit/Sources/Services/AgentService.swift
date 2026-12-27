@@ -160,7 +160,10 @@ public final class AgentService: ServiceLifecycle {
             let new = try AgentHooks.adding(tool, to: old, socket: socket.path)
             // The file as it was before the first time, in case anyone wants it back.
             let backup = file.appendingPathExtension("before-ulti-notch")
-            if let old, !AgentHooks.isInstalled(in: old) { try old.write(to: backup, options: .atomic) }
+            // Copied, so a private file stays private: it can hold API keys.
+            if let old, !AgentHooks.isInstalled(in: old), !FileManager.default.fileExists(atPath: backup.path) {
+                try FileManager.default.copyItem(at: file, to: backup)
+            }
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try new.write(to: file, options: .atomic)
         } else if let old {
