@@ -239,7 +239,10 @@ struct SnapshotTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let files = ["photo.jpg", "Contract.pdf", "Launch film.mp4"].map { folder.appendingPathComponent($0) }
-        for file in files { try Data([0]).write(to: file) }
+        for file in files {
+            try Data([0]).write(to: file)
+            #expect(await FileActions.icon(for: file) != nil)
+        }
         store.add(files)
         try await snapshot("6-tray", state: .expanded, page: ModulePage(id: ShelfModule.descriptor.id, title: "Tray", symbol: "tray.full", view: AnyView(ShelfView(module: shelf))))
     }
@@ -318,6 +321,7 @@ struct SnapshotTests {
         let module = DownloadsModule(defaults: try #require(UserDefaults(suiteName: "snap-\(UUID().uuidString)")))
         try await snapshot("O-downloads-empty", state: .expanded, page: page(module))
         for name in ["Contract.pdf", "holiday-photos.zip", "A very long name for a film that somebody sent over yesterday evening.mp4"] {
+            #expect(await FileActions.icon(named: name) != nil)
             module.show(.finished(name: name, file: URL(fileURLWithPath: "/d/\(name)")))
         }
         try await snapshot("O-downloads", state: .expanded, page: page(module))

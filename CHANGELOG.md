@@ -17,6 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Fixed
 - Full screen on a display without a notch: UltiNotch hid and pointing couldn't bring it back. Push the pointer against the middle of the top edge and it opens.
+- Dropping a kind of file for the first time could freeze the notch while macOS looked up its icon.
 
 ### Changed
 - Clipboard and file tray: scroll up and down, or turn a mouse wheel, to move along the cards. Swiping sideways still works.

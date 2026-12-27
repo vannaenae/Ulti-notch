@@ -151,7 +151,7 @@ struct DownloadsView: View {
         HStack(spacing: 4) {
             Button { module.open(item) } label: {
                 HStack(spacing: 8) {
-                    Image(nsImage: FileActions.icon(named: item.name)).resizable().frame(width: 18, height: 18)
+                    FileIcon(id: item.name) { [name = item.name] in await FileActions.icon(named: name) }.frame(width: 18, height: 18)
                     Text(item.name).font(.system(size: 12, weight: .medium)).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 4)
                     Text(Calendar.current.isDateInToday(item.date) ? item.date.formatted(date: .omitted, time: .shortened) : item.date.formatted(.dateTime.day().month(.abbreviated)))

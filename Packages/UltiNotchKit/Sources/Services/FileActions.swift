@@ -1,16 +1,24 @@
 import AppKit
 import NotchCore
 import Quartz
+import SwiftUI
 import UniformTypeIdentifiers
 
 /// Finder-style actions on a file. The only place modules reach AppKit file APIs.
 @MainActor
 public enum FileActions {
-    public static func icon(for url: URL) -> NSImage { NSWorkspace.shared.icon(forFile: url.path) }
+    /// Found and drawn away from the main thread: the first look at a new kind of file can take
+    /// seconds, and used to freeze the notch right after a drop.
+    public nonisolated static func icon(for url: URL) async -> Image? { draw(NSWorkspace.shared.icon(forFile: url.path)) }
 
     /// For a name alone: looking at the file itself could bring up a permission prompt.
-    public static func icon(named name: String) -> NSImage {
-        NSWorkspace.shared.icon(for: UTType(filenameExtension: (name as NSString).pathExtension) ?? .data)
+    public nonisolated static func icon(named name: String) async -> Image? {
+        draw(NSWorkspace.shared.icon(for: UTType(filenameExtension: (name as NSString).pathExtension) ?? .data))
+    }
+
+    private nonisolated static func draw(_ icon: NSImage) -> Image? {
+        var size = CGRect(x: 0, y: 0, width: 64, height: 64)
+        return icon.cgImage(forProposedRect: &size, context: nil, hints: nil).map { Image(decorative: $0, scale: 1) }
     }
 
     /// False when it's gone.
