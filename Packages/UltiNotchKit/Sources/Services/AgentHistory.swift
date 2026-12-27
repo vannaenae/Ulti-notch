@@ -9,6 +9,7 @@ public actor AgentHistory {
         public var today: AgentTokens?
         public var conversations: [AgentConversation]
         public var names: [String: String]
+        public var codexLimits: ClaudeUsage?
     }
 
     private let home: URL
@@ -44,7 +45,8 @@ public actor AgentHistory {
                 }
             }
         }
-        return Report(today: hasHistory ? log.total(of: tools, since: today) : nil, conversations: log.conversations(of: tools, since: start), names: log.names)
+        return Report(today: hasHistory ? log.total(of: tools, since: today) : nil, conversations: log.conversations(of: tools, since: start), names: log.names,
+                      codexLimits: tools.contains(.codex) ? log.codexLimits : nil)
     }
 
     public func hear(statusLine: Data) { log.add(statusLine: statusLine) }

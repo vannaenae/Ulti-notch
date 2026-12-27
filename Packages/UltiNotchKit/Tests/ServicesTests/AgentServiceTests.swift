@@ -63,8 +63,14 @@ struct AgentServiceTests {
         #expect(await run(ask, json("PermissionRequest")) == (AgentAnswer.allow.reply, 0))
         answer = .deny
         #expect(await run(ask, json("PermissionRequest")) == (AgentAnswer.deny.reply, 0))
+        // A question, answered with its second choice.
+        let question = #"{"session_id":"s","hook_event_name":"PermissionRequest","cwd":"/x/my-app","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which colour?","header":"Colour","options":[{"label":"Red","description":"Warm"},{"label":"It's blue 💙","description":"Cool"}],"multiSelect":false}]}}"#
+        let questions = try #require(AgentEvent(tool: .claude, app: nil, json: Data(question.utf8))?.questions)
+        answer = .choices(questions, [[1]])
+        #expect(await run(ask, question) == (answer.reply, 0))
+        #expect(answer.reply.contains(#""answers":{"Which colour?":"It's blue 💙"}"#))
         #expect(await run(stop, json("Stop", padding: 3_000_000)) == ("", 0))
-        #expect(heard.map(\.name) == ["PermissionRequest", "PermissionRequest", "Stop"])
+        #expect(heard.map(\.name) == ["PermissionRequest", "PermissionRequest", "PermissionRequest", "Stop"])
         #expect(heard.first?.app == "com.example.terminal" && heard.first?.detail == "ls")
         service.stop()
 
@@ -193,12 +199,14 @@ struct AgentServiceTests {
         let now = Date().ISO8601Format()
         try Data("""
         {"timestamp":"\(now)","type":"session_meta","payload":{"id":"t","cwd":"/x/site"}}
-        {"timestamp":"\(now)","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":3},"last_token_usage":{"input_tokens":2,"output_tokens":1}}}}
+        {"timestamp":"\(now)","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":3},"last_token_usage":{"input_tokens":2,"output_tokens":1}},"rate_limits":{"limit_id":"codex","primary":{"used_percent":12.0,"window_minutes":300,"resets_at":1798173000}}}}
 
         """.utf8).write(to: codex.appending(path: "rollout-1.jsonl"))
         let report = await history.report(today: start, since: start)
         #expect(report.today == AgentTokens(input: 32, output: 10) && report.conversations.map(\.name) == ["Landing page"] && report.names == ["t": "Landing page"])
-        #expect(await history.report(on: [.claude], today: start, since: start).conversations.isEmpty)
+        #expect(report.codexLimits?.session?.percent == 12)
+        let claudeOnly = await history.report(on: [.claude], today: start, since: start)
+        #expect(claudeOnly.conversations.isEmpty && claudeOnly.codexLimits == nil)
         // Used today, copied from one used long ago, and with a helper that finished long ago.
         let old = Date().addingTimeInterval(-90 * 86_400)
         func write(_ text: String, _ path: String, _ date: Date) throws {

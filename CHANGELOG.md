@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+- Claude Code's questions show their choices in the notch. Click one to answer, or tick several and send. To type your own answer, go to its window as before.
+- AI Coding shows how much of your Codex plan is used, beside Claude's. It comes from what Codex keeps on this Mac.
+
 ## [0.3.0-preview.10] - 2026-12-27
 
 ### Added
