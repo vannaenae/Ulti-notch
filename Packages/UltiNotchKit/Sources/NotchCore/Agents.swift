@@ -257,9 +257,10 @@ public struct AgentBoard: Equatable, Sendable {
         return released
     }
 
-    /// A tool that was killed never says goodbye.
+    /// A tool that was killed never says goodbye. One with an open question is still there:
+    /// its hook hangs up when it goes.
     public mutating func removeOld(now: Date = Date()) {
-        sessions.removeAll { now.timeIntervalSince($0.updatedAt) > 6 * 3600 }
+        sessions.removeAll { $0.requests.isEmpty && now.timeIntervalSince($0.updatedAt) > 6 * 3600 }
     }
 
     /// Answered here, or its hook went away.

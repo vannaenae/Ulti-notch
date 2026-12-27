@@ -113,6 +113,14 @@ struct DeveloperToolsTests {
         #expect(board.sessions.map(\.id) == ["new"])
         board.removeOld(now: Date(timeIntervalSince1970: 60_000))
         #expect(board.sessions.isEmpty)
+        // A question left open overnight can still be answered. Once its hook is gone, so is the session.
+        let request = UUID()
+        _ = board.handle(event("PermissionRequest", "Bash"), request: request, now: Date(timeIntervalSince1970: 60_000))
+        board.removeOld(now: Date(timeIntervalSince1970: 90_000))
+        #expect(board.sessions.count == 1)
+        board.close(request)
+        board.removeOld(now: Date(timeIntervalSince1970: 90_000))
+        #expect(board.sessions.isEmpty)
     }
 
     @Test func seenOnlyInItsOwnApp() {
