@@ -1,5 +1,5 @@
 // CI only. "window": shows a window whose body drags a file, and prints its frame when it
-// moves. It takes files from other apps too, and prints how many. "drag x1 y1 viaX viaY x2 y2 hold": drags
+// moves. "full [file]": the same in full screen. It takes files from other apps too, and prints how many. "drag x1 y1 viaX viaY x2 y2 hold": drags
 // the real mouse, by way of the notch. "move x y". "rclick x y". "key n": media key.
 // "press code modifiers": an ordinary key. "type text".
 // Mouse coordinates have their origin at the top-left of the main screen.
@@ -68,6 +68,7 @@ case "full": // a window in full screen
     let window = NSWindow(contentRect: CGRect(x: 100, y: 100, width: 600, height: 400), styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
     window.collectionBehavior = .fullScreenPrimary
     window.backgroundColor = .systemOrange
+    window.contentView = DragView().prepare()
     window.makeKeyAndOrderFront(nil)
     app.activate(ignoringOtherApps: true)
     Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { _ in window.toggleFullScreen(nil) }

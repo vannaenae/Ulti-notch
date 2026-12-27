@@ -66,5 +66,16 @@ run -onboarded YES; ./drag move $C 6; sleep 1.5
 [ -s ~/Downloads/"store-photo 2.jpg" ] && echo "PASS convert from the menu" || bad="$bad menu-convert"
 defaults read ~/Library/Containers/com.soulspce.UltiNotch/Data/Library/Preferences/com.soulspce.UltiNotch shelf.items
 stop
+echo "== drop a file in full screen, on a screen without a camera"
+cp files/store-photo.png files/fullscreen-photo.png
+run -onboarded YES; ./drag full "$PWD/files/fullscreen-photo.png" > full.log & full=$!; sleep 3; ready full.log; sleep 2; ./drag move $C 600; sleep 1
+hidden=$(./drag pixel $C 12)
+./drag drag $C 500 $C 24 $((C-163)) 85 4 & sleep 5.5; shot fullscreen-filedrag; wait $!; sleep 1.5; grep 'drag ended' full.log
+./drag move $C 600; sleep 3; again=$(./drag pixel $C 12); shot fullscreen-filedrag-after
+echo "top of the screen: before $hidden, after $again"
+defaults read ~/Library/Containers/com.soulspce.UltiNotch/Data/Library/Preferences/com.soulspce.UltiNotch shelf.items 2>/dev/null | grep -q fullscreen-photo.png && echo "PASS drop in full screen" || bad="$bad full-screen-drop"
+[ "${hidden%% *}" -gt 150 ] && [ "${again%% *}" -gt 150 ] && echo "PASS hidden before and after" || bad="$bad full-screen-drop-hides"
+kill $full; wait $full 2>/dev/null; sleep 2; stop
+
 log show --last 5m --style compact --predicate 'process == "kernel" AND eventMessage CONTAINS "Sandbox: UltiNotch"' 2>/dev/null | sed 's/.*Sandbox: //' | sort | uniq -c | sort -rn | head -30
 [ -z "$bad" ] || fail "FAIL:$bad"

@@ -138,11 +138,22 @@ grep -q '^1\.[1-4]' <<<"$size" && echo "PASS size slider" || bad="$bad size-slid
 defaults delete $ID island.size 2>/dev/null; stop
 
 echo "== full screen"
-run -onboarded YES -module.app.ultinotch.snap.enabled YES; ./drag full > full.log & full=$!; sleep 5; shot fullscreen; tail -1 full.log
+run -onboarded YES -module.app.ultinotch.snap.enabled YES; ./drag full > full.log & full=$!; sleep 3; ready full.log; sleep 2; shot fullscreen; tail -1 full.log
 grep -q ' full$' full.log || bad="$bad full-screen-setup"
 ./drag press 124 control-option; sleep 4; shot fullscreen-snapped; tail -1 full.log
 read -r _ X4 W4 state < <(tail -1 full.log)
 [ "$state" = window ] && [ $((X4 - C)) -le 2 ] && [ $((C - X4)) -le 2 ] && [ $((W4 - C)) -le 2 ] && echo "PASS snap out of full screen" || bad="$bad snap-full-screen"
+kill $full; wait $full 2>/dev/null; sleep 2; stop
+
+echo "== drop a file in full screen, on a screen without a camera"
+cp files/photo.png files/fullscreen-photo.png
+run -onboarded YES; ./drag full "$PWD/files/fullscreen-photo.png" > full.log & full=$!; sleep 3; ready full.log; sleep 2; ./drag move $C 600; sleep 1
+hidden=$(./drag pixel $C 12)
+./drag drag $C 500 $C 24 $((C-163)) 85 4 & sleep 5.5; shot fullscreen-filedrag; wait $!; sleep 1.5; grep 'drag ended' full.log
+./drag move $C 600; sleep 3; again=$(./drag pixel $C 12); shot fullscreen-filedrag-after
+echo "top of the screen: before $hidden, after $again"
+defaults read $ID shelf.items 2>/dev/null | grep -q fullscreen-photo.png && echo "PASS drop in full screen" || bad="$bad full-screen-drop"
+[ "${hidden%% *}" -gt 150 ] && [ "${again%% *}" -gt 150 ] && echo "PASS hidden before and after" || bad="$bad full-screen-drop-hides"
 kill $full; wait $full 2>/dev/null; sleep 2; stop
 
 echo "== a mouse wheel moves the clipboard's cards, both ways"
@@ -191,7 +202,7 @@ echo "== full screen: point at the notch, or click it"
 from_full_screen() { # <name> <move|click> <hidden|small> <settings...>
   local name=$1 how=$2 resting=$3 full rest out again before after; shift 3
   looks() { [ "${1%% *}" -gt 150 ] && echo hidden || echo small; } # the notch itself: orange window or black island
-  run -onboarded YES -demoNotch "${NOTCH:-YES}" "$@"; ./drag full > full.log & full=$!; sleep 5; ./drag move $C 600; sleep 1
+  run -onboarded YES -demoNotch "${NOTCH:-YES}" "$@"; ./drag full > full.log & full=$!; sleep 3; ready full.log; sleep 2; ./drag move $C 600; sleep 1
   before=$(looks "$(./drag pixel $C 12)"); rest=$(./drag pixel $((C-190)) 100); ./drag $how $C "${TOP:-12}"; sleep 1.5; shot "fullscreen-$name"; out=$(./drag pixel $((C-190)) 100)
   ./drag move $C 600; sleep 2.5; again=$(./drag pixel $((C-190)) 100); after=$(looks "$(./drag pixel $C 12)"); shot "fullscreen-$name-away"
   echo "beside the camera: at rest $rest ($before), $name $out, away $again ($after), expected $resting"
