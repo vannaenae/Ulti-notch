@@ -151,7 +151,8 @@ Each service is a protocol in `ServicesAPI`, exposes state as an `AsyncStream` o
 | `KeyboardBacklightService` | HUD | Private `CoreBrightness`. Hidden when the hardware has no backlight keys (R2). |
 | `MediaKeyService` | HUD | `CGEventTap` on system-defined events, which consumes the event to suppress the system HUD. Needs Accessibility. |
 | `PowerService` | Battery | IOKit `IOPSNotificationCreateRunLoopSource`. Event driven, no permission. |
-| `CalendarService` | Calendar | EventKit, with `requestFullAccessToEvents` and `requestFullAccessToReminders` (macOS 14+). `EKEventStoreChanged` drives updates. |
+| `CalendarService` | Calendar | EventKit, with `requestFullAccessToEvents` (macOS 14+). `EKEventStoreChanged` drives updates. |
+| `RemindersService` | Reminders | The same, with `requestFullAccessToReminders`. |
 | `FileShelfService` | Shelf | App-support storage. Copies or references, plus security-scoped bookmarks if we are ever sandboxed. |
 | `SharingService` | Shelf | `NSSharingService(named: .sendViaAirDrop)`, Quick Look `QLPreviewPanel`. |
 | `PermissionService` | all | Status and request per `PermissionKind`. Status changes are re-checked on app activation, because TCC has no change notifications. |
@@ -283,7 +284,8 @@ Phase 1 permission map:
 | HUD | Accessibility (event tap that consumes media keys) | Required |
 | Battery | none | — |
 | Shelf | none (Accessibility only if the global drag monitor ships) | Optional |
-| Calendar | Calendars, Reminders (full access) | Required |
+| Calendar | Calendars (full access) | Optional |
+| Reminders | Reminders (full access) | Optional |
 
 ---
 

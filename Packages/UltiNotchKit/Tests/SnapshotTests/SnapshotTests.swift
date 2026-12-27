@@ -158,7 +158,7 @@ struct SnapshotTests {
         let sizes = IslandPreferences.sizes
         let plain = DisplayGeometry(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), menuBarHeight: 24)
         try await snapshot("S-smallest", state: .expanded, size: sizes.lowerBound)
-        try await snapshot("S-smallest-all-tabs", state: .expanded, size: sizes.lowerBound, moreTabs: ["switch.2", "terminal.fill", "note.text", "arrow.down.circle.fill"])
+        try await snapshot("S-smallest-all-tabs", state: .expanded, size: sizes.lowerBound, moreTabs: ["switch.2", "terminal.fill", "note.text", "arrow.down.circle.fill", "square.and.pencil"])
         try await snapshot("S-biggest", state: .expanded, size: sizes.upperBound)
         try await snapshot("S-biggest-panel", state: .panel, size: sizes.upperBound)
         try await snapshot("S-biggest-no-notch", state: .expanded, on: plain, size: sizes.upperBound)
@@ -343,6 +343,30 @@ struct SnapshotTests {
         try await snapshot("O-downloads", state: .expanded, page: page(module))
         module.show(.running(count: 2, fraction: 0.4))
         try await snapshot("O-downloads-running", state: .expanded, page: page(module))
+    }
+
+    @Test func notesAndReminders() async throws {
+        let page = { (note: NoteModule?, reminders: RemindersModule?) in
+            ModulePage(id: TimerModule.descriptor.id, title: "Notes & Reminders", symbol: "square.and.pencil", view: AnyView(NotesView(note: note, reminders: reminders)))
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("note-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let note = NoteModule(file: folder.appendingPathComponent("note.txt")), reminders = RemindersModule()
+        try await snapshot("P-notes-no-access", state: .expanded, page: page(note, reminders))
+        reminders.hasAccess = true
+        try await snapshot("P-notes-empty", state: .expanded, page: page(note, reminders))
+        note.text = "Ideas for the talk\n- open with the demo\n- one slide on prices\n- leave ten minutes for questions"
+        let day = Calendar.current.startOfDay(for: Date())
+        reminders.items = [
+            ReminderItem(id: "1", title: "Pay the electricity bill", due: day.addingTimeInterval(-36 * 3600)),
+            ReminderItem(id: "2", title: "Send the slides", due: day.addingTimeInterval(23.9 * 3600), hasTime: true),
+            ReminderItem(id: "3", title: "Call the dentist about moving the appointment", due: day),
+            ReminderItem(id: "4", title: "Buy milk"),
+        ]
+        reminders.toggle(reminders.items[2])
+        try await snapshot("P-notes", state: .expanded, page: page(note, reminders))
+        try await snapshot("P-notes-only", state: .expanded, page: page(note, nil))
+        try await snapshot("P-reminders-only", state: .expanded, page: page(nil, reminders))
     }
 
     @Test func tabsFollowTheUsersOrder() throws {

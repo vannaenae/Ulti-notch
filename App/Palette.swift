@@ -72,6 +72,7 @@ extension AppModel {
         case .clipboard:
             (host.instance(of: ClipboardModule.descriptor.id) as? ClipboardModule)?.startsInSearch = true
             displays?.toggle(page: ClipboardModule.descriptor.id)
+        case .note: Task { await run("open", of: NoteModule.descriptor.id) }
         case .mute: Task { await run("mute", of: MicModule.descriptor.id) }
         case .snapLeft: Task { await run("left", of: WindowSnapModule.descriptor.id) }
         case .snapRight: Task { await run("right", of: WindowSnapModule.descriptor.id) }
@@ -84,6 +85,7 @@ extension AppModel {
         switch action {
         case .palette: true
         case .clipboard: enabled.contains(ClipboardModule.descriptor.id)
+        case .note: enabled.contains(NoteModule.descriptor.id)
         case .mute: enabled.contains(MicModule.descriptor.id)
         case .snapLeft, .snapRight, .snapFull: isOn(WindowSnapModule.descriptor.id)
         }

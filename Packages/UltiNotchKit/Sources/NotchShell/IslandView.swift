@@ -281,7 +281,7 @@ private struct TabButton: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white.opacity(isSelected ? 1 : isHovering ? 0.8 : 0.45))
                 // Narrows when many features are on, so tabs never slide under the camera.
-                .frame(minWidth: 12, maxWidth: 25).frame(height: 20)
+                .frame(minWidth: 11, maxWidth: 25).frame(height: 20)
                 .background(Capsule().fill(.white.opacity(isSelected ? 0.16 : 0)))
                 .contentShape(Capsule())
         }

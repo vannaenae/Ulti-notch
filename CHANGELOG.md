@@ -11,6 +11,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Command palette: the timer commands use the lengths you set in Settings, and there's one for each timer button.
 - Claude Code's questions show their choices in the notch. Click one to answer, or tick several and send. To type your own answer, go to its window as before.
 - AI Coding shows how much of your Codex plan is used, beside Claude's. It comes from what Codex keeps on this Mac.
+- Reminders: see what's due in Apple Reminders, tick it off, and add one in plain words, like "call dentist fri 3pm". It shares a new tab with the note.
+- Quick note: one note that's always there, saved as you type. ⌃⌥N opens it ready to type.
+
+### Changed
+- The notch stays open while you're typing in it, wherever the pointer goes. Escape, or a click elsewhere, closes it.
 
 ## [0.3.0-preview.10] - 2026-12-27
 

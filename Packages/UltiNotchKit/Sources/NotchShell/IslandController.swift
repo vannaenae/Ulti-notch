@@ -61,6 +61,8 @@ final class IslandController {
     private var menuObservers: [any NSObjectProtocol] = []
     /// A right-click menu reaches below the island, which must stay put while it's used.
     private var isMenuOpen = false
+    /// The keyboard is in a text field or the note. Both type through an NSTextView.
+    private var isTyping: Bool { panel.isKeyWindow && panel.firstResponder is NSTextView }
     private var isPaletteOpen: Bool { model.overlay == .palette && machine.state.isOpen }
     /// The island came out over a full-screen app for the palette and should hide again after.
     private let onClosed: () -> Void
@@ -220,7 +222,8 @@ final class IslandController {
             case .startTimer(let timer, let seconds):
                 timers[timer]?.cancel()
                 timers[timer] = Task { [weak self] in
-                    try? await Task.sleep(for: .seconds(seconds))
+                    // Somebody typing moves the pointer out of the way. Escape, or a click elsewhere, still closes it.
+                    repeat { try? await Task.sleep(for: .seconds(seconds)) } while !Task.isCancelled && timer == .collapseGrace && self?.isTyping == true
                     guard !Task.isCancelled else { return }
                     self?.send(.timerFired(timer))
                 }
@@ -306,8 +309,10 @@ final class IslandController {
                 guard let self else { return false }
                 if type != .keyDown { self.pointerMoved() }
                 if isScroll, self.isInside { self.scrolled(dx: dx, dy: dy, began: began) }
+                // A text view would answer Escape too, with a list of words to finish with.
+                let endsTyping = isEscape && self.isTyping
                 if isEscape { self.send(.escapePressed) }
-                return isVertical && self.slideCards(by: points)
+                return endsTyping || isVertical && self.slideCards(by: points)
             }
             return wasUsed ? nil : event
         }
