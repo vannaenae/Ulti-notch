@@ -40,6 +40,7 @@ public final class AgentsModule: NotchModule {
     @ObservationIgnored private var asking: Task<Void, Never>?
     @ObservationIgnored private var askedAt = Date.distantPast
     @ObservationIgnored private var reportedAt = Date.distantPast
+    @ObservationIgnored private var savedAt = Date.distantPast
     /// How many screens show the page right now.
     @ObservationIgnored private var viewers = 0
     @ObservationIgnored private var warnings = LimitWarnings()
@@ -178,7 +179,11 @@ public final class AgentsModule: NotchModule {
     }
 
     private func save(_ new: ClaudeUsage?) {
+        // A busy session repeats the same numbers all day, and each write wakes everything that follows the settings.
+        let isNews = usage?.session != new?.session || usage?.week != new?.week || Date().timeIntervalSince(savedAt) > 60
         usage = new
+        guard isNews else { return }
+        savedAt = Date()
         UserDefaults.standard.set(new.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.usageKey)
         warnAboutLimits()
     }
@@ -311,6 +316,7 @@ public final class AgentsModule: NotchModule {
 
     func refreshTools() {
         guard let service else { return }
+        board.removeOld()
         tools = AgentTool.allCases.filter(service.isInstalled).reduce(into: [:]) { $0[$1] = service.isConnected($1) }
         if let off = AgentTool.allCases.first(where: { tools[$0] == true && service.isSwitchedOff($0) }) {
             notice = "Hooks are off in ~/\(off.settingsPath) (disableAllHooks)"

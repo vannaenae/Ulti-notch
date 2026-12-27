@@ -108,6 +108,19 @@ struct DeveloperToolsTests {
         #expect(board.sessions[0].status == .idle)
         _ = board.handle(event("UserPromptSubmit", session: "new"), now: Date(timeIntervalSince1970: 30_000))
         #expect(board.sessions.map(\.id) == ["new"])
+        // Opening the page looks too, without waiting for a tool to say something.
+        board.removeOld(now: Date(timeIntervalSince1970: 30_060))
+        #expect(board.sessions.map(\.id) == ["new"])
+        board.removeOld(now: Date(timeIntervalSince1970: 60_000))
+        #expect(board.sessions.isEmpty)
+        // A question left open overnight can still be answered. Once its hook is gone, so is the session.
+        let request = UUID()
+        _ = board.handle(event("PermissionRequest", "Bash"), request: request, now: Date(timeIntervalSince1970: 60_000))
+        board.removeOld(now: Date(timeIntervalSince1970: 90_000))
+        #expect(board.sessions.count == 1)
+        board.close(request)
+        board.removeOld(now: Date(timeIntervalSince1970: 90_000))
+        #expect(board.sessions.isEmpty)
     }
 
     @Test func seenOnlyInItsOwnApp() {

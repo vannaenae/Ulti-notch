@@ -26,6 +26,14 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] System sleep and wake (lid close/open) ×10
 - [ ] Display sleep only (hot corner) and wake
 - [ ] Wake with a different display set attached than at sleep
+- [ ] Open the Mirror page with its shortcut and lock with Ctrl-Cmd-Q: the camera light goes off. The same with Controls > Lock, when the display sleeps, and when switching user
+- [ ] Copy something and let the display sleep at once: it's in the clipboard history after waking, and later copies arrive too
+
+## Two displays
+- [ ] One display above the other: resting the pointer, or dragging a file or window, at the bottom of the upper one doesn't open the lower notch. Pushing the pointer into the lower notch still does
+- [ ] ⌥Space with the pointer on one display, move it to the other, ⌥Space again: the palette closes. Open it again and choose Calendar with the pointer elsewhere: it opens on the palette's display
+- [ ] "Displays have separate Spaces" off, Dock on the main display: maximise a window on the other display and switch apps. The notch stays. Real full screen still hides it
+- [ ] While the notch is hidden for full screen, drag a window to the top centre: no blue preview, and the window stays as it was
 
 ## Interaction
 - [ ] Hover expands after the delay; brushing past the notch does not
@@ -94,6 +102,10 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Drag the position bar; the player follows
 - [ ] Pause: the island closes after about 8 seconds
 - [ ] Quit UltiNotch: no `perl` helper left in Activity Monitor
+- [ ] After more than a minute, end the `perl` helper in Activity Monitor: a new one starts, and a YouTube video still shows
+- [ ] Force quit Spotify while it plays: it leaves the notch
+- [ ] The moving bars still look smooth, on a 60 Hz display and on a ProMotion one
+- [ ] Lyrics on, Wi-Fi off, start a song: "Couldn't reach the lyrics site". Wi-Fi on, open the notch again: the words appear
 
 ## Volume & Brightness
 - [ ] Switch on, allow Accessibility: starts working without a relaunch
@@ -104,6 +116,7 @@ Run before every release, and after any change to the shell. Record the Mac mode
 ## Calendar, Timer, Mirror
 - [ ] "Show my events" asks once; events appear without a relaunch
 - [ ] An event with a Zoom/Meet/Teams link shows Join, and counts down in the last 10 minutes
+- [ ] In the last 10 minutes before a meeting, press a volume key with Volume & Brightness on: the meeting's name isn't shown a second time
 - [ ] Decline a meeting: it leaves the notch, and there's no countdown
 - [ ] Settings → Calendar: switch a calendar off and its events go at once; still off after a relaunch
 - [ ] ⌥Space, "Join next meeting": opens the link. With no meeting link in the next 12 hours it says so; without calendar access it asks
@@ -136,6 +149,8 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Convert a HEIC photo to JPG: right way up, original untouched
 - [ ] Lyrics button: lines follow the song, and scrubbing keeps them in step
 - [ ] Lock screen player on: lock the Mac while music plays, card appears, buttons work, card goes on unlock
+- [ ] While locked: end the music (card goes), start it from headphones or a phone (card appears), switch lyrics on and off (nothing cut off), connect or disconnect a display (card is centred). After the display sleeps and wakes, the card is there again
+- [ ] Lock with nothing playing: the password field and buttons work as usual
 
 ## Headphones, downloads, microphone
 - [ ] Connect AirPods: name appears within a second or so, then the battery. No Bluetooth permission prompt.
@@ -143,6 +158,7 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Join a Zoom or Meet call: microphone appears after a few seconds. Open the notch, mute: the other side can't hear you. Unmute works.
 - [ ] Mute, then leave the call: microphone works again. Same when quitting UltiNotch while muted.
 - [ ] Mute with AirPods as the microphone, then switch to the built-in one.
+- [ ] Mute a USB microphone that has no mute switch, unplug it, plug it back in: its input volume in System Settings is what it was
 
 ## Granola Notes
 - [ ] Turn it on in Settings, open its page, Sign in: Granola's page opens in the browser, then the notch shows your meetings

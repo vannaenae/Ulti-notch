@@ -56,7 +56,7 @@ final class IslandController {
     private var isFileDragNear = false
     private var lastPage: ModuleID?
     private var isDropTargeted = false
-    private var announced: LiveActivity?
+    private var announcements = Announcements()
     private var sizePreview: Task<Void, Never>?
     private var menuObservers: [any NSObjectProtocol] = []
     /// A right-click menu reaches below the island, which must stay put while it's used.
@@ -133,13 +133,11 @@ final class IslandController {
     func resolutionChanged() {
         let primary = content.resolution.primary
         send(.activityAvailabilityChanged(primary != nil))
-        if let primary, primary.requestsPeek, primary.content.headline != nil,
-           primary.id != announced?.id || primary.content.headline != announced?.content.headline {
+        if let primary, announcements.isNew(primary), primary.requestsPeek, primary.content.headline != nil {
             // Something waiting for an answer shows even if the user wants no other names.
             machine.behavior.attentionDuration = preferences.announcementTime > 0 || primary.priority < .critical ? preferences.announcementTime : 2.5
             send(.activityRequestedAttention)
         }
-        announced = primary
     }
 
     /// Beside a camera there's a black strip to stay in, so the island shrinks into it.
@@ -175,7 +173,11 @@ final class IslandController {
         if let page { model.pageID = page }
     }
 
+    func collapse() { send(.escapePressed) }
+
     // MARK: Keyboard
+
+    var hasKeyboard: Bool { panel.isKeyWindow }
 
     /// Opens a page ready for typing. The same shortcut again closes it.
     func toggle(page: ModuleID) {
@@ -328,6 +330,13 @@ final class IslandController {
         }
     }
 
+    /// Areas reach past the top edge so slamming the pointer into it counts. With a display above,
+    /// that strip is part of the other one. The edge itself belongs to this one.
+    private func isPointer(in area: CGRect) -> Bool {
+        let mouse = NSEvent.mouseLocation
+        return area.contains(mouse) && NSMouseInRect(mouse, model.display.frame, false)
+    }
+
     /// Without a camera only the very edge of the screen counts: the rest is the film.
     private var isOnCamera: Bool {
         var notch = model.notch.rect
@@ -336,7 +345,7 @@ final class IslandController {
             notch.size.height = 2
         }
         notch.size.height += 10
-        return notch.contains(NSEvent.mouseLocation)
+        return isPointer(in: notch)
     }
 
     /// Hidden for a full-screen app, but the camera, or the top edge, is still there to point at or click.
@@ -366,10 +375,9 @@ final class IslandController {
         guard !isMenuOpen else { return }
         // Clicks belong to the app underneath.
         if machine.isSuppressed { return pointerMovedWhileHidden() }
-        // Reaches past the top edge so slamming the pointer into the notch counts.
         var area = model.islandFrame(for: content).insetBy(dx: -4, dy: -4)
         area.size.height += 10
-        let inside = area.contains(NSEvent.mouseLocation)
+        let inside = isPointer(in: area)
         if panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
         guard inside != isInside else { return }
         isInside = inside
@@ -379,7 +387,7 @@ final class IslandController {
     /// Opens the tray as a dragged file nears the notch, before it's over our window.
     private func fileDragMoved() {
         guard content.onFileDrop != nil, !machine.isSuppressed, !FilesDragView.isDragging else { return }
-        let near = model.islandFrame(for: content).insetBy(dx: -90, dy: -70).contains(NSEvent.mouseLocation)
+        let near = isPointer(in: model.islandFrame(for: content).insetBy(dx: -90, dy: -70))
         guard near != isFileDragNear else { return }
         // Last, because it asks another process and this runs for every drag anywhere.
         let pasteboard = NSPasteboard(name: .drag)
@@ -402,10 +410,11 @@ final class IslandController {
     /// Offers window layouts while a window is held under the notch.
     private func windowDragMoved() {
         // Asked from the start of the drag, not only near the notch: see `WindowDragDetector`.
-        guard let isDraggingWindow = content.isDraggingWindow, isSnapping || isDraggingWindow(), !isFileDragNear else { return }
+        // While hidden there are no layouts to see, so none are offered.
+        guard let isDraggingWindow = content.isDraggingWindow, isSnapping || isDraggingWindow() && !machine.isSuppressed, !isFileDragNear else { return }
         let mouse = NSEvent.mouseLocation
         let frame = model.islandFrame(for: content)
-        let near = frame.insetBy(dx: isSnapping ? -40 : -90, dy: isSnapping ? -40 : -70).contains(mouse)
+        let near = isPointer(in: frame.insetBy(dx: isSnapping ? -40 : -90, dy: isSnapping ? -40 : -70))
         guard near else {
             if isSnapping { endSnapping() }
             return

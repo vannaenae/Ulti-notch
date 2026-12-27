@@ -18,12 +18,17 @@ public final class DisplayManager {
         self.preferences = preferences
         let rebuild: @Sendable (Notification) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.rebuild() } }
         let recheck: @Sendable (Notification) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.scheduleSuppressionCheck() } }
+        // Nobody can see it then, and an open page would keep the camera and its other work going.
+        let collapse: @Sendable (Notification) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.collapse() } }
         let workspace = NSWorkspace.shared.notificationCenter
         observers = [
             NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: rebuild),
             workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: rebuild),
             workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main, using: recheck),
             workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main, using: recheck),
+            workspace.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main, using: collapse),
+            workspace.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main, using: collapse),
+            DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main, using: collapse),
         ]
         self.rebuild()
     }
@@ -40,8 +45,12 @@ public final class DisplayManager {
     public func toggle(page: ModuleID) { islandAtPointer?.toggle(page: page) }
     public func togglePalette() { islandAtPointer?.togglePalette() }
 
+    private func collapse() { islands.values.forEach { $0.collapse() } }
+
     /// Where the user is working, or any island if that screen has none.
     private var islandAtPointer: IslandController? {
+        // Typing in one, wherever the pointer went: a second shortcut is for that one.
+        if let typing = islands.values.first(where: { $0.hasKeyboard }) { return typing }
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
         return screen.flatMap { islands[$0.displayID] } ?? islands.values.first
     }
@@ -94,9 +103,12 @@ public final class DisplayManager {
         }
         for screen in NSScreen.screens {
             let id = screen.displayID
-            // Window sizes catch apps that fill the screen without a Space of their own.
+            // Window sizes catch apps that fill the screen without a Space of their own. When displays share
+            // Spaces only the main one has a menu bar, so on the others a maximised window looks the same.
+            // The App Store edition has nothing else to go by.
+            let hasMenuBar = NSScreen.screensHaveSeparateSpaces || id == NSScreen.screens.first?.displayID
             islands[id]?.setFullScreen(spaces.contains(id)
-                || isFullScreen(windows: windows, screen: CGDisplayBounds(id), topInset: screen.safeAreaInsets.top))
+                || (hasMenuBar || Edition.isAppStore) && isFullScreen(windows: windows, screen: CGDisplayBounds(id), topInset: screen.safeAreaInsets.top))
         }
     }
 }

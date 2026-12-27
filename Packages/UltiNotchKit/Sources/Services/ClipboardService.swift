@@ -30,6 +30,7 @@ public final class ClipboardService: ServiceLifecycle {
     public private(set) var items: [Item] = []
     public let changes = Broadcast<[Item]>()
     private var timer: Timer?
+    private var screens: ScreenSleep?
     private var lastChangeCount = 0
     private var beforeLastClear: [Item]?
     /// How many unpinned copies to keep. A lower number applies at the next copy.
@@ -46,19 +47,31 @@ public final class ClipboardService: ServiceLifecycle {
 
     public func start() {
         lastChangeCount = NSPasteboard.general.changeCount
+        setPolling(true)
+        // Nobody copies with the screens off, and the Mac can stay awake like that all night.
+        screens = ScreenSleep { [weak self] isAsleep in self?.setPolling(!isAsleep) }
+    }
+
+    private func setPolling(_ on: Bool) {
+        timer?.invalidate()
+        timer = nil
+        guard on else { return }
+        // Something may have been copied just before the screens went off.
+        poll()
         // ponytail: macOS has no clipboard-change notification; checking a counter twice a
         // second is the standard approach and costs effectively nothing.
-        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+        let next = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
         }
-        timer.tolerance = 0.25
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        next.tolerance = 0.25
+        RunLoop.main.add(next, forMode: .common)
+        timer = next
     }
 
     public func stop() {
-        timer?.invalidate()
-        timer = nil
+        screens?.stop()
+        screens = nil
+        setPolling(false)
         items = []
         beforeLastClear = nil
     }
