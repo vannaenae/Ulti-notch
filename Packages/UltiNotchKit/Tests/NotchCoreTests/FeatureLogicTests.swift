@@ -74,7 +74,7 @@ struct FeatureLogicTests {
         #expect(Agenda.nextCheck([e], now: t0, lead: 300) == t0.addingTimeInterval(600))
     }
 
-    @Test func joinsTheMeetingNearestToNow() {
+    @Test func joinsTheMeetingThatIsOnOrTheNextOne() {
         let link = URL(string: "https://zoom.us/j/1")
         func event(_ id: String, _ from: Double, _ to: Double, link: URL?) -> AgendaEvent {
             AgendaEvent(id: id, title: id, start: t0.addingTimeInterval(from * 60), end: t0.addingTimeInterval(to * 60), joinURL: link)
@@ -82,7 +82,10 @@ struct FeatureLogicTests {
         let running = event("running", -5, 55, link: link)
         let soon = event("soon", 20, 50, link: link)
         #expect(Agenda.toJoin([event("no link", 1, 30, link: nil), soon, running], now: t0) == running)
-        // Near the end of one, the next is what's meant.
+        #expect(Agenda.toJoin([soon], now: t0) == soon)
+        // Still on, though the next one is nearer.
+        #expect(Agenda.toJoin([running, soon], now: t0.addingTimeInterval(9 * 60)) == running)
+        // The next one is about to start.
         #expect(Agenda.toJoin([running, soon], now: t0.addingTimeInterval(15 * 60)) == soon)
         #expect(Agenda.toJoin([event("over", -60, -1, link: link), event("tomorrow", 1440, 1500, link: link)], now: t0) == nil)
     }

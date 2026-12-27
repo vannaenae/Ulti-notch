@@ -77,7 +77,7 @@ public final class CalendarModule: NotchModule {
         if let url = Agenda.toJoin(events, now: Date())?.joinURL {
             NSWorkspace.shared.open(url)
         } else {
-            let text = "No meeting to join today"
+            let text = "No meeting to join soon"
             context?.publish(key: "join", content: ActivityContent(leading: .symbol("calendar"), trailing: .none, accessibilityLabel: text, headline: text),
                              lifetime: .transient(seconds: 2.5), requestsPeek: true)
         }

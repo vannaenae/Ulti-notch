@@ -169,7 +169,7 @@ struct ShelfView: View {
     private var footer: some View {
             HStack(spacing: 8) {
                 Text(module.status ?? "\(module.items.count) \(module.items.count == 1 ? "file" : "files")")
-                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).lineLimit(2)
                 Spacer()
                 if module.canUndo { Button("Undo") { module.undo() }.buttonStyle(PillStyle()) }
                 if module.items.count > 1 {

@@ -106,7 +106,7 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] An event with a Zoom/Meet/Teams link shows Join, and counts down in the last 10 minutes
 - [ ] Decline a meeting: it leaves the notch, and there's no countdown
 - [ ] Settings → Calendar: switch a calendar off and its events go at once; still off after a relaunch
-- [ ] ⌥Space, "Join next meeting": opens the link. With no meeting today it says so; without calendar access it asks
+- [ ] ⌥Space, "Join next meeting": opens the link. With no meeting link in the next 12 hours it says so; without calendar access it asks
 - [ ] Change the Focus length in Settings: ⌥Space, "focus" shows and starts that length
 - [ ] Timer pauses, resumes, cancels, and chimes at the end
 - [ ] Mirror: the camera light is on only while the page is open

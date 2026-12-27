@@ -52,11 +52,11 @@ public enum Agenda {
             .min()
     }
 
-    /// The meeting to join now: of those with a link, the one that starts, or started, nearest to now.
-    /// Tomorrow's doesn't count.
+    /// The meeting to join now, of those with a link in the next 12 hours: the one that's on,
+    /// unless the next starts within ten minutes. With neither, the next one.
     public static func toJoin(_ events: [AgendaEvent], now: Date) -> AgendaEvent? {
-        events.filter { $0.joinURL != nil && !$0.isAllDay && $0.end > now && $0.start.timeIntervalSince(now) < 12 * 3600 }
-            .min { abs($0.start.timeIntervalSince(now)) < abs($1.start.timeIntervalSince(now)) }
+        let ahead = events.filter { $0.joinURL != nil && !$0.isAllDay && $0.end > now && $0.start.timeIntervalSince(now) < 12 * 3600 }
+        return ahead.filter { $0.start.timeIntervalSince(now) < 600 }.max { $0.start < $1.start } ?? ahead.min { $0.start < $1.start }
     }
 
     /// First Zoom, Meet, Teams or Webex link in an event's fields.
