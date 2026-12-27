@@ -223,7 +223,7 @@ struct IslandView: View {
     /// Icons shrink when many features are on, so they never touch or slide under the camera.
     private var tabIconSize: CGFloat {
         let room = (CGFloat(model.layout.expandedWidth) - model.notch.rect.width) / 2 / model.scale - 10
-        return min(11, room / CGFloat(max(1, content.tabs.count)) * 0.75)
+        return min(14, room / CGFloat(max(1, content.tabs.count)) * 0.75)
     }
 
     /// Tabs left of the camera, status right of it. The gap in the middle is the notch.
@@ -238,7 +238,7 @@ struct IslandView: View {
             Color.clear.frame(width: model.notch.rect.width / model.scale)
             HStack(spacing: 2) {
                 if let status = content.status { status }
-                IslandButton("gearshape.fill", label: "Settings", size: 11) { content.openSettings?() }
+                IslandButton("gearshape.fill", label: "Settings", size: 14) { content.openSettings?() }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -289,7 +289,7 @@ private struct TabButton: View {
             Image(systemName: page.symbol)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(.white.opacity(isSelected ? 1 : isHovering ? 0.8 : 0.45))
-                .frame(minWidth: 11, maxWidth: 25).frame(height: 20)
+                .frame(minWidth: 11, maxWidth: 30).frame(height: 24)
                 .background(Capsule().fill(.white.opacity(isSelected ? 0.16 : 0)))
                 .contentShape(Capsule())
         }

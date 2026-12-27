@@ -118,10 +118,11 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] An event with a Zoom/Meet/Teams link shows Join, and counts down in the last 10 minutes
 - [ ] In the last 10 minutes before a meeting, press a volume key with Volume & Brightness on: the meeting's name isn't shown a second time
 - [ ] Decline a meeting: it leaves the notch, and there's no countdown
-- [ ] Settings → Calendar: switch a calendar off and its events go at once; still off after a relaunch
 - [ ] ⌥Space, "Join next meeting": opens the link. With no meeting link in the next 12 hours it says so; without calendar access it asks
 - [ ] Change the Focus length in Settings: ⌥Space, "focus" shows and starts that length
 - [ ] Timer pauses, resumes, cancels, and chimes at the end
+- [ ] When the time is up the notch shakes with "Time's up" for 10 seconds, or until you open it. It also comes out over a full-screen app, and hides again. With Reduce motion on it doesn't shake
+- [ ] Settings → Controls → Add a shortcut: the menu lists your shortcuts. Choose one and it's a button in the notch; Remove takes it away
 - [ ] Mirror: the camera light is on only while the page is open
 
 ## Keep awake

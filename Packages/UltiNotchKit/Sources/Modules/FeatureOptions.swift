@@ -114,19 +114,6 @@ private struct CalendarOptions: View {
                 } label: { Explained(title: "Calendar access", detail: "UltiNotch can't see your events yet.") }
             }
         }
-        if let module, !module.calendars.isEmpty {
-            Section {
-                ForEach(module.calendars) { calendar in
-                    Toggle(isOn: Binding(get: { calendar.isShown }, set: { module.setShown($0, calendar) })) {
-                        Explained(title: calendar.name, detail: calendar.account)
-                    }
-                }
-            } header: {
-                Text("Calendars to show")
-            } footer: {
-                Text("Meetings you declined never show.").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
     }
 }
 

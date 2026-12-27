@@ -42,24 +42,6 @@ public final class CalendarService: ServiceLifecycle {
         reload()
     }
 
-    // ponytail: macOS can give a calendar a new ID after a full sync, and then it shows again. Match on name and account if people notice.
-    private static let hiddenKey = "calendar.hidden"
-    private var hidden: Set<String> { Set(UserDefaults.standard.stringArray(forKey: Self.hiddenKey) ?? []) }
-
-    public var calendars: [AgendaCalendar] {
-        guard hasAccess else { return [] }
-        let hidden = hidden
-        return store.calendars(for: .event)
-            .map { AgendaCalendar(id: $0.calendarIdentifier, name: $0.title, account: $0.source?.title ?? "", isShown: !hidden.contains($0.calendarIdentifier)) }
-            .sorted { ($0.account, $0.name) < ($1.account, $1.name) }
-    }
-
-    public func setShown(_ isShown: Bool, _ id: String) {
-        let new = isShown ? hidden.subtracting([id]) : hidden.union([id])
-        UserDefaults.standard.set(Array(new), forKey: Self.hiddenKey)
-        reload()
-    }
-
     private static func isDeclined(_ event: EKEvent) -> Bool {
         event.attendees?.contains { $0.isCurrentUser && $0.participantStatus == .declined } ?? false
     }
@@ -70,9 +52,7 @@ public final class CalendarService: ServiceLifecycle {
         let start = Calendar.current.startOfDay(for: Date())
         guard let end = Calendar.current.date(byAdding: .day, value: 7, to: start) else { return }
         let found = store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
-        let hidden = hidden
-        let wanted = found.filter { !hidden.contains($0.calendar?.calendarIdentifier ?? "") && !Self.isDeclined($0) }
-        events = wanted.map { e in
+        events = found.filter { !Self.isDeclined($0) }.map { e in
             let rgb = e.calendar?.color.usingColorSpace(.sRGB)
             return AgendaEvent(
                 id: "\(e.eventIdentifier ?? "")-\(e.startDate.timeIntervalSince1970)",

@@ -88,6 +88,7 @@ public final class TimerModule: NotchModule {
         let end = Date().addingTimeInterval(seconds)
         self.end = end
         remaining = nil
+        context?.withdraw(key: "done")
         context?.publish(key: "timer", content: ActivityContent(
             leading: .symbol("timer", tint: .warning),
             trailing: .countdown(to: end, tint: .warning),
@@ -106,8 +107,8 @@ public final class TimerModule: NotchModule {
         context?.publish(
             key: "done",
             content: ActivityContent(leading: .symbol("checkmark.circle.fill", tint: .positive), trailing: .text("Done", tint: .positive),
-                                     accessibilityLabel: "Timer finished", headline: "Time's up"),
-            priority: .high, lifetime: .transient(seconds: 6), requestsPeek: true)
+                                     accessibilityLabel: "Timer finished", headline: "Time's up", isAlarm: true),
+            priority: .high, lifetime: .transient(seconds: 10), requestsPeek: true)
     }
 
     public func expandedView() -> AnyView? { AnyView(TimerView(module: self)) }
@@ -131,10 +132,10 @@ struct TimerView: View {
                     .frame(width: 82, height: 82)
                 }
                 HStack(spacing: 12) {
-                    IslandButton(module.end == nil ? "play.fill" : "pause.fill", label: module.end == nil ? "Resume" : "Pause", size: 18) {
+                    IslandButton(module.end == nil ? "play.fill" : "pause.fill", label: module.end == nil ? "Resume" : "Pause", size: 20) {
                         module.end == nil ? module.resume() : module.pause()
                     }
-                    IslandButton("xmark", label: "Cancel timer", size: 15) { module.cancel() }
+                    IslandButton("xmark", label: "Cancel timer", size: 17) { module.cancel() }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -149,7 +150,7 @@ struct TimerView: View {
     private func preset(_ name: String, _ minutes: Double, _ symbol: String) -> some View {
         Button { module.start(minutes: minutes) } label: {
             VStack(spacing: 3) {
-                Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(.orange).frame(height: 18)
+                Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(.orange).frame(height: 21)
                 Text("\(Int(minutes))").font(.system(size: 20, weight: .semibold, design: .rounded))
                 Text(name).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55))
             }

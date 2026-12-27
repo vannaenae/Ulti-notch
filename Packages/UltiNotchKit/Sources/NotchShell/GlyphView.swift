@@ -23,7 +23,7 @@ struct GlyphView: View {
         case .none:
             Color.clear
         case .symbol(let name, let tint):
-            Image(systemName: name).font(.system(size: 12, weight: .semibold)).foregroundStyle(tint.color)
+            Image(systemName: name).font(.system(size: 14, weight: .semibold)).foregroundStyle(tint.color)
         case .text(let text, let tint):
             Text(text).font(.system(size: 11, weight: .semibold)).monospacedDigit()
                 .minimumScaleFactor(0.7).lineLimit(1).foregroundStyle(tint.color)

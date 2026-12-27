@@ -21,22 +21,6 @@ public struct AgendaEvent: Identifiable, Hashable, Sendable {
     }
 }
 
-/// One of the Mac's calendars, for choosing which count.
-public struct AgendaCalendar: Identifiable, Hashable, Sendable {
-    public var id: String
-    public var name: String
-    /// Where it comes from, such as iCloud. Two accounts often both have a "Work".
-    public var account: String
-    public var isShown: Bool
-
-    public init(id: String, name: String, account: String, isShown: Bool) {
-        self.id = id
-        self.name = name
-        self.account = account
-        self.isShown = isShown
-    }
-}
-
 public enum Agenda {
     /// `lead` is how long before a meeting the island starts counting down.
     public static func startingSoon(_ events: [AgendaEvent], now: Date, lead: TimeInterval = 600) -> AgendaEvent? {

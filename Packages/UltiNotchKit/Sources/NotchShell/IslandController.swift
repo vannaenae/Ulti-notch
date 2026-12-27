@@ -61,6 +61,9 @@ final class IslandController {
     private var menuObservers: [any NSObjectProtocol] = []
     /// A right-click menu reaches below the island, which must stay put while it's used.
     private var isMenuOpen = false
+    /// An alarm is showing. When it started, if the user has opened the island since.
+    private var isRinging = false
+    private var answeredAlarm: Date?
     /// The keyboard is in a text field or the note. Both type through an NSTextView.
     private var isTyping: Bool { panel.isKeyWindow && panel.firstResponder is NSTextView }
     private var isPaletteOpen: Bool { model.overlay == .palette && machine.state.isOpen }
@@ -92,6 +95,7 @@ final class IslandController {
             }
         ))
         hosting.sizingOptions = []
+        hosting.wantsLayer = true
         panel.contentView = hosting
         panel.orderFrontRegardless()
         preferencesChanged()
@@ -132,10 +136,16 @@ final class IslandController {
 
     func resolutionChanged() {
         let primary = content.resolution.primary
+        let wasRinging = isRinging
+        isRinging = primary?.content.isAlarm == true
+        if isRinging, machine.isSuppressed { send(.suppressionChanged(false)) }
+        // It may have come out over a full-screen app, and has to hide again.
+        if wasRinging, !isRinging { onClosed() }
         send(.activityAvailabilityChanged(primary != nil))
         if let primary, announcements.isNew(primary), primary.requestsPeek, primary.content.headline != nil {
             // Something waiting for an answer shows even if the user wants no other names.
-            machine.behavior.attentionDuration = preferences.announcementTime > 0 || primary.priority < .critical ? preferences.announcementTime : 2.5
+            let time = preferences.announcementTime
+            machine.behavior.attentionDuration = time > 0 ? (isRinging ? 10 : time) : primary.priority < .critical ? 0 : 2.5
             send(.activityRequestedAttention)
         }
     }
@@ -149,7 +159,7 @@ final class IslandController {
         let slim = isFullScreen && model.notch.kind == .hardware
         if model.isSlim != slim { model.isSlim = slim }
         let hides = isFullScreen && (!slim || preferences.hidesInFullScreen)
-        if !(hides && isLeftOpen) { setSuppressed(hides) }
+        if !(hides && (isLeftOpen || isRinging)) { setSuppressed(hides) }
     }
 
     private func setSuppressed(_ suppressed: Bool) {
@@ -237,6 +247,7 @@ final class IslandController {
         let isOpen = machine.state.isOpen
         if model.state != machine.state { model.state = machine.state }
         if model.isAttention != machine.isAttentionPeek { model.isAttention = machine.isAttentionPeek }
+        updateShake()
 
         if isOpen != wasOpen {
             if isOpen, preferences.haptics {
@@ -257,6 +268,24 @@ final class IslandController {
                 if panel.isKeyWindow { returnKeyboard() }
             }
         }
+    }
+
+    /// An alarm shakes the island from side to side until it's opened. macOS plays this by itself, like the sound bars.
+    private func updateShake() {
+        let alarm = isRinging ? content.resolution.primary?.startedAt : nil
+        if machine.state.isOpen { answeredAlarm = alarm }
+        let shakes = alarm != nil && alarm != answeredAlarm && machine.state == .peek && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        guard let layer = panel.contentView?.layer, shakes != (layer.animation(forKey: "alarm") != nil) else { return }
+        guard shakes else { return layer.removeAnimation(forKey: "alarm") }
+        let shake = CAKeyframeAnimation(keyPath: "transform.translation.x")
+        shake.values = [0, -12, 12, -12, 12, -6, 6, 0]
+        shake.duration = 0.8
+        // Longer than the shake, for a rest in between.
+        let ring = CAAnimationGroup()
+        ring.animations = [shake]
+        ring.duration = 1.4
+        ring.repeatCount = .infinity
+        layer.add(ring, forKey: "alarm")
     }
 
     /// Clipboard search took the keyboard; hand it back or the user's typing goes nowhere.

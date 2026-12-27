@@ -1,6 +1,7 @@
 // CI only. "window": shows a window whose body drags a file, and prints its frame when it
 // moves. "full [file]": the same in full screen. It takes files from other apps too, and prints how many. "drag x1 y1 viaX viaY x2 y2 hold": drags
 // the real mouse, by way of the notch. "move x y". "rclick x y". "key n": media key.
+// "edge y picture...": see below.
 // "press code modifiers": an ordinary key. "type text".
 // Mouse coordinates have their origin at the top-left of the main screen.
 import AppKit
@@ -132,6 +133,15 @@ case "pixel": // pixel <x> <y>: its colour, 0 to 255. Points, on the main screen
     let scale = Double(image.pixelsWide) / NSScreen.screens[0].frame.width
     let c = image.colorAt(x: Int(Double(args[2])! * scale), y: Int(Double(args[3])! * scale))!.usingColorSpace(.sRGB)!
     print(Int(c.redComponent * 255), Int(c.greenComponent * 255), Int(c.blueComponent * 255))
+case "edge": // edge <y> <picture>...: where the island ends on the right at that height, in each picture
+    for file in args.dropFirst(3) {
+        let image = NSBitmapImageRep(data: try! Data(contentsOf: URL(fileURLWithPath: file)))!
+        let width = NSScreen.screens[0].frame.width, scale = Double(image.pixelsWide) / width
+        let edge = stride(from: width / 2 + 200, to: width / 2, by: -1).first { x in
+            image.colorAt(x: Int(x * scale), y: Int(Double(args[2])! * scale))!.usingColorSpace(.sRGB)!.brightnessComponent < 0.15
+        }
+        print(Int(edge ?? 0))
+    }
 case "key":
     for state in [0x0A, 0x0B] {
         NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,

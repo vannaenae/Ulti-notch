@@ -498,7 +498,7 @@ struct ConversationList: View {
     var body: some View {
         VStack(spacing: 4) {
             HStack(spacing: 6) {
-                IslandButton("chevron.left", label: "Back", size: 10, action: back)
+                IslandButton("chevron.left", label: "Back", size: 12, action: back)
                 Text(AgentsModule.days.value == 1 ? "Used today" : "Used in the last \(AgentsModule.days.value) days").fontWeight(.semibold)
                 Text("each counted from its start").foregroundStyle(.white.opacity(0.55)).lineLimit(1)
                 Spacer(minLength: 4)
@@ -666,7 +666,7 @@ private struct QuestionCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 5) {
-                if index > 0 { IslandButton("chevron.left", label: "Previous question", size: 10) { show(index - 1) } }
+                if index > 0 { IslandButton("chevron.left", label: "Previous question", size: 12) { show(index - 1) } }
                 Text(module.title(session)).font(.system(size: 12, weight: .semibold))
                 Text(hint).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).layoutPriority(1)
                 Spacer(minLength: 4)

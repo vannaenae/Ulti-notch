@@ -9,9 +9,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Keep awake stops when the battery is low and the Mac isn't plugged in. You can switch this off in Settings → Controls.
 - Command palette: "Keep awake for 1 hour" and "Keep awake for 2 hours".
 - AI Coding warns you once when 80% of a Claude or Codex plan is used, and again when you reach the limit, with the time it resets. Choose another level, or turn it off, in Settings → AI Coding.
+- When a timer is up, the notch shakes until you open it, for up to 10 seconds. It also comes out over a full-screen app.
 
 ### Changed
+- Bigger icons everywhere in the notch. The open notch is a little wider to make room; you can still change its size in Settings.
+- Settings → Controls no longer lists every shortcut you have. Choose the ones you want from a menu.
 - With two displays, a shortcut goes to the notch you're typing in, even if the pointer is on the other display. Pressing ⌥Space again closes the palette instead of opening a second one.
+
+### Removed
+- Moving a full-screen window with Window Snap. It wasn't reliable, so a full-screen window now stays as it is.
+- Choosing calendars one by one in Settings → Calendar. All your calendars show.
 
 ### Fixed
 - The notch closes when the Mac locks, the screens go off or you switch user. Before, an open page could stay on behind the lock screen, with the camera running if it was the mirror.

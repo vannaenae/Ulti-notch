@@ -118,13 +118,13 @@ struct NoteView: View {
             // Buttons rather than a right-click: that opens macOS's own text menu here.
             VStack(spacing: 2) {
                 if !module.text.isEmpty {
-                    IslandButton(wasCopied ? "checkmark" : "doc.on.doc", label: "Copy all", size: 10) { copy() }
-                    IslandButton("trash", label: "Clear", size: 10) { module.clear() }
+                    IslandButton(wasCopied ? "checkmark" : "doc.on.doc", label: "Copy all", size: 13) { copy() }
+                    IslandButton("trash", label: "Clear", size: 13) { module.clear() }
                 } else if module.cleared != nil {
-                    IslandButton("arrow.uturn.backward", label: "Undo clear", size: 10) { module.undoClear() }
+                    IslandButton("arrow.uturn.backward", label: "Undo clear", size: 13) { module.undoClear() }
                 }
             }
-            .frame(width: 21)
+            .frame(width: 27)
             .foregroundStyle(.white.opacity(0.6))
         }
         .task {

@@ -370,8 +370,8 @@ private struct ControlTile: View {
     var body: some View {
         Button { Task { await action() } } label: {
             HStack(spacing: 7) {
-                Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
-                    .frame(width: 26, height: 26)
+                Image(systemName: symbol).font(.system(size: 15, weight: .semibold))
+                    .frame(width: 30, height: 30)
                     .background(Circle().fill(isOn ? tint : .white.opacity(0.12)))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label).font(.system(size: 11, weight: .medium)).lineLimit(2).multilineTextAlignment(.leading).minimumScaleFactor(0.85)
@@ -382,7 +382,7 @@ private struct ControlTile: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 8)
-            .frame(width: 101)
+            .frame(width: 111)
             .frame(maxHeight: .infinity)
             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(isHovering ? 0.14 : 0.07)))
             .contentShape(Rectangle())
@@ -397,7 +397,7 @@ private struct ControlTile: View {
 
 /// Which buttons to show, for the feature's page in Settings.
 struct ControlOptions: View {
-    @State private var found: [String]?
+    @State private var found: [String] = []
     @State private var chosen = ControlsModule.chosenShortcuts
     @AppStorage(ControlsModule.awakeStopsWhenLowKey) private var stopsWhenLow = true
     @AppStorage(BatteryModule.low.key) private var low = BatteryModule.low.standard
@@ -418,23 +418,29 @@ struct ControlOptions: View {
         }
         if !Edition.isAppStore {
             Section {
-                // One that's gone from the Shortcuts app stays listed, so it can be switched off.
-                ForEach(chosen.filter { found?.contains($0) != true } + (found ?? []), id: \.self) { name in
-                    Toggle(name, isOn: Binding(get: { chosen.contains(name) }, set: { on in
-                        chosen = on ? chosen + [name] : chosen.filter { $0 != name }
-                        ControlsModule.chosenShortcuts = chosen
-                    }))
+                ForEach(chosen, id: \.self) { name in
+                    LabeledContent(name) { Button("Remove") { choose(chosen.filter { $0 != name }) } }
                 }
-                if let found, found.isEmpty { Text("Make one in the Shortcuts app and it appears here.").foregroundStyle(.secondary) }
                 LabeledContent {
-                    Button("Open Shortcuts") { if let url = URL(string: "shortcuts://") { NSWorkspace.shared.open(url) } }
-                } label: { Explained(title: "Your shortcuts", detail: "Switch on the ones you want in the notch.") }
+                    // In a menu, because people have dozens, and many only make sense on an iPhone.
+                    Menu("Choose…") {
+                        ForEach(found.filter { !chosen.contains($0) }, id: \.self) { name in Button(name) { choose(chosen + [name]) } }
+                        Divider()
+                        Button("Open Shortcuts") { if let url = URL(string: "shortcuts://") { NSWorkspace.shared.open(url) } }
+                    }
+                    .fixedSize()
+                } label: { Explained(title: "Add a shortcut", detail: "From Apple's Shortcuts app. Only the ones you add show in the notch.") }
             } header: { Text("Shortcuts") }
             .task { found = await MacControls.shortcuts() }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 Task { found = await MacControls.shortcuts() }
             }
         }
+    }
+
+    private func choose(_ names: [String]) {
+        chosen = names
+        ControlsModule.chosenShortcuts = names
     }
 
     private struct ButtonRow: View {

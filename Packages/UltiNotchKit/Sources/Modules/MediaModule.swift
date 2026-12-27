@@ -346,7 +346,7 @@ struct MediaView: View {
                         if module.player == .spotify, !Edition.isAppStore {
                             Spacer(minLength: 0)
                             IslandButton(module.isLiked ? "heart.fill" : "heart",
-                                         label: module.isLiked ? "Unlike" : module.isSpotifyConnected ? "Like" : "Connect Spotify to like songs", size: 12) { module.toggleLike() }
+                                         label: module.isLiked ? "Unlike" : module.isSpotifyConnected ? "Like" : "Connect Spotify to like songs", size: 14) { module.toggleLike() }
                                 .foregroundStyle(module.isLiked ? Color.green : .white)
                         }
                     }
@@ -354,21 +354,21 @@ struct MediaView: View {
                     ScrubBar(track: track, tint: module.accent) { module.send(.seek($0)) }
                     HStack(spacing: 2) {
                         if module.player != nil {
-                            IslandButton("shuffle", label: module.isShuffling == true ? "Turn shuffle off" : "Shuffle", size: 11) { module.toggleShuffle() }
+                            IslandButton("shuffle", label: module.isShuffling == true ? "Turn shuffle off" : "Shuffle", size: 13) { module.toggleShuffle() }
                                 .foregroundStyle(module.isShuffling == true ? Color.green : .white)
                         } else {
-                            Color.clear.frame(width: 23, height: 1)
+                            Color.clear.frame(width: 27, height: 1)
                         }
                         Spacer(minLength: 0)
-                        IslandButton("backward.fill", label: "Previous", size: 11) { module.send(.previous) }
-                        IslandButton(track.isPlaying ? "pause.fill" : "play.fill", label: track.isPlaying ? "Pause" : "Play", size: 14) { module.send(.playPause) }
-                        IslandButton("forward.fill", label: "Next", size: 11) { module.send(.next) }
+                        IslandButton("backward.fill", label: "Previous", size: 13) { module.send(.previous) }
+                        IslandButton(track.isPlaying ? "pause.fill" : "play.fill", label: track.isPlaying ? "Pause" : "Play", size: 16) { module.send(.playPause) }
+                        IslandButton("forward.fill", label: "Next", size: 13) { module.send(.next) }
                         Spacer(minLength: 0)
                         if Edition.isAppStore {
-                            Color.clear.frame(width: 23, height: 1)
+                            Color.clear.frame(width: 27, height: 1)
                         } else {
                             IslandButton(module.showsLyrics ? "quote.bubble.fill" : "quote.bubble",
-                                         label: module.showsLyrics ? "Hide lyrics" : "Show lyrics (looks the song up on lrclib.net)", size: 11) {
+                                         label: module.showsLyrics ? "Hide lyrics" : "Show lyrics (looks the song up on lrclib.net)", size: 13) {
                                 module.showsLyrics.toggle()
                             }
                         }
