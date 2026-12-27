@@ -161,6 +161,17 @@ scroll_clipboard() { # <size> <x of the last card from the middle> <x of the fir
 scroll_clipboard 1 180 -50 100
 scroll_clipboard 1.5 270 -75 135
 
+echo "== a quick note: the notch stays open while you type, and the note is still there after a relaunch"
+note="$HOME/Library/Application Support/Ulti Notch/note.txt"; rm -f "$note"
+beside() { ./drag pixel $((C-190)) 100; } # inside the note when the notch is open, below its one line
+run -onboarded YES; ./drag move $C 600; sleep 1; shut=$(beside)
+./drag press 45 control-option; sleep 1; ./drag type "Buy oat milk"; ./drag move $C 60; sleep 1; open=$(beside)
+./drag move $C 600; sleep 2; away=$(beside); shot note
+./drag press 53 none; sleep 1.5; closed=$(beside); echo "beside the camera: shut $shut, typing $open, pointer away $away, after Escape $closed"
+[ "$open" != "$shut" ] && [ "$away" = "$open" ] && [ "$closed" = "$shut" ] && echo "PASS stays open while typing" || bad="$bad note-stays-open"
+stop; run -onboarded YES; ./drag press 45 control-option; sleep 1; shot note-again; ./drag press 53 none; sleep 1; stop
+cat "$note"; echo; grep -q "Buy oat milk" "$note" && echo "PASS note kept" || bad="$bad note"
+
 echo "== controls: keep awake, capture, and the way to add a shortcut"
 awake() { pmset -g assertions | grep -c "Keep awake is on in UltiNotch"; }
 run -onboarded YES; ./drag press 49 option; sleep 1; ./drag type "controls"; sleep 0.5; ./drag press 36 none; sleep 0.8; ./drag move $C 100; sleep 0.5; shot controls

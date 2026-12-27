@@ -103,6 +103,35 @@ struct FeatureLogicTests {
         #expect(Agenda.joinURL(in: ["https://zoom.us.evil.com/j/1", "no link"]) == nil)
     }
 
+    /// macOS reads dates from the real clock, so these do too.
+    @Test func remindersInPlainWords() throws {
+        let calendar = Calendar.current
+        let dentist = Reminders.parse("dentist fri 3pm")
+        let friday = try #require(dentist.due)
+        #expect(dentist.title == "dentist" && dentist.hasTime && friday > Date())
+        #expect(calendar.component(.weekday, from: friday) == 6 && calendar.component(.hour, from: friday) == 15)
+
+        let rent = Reminders.parse("pay rent tomorrow")
+        let tomorrow = try #require(rent.due)
+        #expect(rent.title == "pay rent" && !rent.hasTime && calendar.isDateInTomorrow(tomorrow))
+        #expect(tomorrow == calendar.startOfDay(for: tomorrow))
+
+        for words in ["buy milk", "call 555 1234"] {
+            #expect(Reminders.parse(words) == ReminderItem(title: words))
+        }
+    }
+
+    @Test func remindersOverdueThenTodayThenUndated() {
+        let day = Calendar.current.startOfDay(for: t0), now = day.addingTimeInterval(12 * 3600)
+        let undated = ReminderItem(id: "1", title: "Someday")
+        let today = ReminderItem(id: "2", title: "Today", due: day)
+        let soon = ReminderItem(id: "3", title: "At two", due: day.addingTimeInterval(14 * 3600), hasTime: true)
+        let missed = ReminderItem(id: "4", title: "At ten", due: day.addingTimeInterval(10 * 3600), hasTime: true)
+        let old = ReminderItem(id: "5", title: "Last week", due: day.addingTimeInterval(-7 * 86_400))
+        #expect(Reminders.sorted([undated, today, soon, missed, old], now: now).map(\.id) == ["5", "4", "2", "3", "1"])
+        #expect(old.isOverdue(at: now) && missed.isOverdue(at: now) && !today.isOverdue(at: now) && !soon.isOverdue(at: now) && !undated.isOverdue(at: now))
+    }
+
     @Test func wingsFollowContent() {
         let icon = ActivityContent(leading: .symbol("a"), trailing: .none, accessibilityLabel: "")
         let bar = ActivityContent(leading: .symbol("a"), trailing: .level(0.5), accessibilityLabel: "")

@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+- Reminders: see what's due in Apple Reminders, tick it off, and add one in plain words, like "call dentist fri 3pm". It shares a new tab with the note.
+- Quick note: one note that's always there, saved as you type. ⌃⌥N opens it ready to type.
+
+### Changed
+- The notch stays open while the keyboard is in one of its text fields, wherever the pointer goes. Escape, or a click elsewhere, closes it.
+
 ## [0.3.0-preview.10] - 2026-12-27
 
 ### Added

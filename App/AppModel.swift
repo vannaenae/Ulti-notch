@@ -17,6 +17,8 @@ final class AppModel {
         ClipboardModule.registration,
         AgentsModule.registration,
         GranolaModule.registration,
+        NoteModule.registration,
+        RemindersModule.registration,
         TimerModule.registration,
         ControlsModule.registration,
         MirrorModule.registration,
@@ -67,6 +69,7 @@ final class AppModel {
         services.register(ShelfStore.key) { ShelfStore() }
         services.register(ClipboardService.key) { ClipboardService() }
         services.register(CalendarService.key) { CalendarService() }
+        services.register(RemindersService.key) { RemindersService() }
         services.register(HUDService.key) { HUDService() }
         services.register(WindowService.key) { WindowService() }
         services.register(HeadphonesService.key) { HeadphonesService() }
@@ -193,6 +196,14 @@ final class AppModel {
             guard let module = host.instance(of: descriptor.id) as? any NotchModule, let view = module.expandedView() else { continue }
             pages.append(ModulePage(id: descriptor.id, title: descriptor.name, symbol: descriptor.symbolName, view: view,
                                     scrollsSideways: [ShelfModule.descriptor.id, ClipboardModule.descriptor.id, ControlsModule.descriptor.id].contains(descriptor.id)))
+        }
+        // One page for both, and last, so ⌃⌥1 to ⌃⌥5 open what they did before.
+        let note = module(NoteModule.self, NoteModule.descriptor.id)
+        let reminders = module(RemindersModule.self, RemindersModule.descriptor.id)
+        note?.openPage = { [weak self] in self?.displays?.toggle(page: NoteModule.descriptor.id) }
+        if note != nil || reminders != nil {
+            pages.append(ModulePage(id: NoteModule.descriptor.id, title: reminders == nil ? "Quick Note" : note == nil ? "Reminders" : "Notes & Reminders",
+                                    symbol: NoteModule.descriptor.symbolName, view: AnyView(NotesView(note: note, reminders: reminders))))
         }
         content.pages = preferences.arranged(pages)
         let mic = module(MicModule.self, MicModule.descriptor.id)?.headerView()

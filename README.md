@@ -18,7 +18,7 @@ xcodegen generate
 open UltiNotch.xcodeproj
 ```
 
-**What works:** system-wide Now Playing with artwork and scrubbing, volume and brightness HUD, calendar with meeting countdown, synced lyrics, file tray with convert and compress, a page of Mac controls (keep awake, dark mode, mute, lock, capture, colour picker, your own shortcuts), clipboard history, command palette (⌥Space), timer, camera mirror, battery, window snapping (drag to the notch, or ⌃⌥← ⌃⌥→ ⌃⌥↩, full-screen windows included), Claude Code and Codex status with approvals, and Claude plan usage.
+**What works:** system-wide Now Playing with artwork and scrubbing, volume and brightness HUD, calendar with meeting countdown, Apple Reminders in plain words, a quick note (⌃⌥N), synced lyrics, file tray with convert and compress, a page of Mac controls (keep awake, dark mode, mute, lock, capture, colour picker, your own shortcuts), clipboard history, command palette (⌥Space), timer, camera mirror, battery, window snapping (drag to the notch, or ⌃⌥← ⌃⌥→ ⌃⌥↩, full-screen windows included), Claude Code and Codex status with approvals, and Claude plan usage.
 
 | Doc | What it covers |
 |---|---|

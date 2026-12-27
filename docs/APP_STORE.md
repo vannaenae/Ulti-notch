@@ -41,7 +41,7 @@ Only a person can do these. Apple has no way to do them from a script.
 CI can't cover these.
 
 - Apple Music and Spotify: press pause in the notch, allow the question, then artwork and position appear.
-- Calendar, camera, open at login.
+- Calendar, reminders, camera, open at login.
 - Meeting Mute in a real call.
 - Drop a file on the tray, quit, reopen, drag it out.
 - AirPods connecting.
@@ -64,6 +64,7 @@ CI can't cover these.
 > • File tray: drop files on the notch and drag them out later. Convert, compress or AirDrop them on the way
 > • Clipboard history: search what you copied and pin what you need
 > • Calendar: your next meeting, a countdown and a join button
+> • Reminders and a quick note: see what's due, add one in plain words, jot something down
 > • Meeting mute: one button while you're in a call
 > • Focus timer, camera mirror, downloads, headphones and battery
 > • Command palette: press Option and Space, then type what you want to do
@@ -87,7 +88,7 @@ CI can't cover these.
 > - Apple events to com.apple.Music (scripting-targets) and com.spotify.client (temporary exception): play, pause, skip, seek, shuffle, artwork and position, for the song the user is playing. Spotify declares no scripting access groups, so scripting-targets can't be used for it. No other app is contacted.
 > - Downloads folder: shows download progress when that feature is on, and saves files the user converts or compresses.
 > - User-selected files and bookmarks: keeps files the user drops in the tray available after a relaunch.
-> - Calendar and camera: asked for only when the user opens those features. Nothing is recorded or sent.
+> - Calendar, reminders and camera: asked for only when the user presses the button for them. Nothing is recorded, and UltiNotch sends none of it anywhere.
 > - Outgoing network: Spotify artwork.
 
 ## Likely objections

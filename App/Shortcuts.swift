@@ -7,16 +7,17 @@ import SwiftUI
 
 /// Everything that can have a key combination.
 enum ShortcutAction: String, CaseIterable, Identifiable {
-    case palette, clipboard, mute, snapLeft, snapRight, snapFull
+    case palette, clipboard, note, mute, snapLeft, snapRight, snapFull
     var id: String { rawValue }
 
     /// The ones this edition has a feature for.
-    static let offered: [ShortcutAction] = Edition.isAppStore ? [.palette, .clipboard, .mute] : allCases
+    static let offered: [ShortcutAction] = Edition.isAppStore ? [.palette, .clipboard, .note, .mute] : allCases
 
     var title: String {
         switch self {
         case .palette: "Command palette"
         case .clipboard: "Clipboard history"
+        case .note: "Quick note"
         case .mute: "Mute microphone"
         case .snapLeft: "Window to the left half"
         case .snapRight: "Window to the right half"
@@ -28,6 +29,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         switch self {
         case .palette: "Type what you want to do."
         case .clipboard: "Search what you copied. Return copies the first match."
+        case .note: "Opens your note, ready to type. Again closes it."
         case .mute: "In any call. Needs the Microphone feature."
         case .snapLeft, .snapRight, .snapFull: "Needs the Window Snap feature. Works in full screen too."
         }
@@ -39,6 +41,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         switch self {
         case .palette: Shortcut(49, [.option], "Space")
         case .clipboard: Shortcut(9, [.control, .option], "V")
+        case .note: Shortcut(45, [.control, .option], "N")
         case .mute: Shortcut(46, [.control, .option], "M")
         case .snapLeft: Shortcut(123, [.control, .option], "←")
         case .snapRight: Shortcut(124, [.control, .option], "→")

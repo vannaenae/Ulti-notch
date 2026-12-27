@@ -10,7 +10,7 @@ struct ModulesTests {
                    CalendarModule.descriptor, TimerModule.descriptor, MirrorModule.descriptor, HUDModule.descriptor,
                    WindowSnapModule.descriptor, LockScreenModule.descriptor, HeadphonesModule.descriptor,
                    DownloadsModule.descriptor, MicModule.descriptor, GranolaModule.descriptor, AgentsModule.descriptor,
-                   ControlsModule.descriptor]
+                   ControlsModule.descriptor, NoteModule.descriptor, RemindersModule.descriptor]
         for descriptor in all {
             #expect(descriptor.validationIssues.isEmpty, "\(descriptor.id)")
         }
@@ -41,6 +41,38 @@ struct ModulesTests {
         #expect(module.finished.count == DownloadsModule.limit.value && module.finished.first?.name == "29")
         module.clear()
         #expect(DownloadsModule(defaults: defaults).finished.isEmpty)
+    }
+
+    @Test func noteIsSavedClearedAndBroughtBack() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("note-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("Ulti Notch/note.txt")
+        func reopened() -> String {
+            let module = NoteModule(file: file)
+            module.load()
+            return module.text
+        }
+        let note = NoteModule(file: file)
+        note.load()
+        #expect(note.text.isEmpty)
+        note.text = "Buy oat milk\nand eggs"
+        note.save()
+        #expect(reopened() == "Buy oat milk\nand eggs")
+        note.clear()
+        note.save()
+        #expect(note.cleared != nil && reopened().isEmpty)
+        note.undoClear()
+        note.save()
+        #expect(note.cleared == nil && reopened() == "Buy oat milk\nand eggs")
+    }
+
+    @Test func tickingAReminderTwiceTakesItBack() {
+        let module = RemindersModule()
+        let item = ReminderItem(id: "1", title: "Pay rent")
+        module.toggle(item)
+        #expect(module.ticked["1"] != nil)
+        module.toggle(item)
+        #expect(module.ticked.isEmpty)
     }
 
     @Test func hexColours() {
