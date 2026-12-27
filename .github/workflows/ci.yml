@@ -74,6 +74,21 @@ jobs:
         if: always()
         run: scripts/ci/update-check.sh "build/Build/Products/Release/UltiNotch.app"
 
+  reliability:
+    name: Reliability
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate project
+        run: brew install xcodegen && xcodegen generate
+      - name: Build
+        run: |
+          xcodebuild -project UltiNotch.xcodeproj -scheme UltiNotch -configuration Release \
+            -derivedDataPath build -destination 'platform=macOS' -quiet build
+      - name: Reliability check
+        run: scripts/ci/reliability-check.sh "build/Build/Products/Release/UltiNotch.app"
+
   store:
     name: App Store edition
     runs-on: macos-26
