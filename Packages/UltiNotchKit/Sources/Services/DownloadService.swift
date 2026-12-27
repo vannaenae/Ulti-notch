@@ -11,7 +11,8 @@ public final class DownloadService: ServiceLifecycle {
     public enum Event: Equatable, Sendable {
         /// How far all running downloads are together, 0...1. Nil when none are left.
         case running(count: Int, fraction: Double?)
-        case finished(name: String)
+        /// `file` is nil when macOS never said where it went.
+        case finished(name: String, file: URL?)
     }
 
     public let events = Broadcast<Event>()
@@ -65,7 +66,8 @@ public final class DownloadService: ServiceLifecycle {
         }
         report()
         if progress.isFinished || progress.fractionCompleted >= 0.999 {
-            events.send(.finished(name: Self.displayName(file)))
+            let name = Self.displayName(file)
+            events.send(.finished(name: name, file: file?.deletingLastPathComponent().appendingPathComponent(name)))
         }
     }
 

@@ -23,6 +23,9 @@ public final class HUDModule: NotchModule {
         ModuleRegistration(descriptor: descriptor) { HUDModule() }
     }
 
+    /// In tenths of a second.
+    static let shownFor = NumberSetting("hud.shownFor", 14)
+
     public struct NeedsAccessibility: Error {}
 
     @ObservationIgnored private var context: ModuleContext?
@@ -61,7 +64,7 @@ public final class HUDModule: NotchModule {
         context?.publish(
             key: "level",
             content: ActivityContent(leading: .symbol(symbol), trailing: .level(level), accessibilityLabel: "\(name) \(Int((level * 100).rounded())) percent"),
-            lifetime: .transient(seconds: 1.4)
+            lifetime: .transient(seconds: Double(Self.shownFor.value) / 10)
         )
     }
 }

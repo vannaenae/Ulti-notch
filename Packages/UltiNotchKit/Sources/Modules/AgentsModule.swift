@@ -11,7 +11,7 @@ public final class AgentsModule: NotchModule {
     public static let descriptor = ModuleDescriptor(
         id: "app.ultinotch.agents",
         name: "AI Coding",
-        summary: "Shows when Claude Code or Codex is working, done, or waiting for you, and how much of your Claude plan and how many tokens you've used.",
+        summary: "Shows when Claude Code or Codex is working, done, or waiting for you, with each conversation's name, tokens and cost.",
         symbolName: "terminal.fill",
         surfaces: [.compact, .expanded],
         services: [AgentService.key.name]
@@ -30,7 +30,11 @@ public final class AgentsModule: NotchModule {
     /// Claude Code's last answer about the plan, nil until asked.
     var plan: ClaudePlan?
     /// Today's, on this Mac.
-    var tokens: ClaudeTokens?
+    var tokens: AgentTokens?
+    /// Recent ones, newest first.
+    var conversations: [AgentConversation] = []
+    /// By conversation, from what the tools wrote down.
+    var names: [String: String] = [:]
     var hasCopiedSignIn = false
     @ObservationIgnored private var asking: Task<Void, Never>?
     @ObservationIgnored private var askedAt = Date.distantPast
@@ -39,6 +43,13 @@ public final class AgentsModule: NotchModule {
     @ObservationIgnored private var service: AgentService?
     @ObservationIgnored private var subscriptions: (Int, Int)?
     private static let usageKey = "agents.claudeUsage"
+    static let namesKey = "agents.names"
+    static let limitsKey = "agents.limits"
+    static let tokensKey = "agents.tokens"
+    static let announceKey = "agents.announce"
+    /// How far back the list of conversations goes.
+    static let days = NumberSetting("agents.days", 7)
+    private static func isOn(_ key: String) -> Bool { NumberSetting(key, 1).value != 0 }
 
     public init() {}
 
@@ -74,7 +85,32 @@ public final class AgentsModule: NotchModule {
         return nil
     }
 
-    // MARK: Claude usage
+    /// The conversation's own name when it has one, or the folder it works in.
+    func title(_ session: AgentSession) -> String {
+        (Self.isOn(Self.namesKey) ? names[session.id] : nil) ?? session.project
+    }
+
+    // MARK: Usage
+
+    func refreshHistory() async {
+        guard let service else { return }
+        let connected = AgentTool.allCases.filter { tools[$0] == true }
+        guard !connected.isEmpty else { return forgetHistory() }
+        let today = Calendar.current.startOfDay(for: Date())
+        let start = Calendar.current.date(byAdding: .day, value: 1 - Self.days.value, to: today) ?? today
+        let report = await service.history.report(on: connected, today: today, since: start)
+        // Disconnected in the meantime.
+        guard AgentTool.allCases.contains(where: { tools[$0] == true }) else { return forgetHistory() }
+        tokens = report.today
+        conversations = report.conversations
+        names = report.names
+    }
+
+    private func forgetHistory() {
+        tokens = nil
+        conversations = []
+        names = [:]
+    }
 
     /// While the page is open: nothing is asked when nobody is looking.
     func watchUsage() async {
@@ -85,8 +121,8 @@ public final class AgentsModule: NotchModule {
     }
 
     func refreshUsage() async {
-        guard tools[.claude] == true, let service else { return }
-        tokens = await service.claudeHistory.tokens(since: Calendar.current.startOfDay(for: Date()))
+        await refreshHistory()
+        guard tools[.claude] == true, Self.isOn(Self.limitsKey), let service else { return }
         // Opening and closing the notch shouldn't start it each time, nor twice at once.
         guard asking == nil, Date().timeIntervalSince(askedAt) > 55 else { return }
         askedAt = Date()
@@ -135,7 +171,18 @@ public final class AgentsModule: NotchModule {
             for id in board.handle(event, request: request) { service?.answer(id, .askInTerminal) }
             let front = AgentService.frontApp
             if let front { board.markSeen(app: front) }
-            if let session = board.sessions.first(where: { $0.id == event.session }), front == nil || session.app != front { announce(event, session) }
+            if let session = board.sessions.first(where: { $0.id == event.session }), front == nil || session.app != front {
+                // A new conversation gets its name while it works, so look before saying it.
+                Task { [weak self] in
+                    guard event.name == "Stop" else { self?.announce(event, session); return }
+                    await self?.refreshHistory()
+                    // By now they may have come back to it, or asked for more.
+                    let front = AgentService.frontApp
+                    guard let self, let now = board.sessions.first(where: { $0.id == event.session }), now.status == .done, front == nil || now.app != front else { return }
+                    announce(event, now)
+                }
+            }
+            if event.name == "UserPromptSubmit" { Task { [weak self] in await self?.refreshHistory() } }
         }
         publish()
     }
@@ -149,17 +196,17 @@ public final class AgentsModule: NotchModule {
     /// Only when the user is looking at something else.
     private func announce(_ event: AgentEvent, _ session: AgentSession) {
         let isDone = event.name == "Stop"
-        guard isDone || (event.name == "PermissionRequest" && session.status == .asking) else { return }
-        let text = "\(session.project) \(isDone ? "is done" : "has a question")"
+        guard isDone ? Self.isOn(Self.announceKey) : event.name == "PermissionRequest" && session.status == .asking else { return }
+        let text = "\(Self.short(title(session))) \(isDone ? "is done" : "has a question")"
         let icon = isDone ? Glyph.symbol("checkmark", tint: .positive) : .symbol("questionmark", tint: .warning)
         context?.publish(key: "news", content: ActivityContent(leading: .symbol("terminal.fill"), trailing: icon, accessibilityLabel: text, headline: text),
-                         priority: .high, lifetime: .transient(seconds: 5), requestsPeek: true)
+                         priority: isDone ? .high : .critical, lifetime: .transient(seconds: 5), requestsPeek: true)
     }
 
     private func publish() {
         let unseen = board.sessions.lazy.compactMap { s in s.requests.first { !$0.isSeen }.map { (s, $0) } }.first
         if let (session, request) = unseen {
-            context?.publish(key: "ask", content: Self.asking(session, request), priority: .critical, requestsPeek: true)
+            context?.publish(key: "ask", content: Self.asking(title(session), request), priority: .critical, requestsPeek: true)
         } else {
             context?.withdraw(key: "ask")
         }
@@ -174,8 +221,11 @@ public final class AgentsModule: NotchModule {
         }
     }
 
-    static func asking(_ session: AgentSession, _ request: AgentRequest) -> ActivityContent {
-        let text = "\(session.project) \(request.verb) \(request.detail.prefix { !$0.isNewline })"
+    /// There's one line under the notch, and what happened matters more than the rest of a long name.
+    static func short(_ title: String) -> String { title.count > 18 ? title.prefix(17).trimmingCharacters(in: .whitespaces) + "…" : title }
+
+    static func asking(_ title: String, _ request: AgentRequest) -> ActivityContent {
+        let text = "\(short(title)) \(request.verb) \(request.detail.prefix { !$0.isNewline })"
         return ActivityContent(leading: .symbol("terminal.fill", tint: .warning), trailing: .symbol("hand.raised.fill", tint: .warning),
                                accessibilityLabel: text, headline: text)
     }
@@ -211,20 +261,26 @@ public final class AgentsModule: NotchModule {
             notice = "Couldn't read ~/\(tool.settingsPath), so nothing was changed."
         }
         refreshTools()
-        if tool == .claude { Task { await refreshUsage() } }
+        Task { await refreshUsage() }
     }
 }
 
 struct AgentsView: View {
     let module: AgentsModule
+    @State var showsConversations = false
+    @AppStorage(AgentsModule.limitsKey) private var showsLimits = true
+    @AppStorage(AgentsModule.tokensKey) private var showsTokens = true
 
     var body: some View {
         Group {
             if let (session, request) = module.currentRequest {
                 RequestCard(module: module, session: session, request: request).id(request.id)
+            } else if showsConversations {
+                ConversationList(conversations: module.conversations) { showsConversations = false }
             } else {
                 VStack(spacing: 5) {
-                    if module.tools[.claude] != false { ClaudeRow(module: module) }
+                    if showsLimits, module.tools[.claude] != false { ClaudeRow(module: module) }
+                    if showsTokens, let tokens = module.tokens { TokensRow(tokens: tokens) { showsConversations = true } }
                     if module.board.sessions.isEmpty {
                         connect
                     } else {
@@ -249,7 +305,7 @@ struct AgentsView: View {
                 ForEach(AgentTool.allCases.filter { module.tools[$0] != nil }, id: \.self) { tool in
                     let isOn = module.tools[tool] == true
                     Button(isOn ? "Disconnect \(tool.name)" : "Connect \(tool.name)") { module.setConnected(!isOn, tool) }
-                        .buttonStyle(PillStyle(tint: isOn ? .white.opacity(0.14) : .accentColor))
+                        .buttonStyle(PillStyle(tint: isOn ? .white.opacity(0.14) : .islandAccent))
                         .help(isOn ? "Takes UltiNotch out of ~/\(tool.settingsPath)" : "Adds UltiNotch to ~/\(tool.settingsPath) and keeps a copy of the old file")
                 }
             }
@@ -261,10 +317,10 @@ struct AgentsView: View {
         Button { module.open(session) } label: {
             HStack(spacing: 8) {
                 icon(session.status).frame(width: 16)
-                Text(session.project).font(.system(size: 12, weight: .semibold))
+                Text(module.title(session)).font(.system(size: 12, weight: .semibold))
                 Text(Self.text(session)).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).truncationMode(.middle)
                 Spacer(minLength: 4)
-                Text(session.tool.name).font(.system(size: 10)).foregroundStyle(.white.opacity(0.45))
+                Text(session.tool.name).font(.system(size: 10)).foregroundStyle(.white.opacity(0.45)).fixedSize()
             }
             .lineLimit(1)
             .padding(.horizontal, 8)
@@ -273,7 +329,7 @@ struct AgentsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
-        .help("Go to its window")
+        .help("Go to its window. It's working in \(session.project).")
         .contextMenu { Button("Disconnect \(session.tool.name)") { module.setConnected(false, session.tool) } }
     }
 
@@ -297,7 +353,7 @@ struct AgentsView: View {
     }
 }
 
-/// The plan's limits and today's tokens, or what's in the way of showing them.
+/// The plan's limits, or what's in the way of showing them.
 private struct ClaudeRow: View {
     let module: AgentsModule
 
@@ -309,24 +365,12 @@ private struct ClaudeRow: View {
                 Text(module.hasCopiedSignIn ? "Paste it in Terminal and press Return" : "Sign in to Claude Code to see your plan's limits")
                 Spacer(minLength: 4)
                 Button(module.hasCopiedSignIn ? "Copy Again" : "Copy Command") { module.openTerminalToSignIn() }
-                    .buttonStyle(PillStyle(tint: .accentColor))
+                    .buttonStyle(PillStyle(tint: .islandAccent))
                     .help("Copies Claude Code's own sign-in command and opens Terminal. UltiNotch never sees your login.")
             }
             .font(.system(size: 11)).foregroundStyle(.white.opacity(0.7))
         } else if let problem {
             Text(problem).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
-        }
-        if let tokens = module.tokens {
-            HStack(spacing: 4) {
-                Text("Tokens today").foregroundStyle(.white.opacity(0.6))
-                Text("\(Self.short(tokens.input)) in").fontWeight(.semibold)
-                Text("\(Self.short(tokens.output)) out").fontWeight(.semibold)
-                Spacer(minLength: 2)
-                Text("on this Mac").font(.system(size: 10)).foregroundStyle(.white.opacity(0.55))
-            }
-            .font(.system(size: 11)).monospacedDigit().lineLimit(1)
-            .help("Claude Code on this Mac. \(Self.short(tokens.cached)) of what went in was read again from its cache. Chats on claude.ai and cloud sessions aren't counted.")
-            .accessibilityElement(children: .combine)
         }
     }
 
@@ -338,8 +382,93 @@ private struct ClaudeRow: View {
         case .limits, .noLimits: nil
         }
     }
+}
 
-    static func short(_ count: Int) -> String { count.formatted(.number.notation(.compactName).precision(.significantDigits(1...3))) }
+/// Today's tokens, leading to the list by conversation.
+private struct TokensRow: View {
+    let tokens: AgentTokens
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text("Tokens today").foregroundStyle(.white.opacity(0.6))
+                Text("\(tokens.input.short) in").fontWeight(.semibold)
+                Text("\(tokens.output.short) out").fontWeight(.semibold)
+                Spacer(minLength: 2)
+                Text("By conversation").font(.system(size: 10)).foregroundStyle(.white.opacity(0.55))
+                Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(.white.opacity(0.55))
+            }
+            .font(.system(size: 11)).monospacedDigit().lineLimit(1)
+            .frame(height: 18)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .help("On this Mac. \(tokens.cached.short) of what went in was read again from the cache. Chats in the browser and cloud sessions aren't counted.")
+    }
+}
+
+/// What each conversation used, with its cost.
+struct ConversationList: View {
+    let conversations: [AgentConversation]
+    let back: () -> Void
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 6) {
+                IslandButton("chevron.left", label: "Back", size: 10, action: back)
+                Text(AgentsModule.days.value == 1 ? "Used today" : "Used in the last \(AgentsModule.days.value) days").fontWeight(.semibold)
+                Text("each counted from its start").foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                Spacer(minLength: 4)
+                let cost = conversations.compactMap(\.cost).reduce(0, +)
+                if cost > 0 { Text("≈ \(cost.dollars)").fontWeight(.semibold).help("All of these, where the cost is known. \(Self.costHelp)") }
+            }
+            .font(.system(size: 11)).monospacedDigit()
+            .frame(height: 20)
+            if conversations.isEmpty {
+                Text("Nothing yet. Conversations on this Mac show up here.")
+                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)).frame(maxHeight: .infinity)
+            } else {
+                ScrollView(showsIndicators: false) {
+                    LazyVStack(spacing: 2) { ForEach(conversations) { row($0) } }
+                }
+            }
+        }
+    }
+
+    private static let costHelp = "What the tokens would cost at API prices. A subscription doesn't charge you this."
+
+    private func row(_ conversation: AgentConversation) -> some View {
+        HStack(spacing: 6) {
+            Text(title(conversation)).font(.system(size: 12, weight: .semibold)).truncationMode(.middle)
+            Text(conversation.tool.name).font(.system(size: 10)).foregroundStyle(.white.opacity(0.45))
+            Spacer(minLength: 4)
+            Group {
+                Text("\(conversation.tokens.input.short) in  \(conversation.tokens.output.short) out").foregroundStyle(.white.opacity(0.6))
+                Text(conversation.cost.map { "≈ \($0.dollars)" } ?? "–").fontWeight(.semibold).frame(minWidth: 50, alignment: .trailing)
+            }
+            .font(.system(size: 11)).monospacedDigit().fixedSize()
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 8)
+        .frame(height: 24)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(0.07)))
+        .help("\(conversation.project). " + (conversation.cost != nil ? Self.costHelp : conversation.tool == .claude ? "Claude Code hasn't said what this cost." : "UltiNotch doesn't know what its model costs."))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func title(_ conversation: AgentConversation) -> String {
+        let name = NumberSetting(AgentsModule.namesKey, 1).value != 0 ? conversation.name : nil
+        return name ?? (conversation.project.isEmpty ? "Untitled" : conversation.project)
+    }
+}
+
+private extension Int {
+    var short: String { formatted(.number.notation(.compactName).precision(.significantDigits(1...3))) }
+}
+
+private extension Double {
+    var dollars: String { formatted(.currency(code: "USD").presentation(.narrow)) }
 }
 
 /// The two limits of a Claude plan, side by side.
@@ -375,7 +504,7 @@ struct UsageRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    static func tint(_ percent: Double) -> Color { percent >= 90 ? .red : percent >= 75 ? .orange : .accentColor }
+    static func tint(_ percent: Double) -> Color { percent >= 90 ? .red : percent >= 75 ? .orange : .islandAccent }
 
     static func reset(_ date: Date, now: Date = Date()) -> String {
         let time = date.formatted(date: .omitted, time: .shortened)
@@ -394,7 +523,7 @@ private struct RequestCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
-                Text(session.project).fontWeight(.semibold)
+                Text(module.title(session)).fontWeight(.semibold)
                 Text(request.verb).foregroundStyle(.white.opacity(0.6))
                 Spacer()
                 Text(session.tool.name).font(.system(size: 10)).foregroundStyle(.white.opacity(0.45))
@@ -412,7 +541,7 @@ private struct RequestCard: View {
                     .buttonStyle(PillStyle())
                 Spacer()
                 Button("Deny") { module.answer(request, in: session, .deny) }.buttonStyle(PillStyle())
-                Button("Allow") { module.answer(request, in: session, .allow) }.buttonStyle(PillStyle(tint: .accentColor))
+                Button("Allow") { module.answer(request, in: session, .allow) }.buttonStyle(PillStyle(tint: .islandAccent))
             }
             .disabled(!isReady)
         }

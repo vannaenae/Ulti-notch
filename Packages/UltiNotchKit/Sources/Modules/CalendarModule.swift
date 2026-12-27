@@ -131,7 +131,7 @@ struct CalendarView: View {
                             Text(day.formatted(.dateTime.weekday(.narrow))).font(.system(size: 9, weight: .medium)).opacity(0.55)
                             Text(day.formatted(.dateTime.day())).font(.system(size: 10.5, weight: isSelected ? .bold : .medium)).monospacedDigit()
                                 .frame(width: 18, height: 18)
-                                .background(Circle().fill(isSelected ? Color.accentColor : .clear))
+                                .background(Circle().fill(isSelected ? Color.islandAccent : .clear))
                         }
                         .frame(maxWidth: .infinity)
                         .contentShape(Rectangle())

@@ -159,7 +159,7 @@ struct ShelfView: View {
         HStack(spacing: 6) {
             Text("Convert to").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
             ForEach(ConversionFormat.common(to: module.pendingConversion)) { format in
-                Button(format.label) { Task { await module.convert(module.pendingConversion, to: format) } }.buttonStyle(PillStyle(tint: .accentColor))
+                Button(format.label) { Task { await module.convert(module.pendingConversion, to: format) } }.buttonStyle(PillStyle(tint: .islandAccent))
             }
             Spacer()
             Button("Not now") { module.cancelConversion() }.buttonStyle(PillStyle())
@@ -178,6 +178,18 @@ struct ShelfView: View {
     }
 }
 
+/// A plain sheet of paper until the real icon is there.
+struct FileIcon: View {
+    let id: String
+    let load: @Sendable () async -> Image?
+    @State private var icon: Image?
+
+    var body: some View {
+        (icon ?? Image(systemName: "doc.fill")).resizable().scaledToFit().foregroundStyle(.white.opacity(0.3))
+            .task(id: id) { icon = await load() }
+    }
+}
+
 struct ShelfItemView: View {
     let url: URL
     let module: ShelfModule
@@ -185,7 +197,7 @@ struct ShelfItemView: View {
 
     var body: some View {
         VStack(spacing: 3) {
-            Image(nsImage: FileActions.icon(for: url)).resizable().frame(width: 32, height: 32)
+            FileIcon(id: url.path) { await FileActions.icon(for: url) }.frame(width: 32, height: 32)
             Text(url.lastPathComponent).font(.system(size: 9.5)).lineLimit(1).truncationMode(.middle)
         }
         .padding(6)

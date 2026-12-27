@@ -157,15 +157,71 @@ struct DeveloperToolsTests {
         func line(_ id: String, _ time: String, output: Int, type: String = "assistant") -> Data {
             Data(#"{"type":"\#(type)","timestamp":"\#(time)","message":{"id":"\#(id)","usage":{"input_tokens":2,"cache_creation_input_tokens":30,"cache_read_input_tokens":500,"output_tokens":\#(output)}}}"#.utf8)
         }
-        var count = ClaudeTokenCount()
-        count.add(line: line("old", "2026-12-24T23:59:59.900Z", output: 1000))
+        var count = AgentUsageLog()
+        count.add(line: line("old", "2026-12-24T23:59:59.900Z", output: 1000), tool: .claude)
         // One answer in three parts, the first written before it was finished.
-        for output in [1, 70, 70] { count.add(line: line("a", "2026-12-25T00:00:01.000Z", output: output)) }
-        count.add(line: line("b", "2026-12-25T09:00:00Z", output: 5))
-        count.add(line: line("c", "2026-12-25T09:00:00.000Z", output: 9, type: "user"))
-        count.add(line: Data(#"{"type":"assistant","usage":"#.utf8))
+        for output in [1, 70, 70] { count.add(line: line("a", "2026-12-25T00:00:01.000Z", output: output), tool: .claude) }
+        count.add(line: line("b", "2026-12-25T09:00:00Z", output: 5), tool: .claude)
+        count.add(line: line("c", "2026-12-25T09:00:00.000Z", output: 9, type: "user"), tool: .claude)
+        count.add(line: Data(#"{"type":"assistant","usage":"#.utf8), tool: .claude)
         let midnight = try Date("2026-12-25T00:00:00Z", strategy: .iso8601)
-        #expect(count.total(since: midnight) == ClaudeTokens(input: 1064, output: 75, cached: 1000))
+        #expect(count.total(since: midnight) == AgentTokens(input: 1064, output: 75, cached: 1000))
+    }
+
+    @Test func namesAndCostsClaudeConversations() throws {
+        var log = AgentUsageLog()
+        func add(_ line: String) { log.add(line: Data(line.utf8), tool: .claude) }
+        add(#"{"type":"ai-title","aiTitle":"Fix the sign-in page","sessionId":"s1"}"#)
+        add(#"{"type":"assistant","sessionId":"s1","cwd":"/x/my-app","timestamp":"2026-12-25T10:00:00.000Z","message":{"id":"a","usage":{"input_tokens":10,"output_tokens":3}}}"#)
+        // A helper it started, in a file of its own.
+        add(#"{"type":"assistant","sessionId":"s1","timestamp":"2026-12-25T10:05:00.000Z","message":{"id":"b","usage":{"input_tokens":20,"output_tokens":4}}}"#)
+        add(#"{"type":"cost-state","sessionId":"s1","totalCostUSD":1.5}"#)
+        add(#"{"type":"assistant","sessionId":"s2","cwd":"/x/site","timestamp":"2026-12-20T10:00:00.000Z","message":{"id":"c","usage":{"input_tokens":1,"output_tokens":1}}}"#)
+        let start = try Date("2026-12-25T00:00:00Z", strategy: .iso8601)
+        let first = try #require(log.conversations(since: start).first)
+        #expect(log.conversations(since: start).count == 1 && log.conversations(since: .distantPast).map(\.id) == ["s1", "s2"])
+        #expect(first.name == "Fix the sign-in page" && first.project == "my-app" && first.cost == 1.5 && first.tokens == AgentTokens(input: 30, output: 7))
+        #expect(log.conversations(since: .distantPast).last?.name == nil && log.conversations(since: .distantPast).last?.cost == nil)
+        // The user's own name wins, and the status line is ahead of the history.
+        add(#"{"type":"custom-title","customTitle":"Sign-in","sessionId":"s1"}"#)
+        log.add(statusLine: Data(#"{"session_id":"s1","session_name":"Something newer","cost":{"total_cost_usd":2.25}}"#.utf8))
+        log.add(statusLine: Data(#"{"session_id":"s2","session_name":"Prices"}"#.utf8))
+        #expect(log.names == ["s1": "Sign-in", "s2": "Prices"] && log.conversations(since: start).first?.cost == 2.25)
+    }
+
+    @Test func namesAndCostsCodexConversations() throws {
+        var log = AgentUsageLog()
+        func add(_ line: String, _ file: String = "one") { log.add(line: Data(line.utf8), tool: .codex, file: file) }
+        func count(_ total: Int, _ input: Int, _ cached: Int, _ output: Int, at time: String) -> String {
+            #"{"timestamp":"2026-12-25T\#(time).000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":\#(total)},"last_token_usage":{"input_tokens":\#(input),"cached_input_tokens":\#(cached),"output_tokens":\#(output)}},"rate_limits":null}}"#
+        }
+        add(#"{"timestamp":"2026-12-25T09:00:00.000Z","type":"session_meta","payload":{"session_id":"t1","id":"t1","cwd":"/x/site"}}"#)
+        add(#"{"timestamp":"2026-12-25T09:00:00.000Z","type":"turn_context","payload":{"model":"gpt-6.2-sol"}}"#)
+        add(#"{"timestamp":"2026-12-25T09:00:01.000Z","type":"event_msg","payload":{"type":"token_count","info":null}}"#)
+        let one = count(1_100_000, 1_000_000, 0, 100_000, at: "09:01:00")
+        let two = count(1_300_000, 200_000, 100_000, 0, at: "09:02:00")
+        // Said again when the limits change.
+        for line in [one, two, two] { add(line) }
+        add(#"{"id":"t1","thread_name":"Landing page","updated_at":"2026-12-25T09:00:00Z"}"#, "index")
+        add(#"{"id":"t1","thread_name":"New landing page","updated_at":"2026-12-25T09:03:00Z"}"#, "index")
+        let found = try #require(log.conversations(since: .distantPast).first)
+        #expect(found.name == "New landing page" && found.project == "site" && found.tokens == AgentTokens(input: 1_200_000, output: 100_000, cached: 100_000))
+        // The first is long: 1M × $2 × 2 + 0.1M × $10 × 1.5. The second: 0.1M × $2 + 0.1M × $0.10.
+        #expect(abs((found.cost ?? 0) - 5.71) < 0.0001)
+        // A copy of the conversation repeats what was used before it, then goes on with a model without a price.
+        add(#"{"timestamp":"2026-12-25T10:00:00.000Z","type":"session_meta","payload":{"session_id":"t2","id":"t2","forked_from_id":"t1","cwd":"/x/site"}}"#, "two")
+        add(#"{"timestamp":"2026-12-25T10:00:00.000Z","type":"session_meta","payload":{"session_id":"t1","id":"t1","cwd":"/x/site"}}"#, "two")
+        add(count(1_100_000, 1_000_000, 0, 100_000, at: "10:00:00"), "two")
+        add(#"{"timestamp":"2026-12-25T10:00:00.000Z","type":"turn_context","payload":{"model":"gpt-unheard-of"}}"#, "two")
+        add(count(1_300_010, 5, 0, 5, at: "10:01:00"), "two")
+        let copy = try #require(log.conversations(since: .distantPast).first)
+        #expect(copy.id == "t2" && copy.tokens == AgentTokens(input: 5, output: 5) && copy.cost == nil && copy.name == nil)
+        #expect(log.copiedFrom == ["t1"])
+        // Another conversation that happens to use the same numbers is another conversation.
+        add(#"{"timestamp":"2026-12-25T11:00:00.000Z","type":"session_meta","payload":{"session_id":"t3","id":"t3","cwd":"/x/site"}}"#, "three")
+        add(count(1_300_010, 5, 0, 5, at: "11:01:00"), "three")
+        #expect(log.conversations(since: .distantPast).map(\.id) == ["t3", "t2", "t1"])
+        #expect(log.total(since: .distantPast).output == 100_010 && log.total(of: [.claude], since: .distantPast) == AgentTokens())
     }
 
     @Test func requestArrivesInPieces() {

@@ -111,7 +111,7 @@ struct IslandView: View {
         .contentShape(shape)
         .overlay {
             if model.isDropTarget && model.overlay != .drop {
-                shape.stroke(Color.accentColor, lineWidth: 2).transition(.opacity)
+                shape.stroke(Color.islandAccent, lineWidth: 2).transition(.opacity)
             }
         }
         .background(shape.fill(.black).shadow(color: .black.opacity(model.state.isOpen ? 0.45 : 0), radius: 14, y: 5).opacity(model.state.isOpen && !isGlass ? 1 : 0))
@@ -215,14 +215,14 @@ struct IslandView: View {
     // MARK: Open
 
     private var current: ModulePage? {
-        content.pages.first { $0.id == model.pageID } ?? content.pages.first
+        content.page(model.pageID)
     }
 
     /// Tabs left of the camera, status right of it. The gap in the middle is the notch.
     private var header: some View {
         HStack(spacing: 0) {
             HStack(spacing: 0) {
-                ForEach(content.pages) { page in
+                ForEach(content.tabs) { page in
                     TabButton(page: page, isSelected: page.id == current?.id) { model.pageID = page.id }
                 }
             }
@@ -281,7 +281,7 @@ private struct TabButton: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white.opacity(isSelected ? 1 : isHovering ? 0.8 : 0.45))
                 // Narrows when many features are on, so tabs never slide under the camera.
-                .frame(minWidth: 15, maxWidth: 25).frame(height: 20)
+                .frame(minWidth: 12, maxWidth: 25).frame(height: 20)
                 .background(Capsule().fill(.white.opacity(isSelected ? 0.16 : 0)))
                 .contentShape(Capsule())
         }

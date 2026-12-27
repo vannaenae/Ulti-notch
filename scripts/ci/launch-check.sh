@@ -4,6 +4,8 @@ set -uo pipefail
 bad=""
 APP="$1"; BIN="$APP/Contents/MacOS/UltiNotch"; bridge="$APP/Contents/Resources/MediaBridge"
 fail() { echo "::error::$1"; exit 1; }
+# Waits for the drag window: its first line can take a while on a busy machine.
+ready() { for _ in $(seq 120); do grep -q '^frame' "$1" && return; sleep 0.5; done; fail "the drag window never opened"; }
 shot() { screencapture -x s.png && sips -s format jpeg -s formatOptions 70 -Z 1600 s.png --out s.jpg >/dev/null; echo "IMG app-$1 $(base64 -i s.jpg | tr -d '\n')"; }
 run() { "$BIN" "$@" > app.log 2>&1 & pid=$!; sleep 6; kill -0 $pid || { cat app.log; fail "app crashed with: $*"; }; }
 stop() { kill $pid; wait $pid 2>/dev/null; sleep 1; }
@@ -40,6 +42,7 @@ run -onboarded NO; shot welcome; stop
 run -onboarded NO -demoStep 1; shot connect; stop
 run -onboarded YES -demoSettings YES; shot settings; stop
 run -onboarded YES -demoSettings YES -demoTab app.ultinotch.timer -timer.focus 40; shot settings-timer; stop
+run -onboarded YES -demoSettings YES -demoTab app.ultinotch.controls; shot settings-controls; stop
 run -onboarded YES -demoSettings YES -demoTab app.ultinotch.calendar; shot settings-calendar; stop
 run -onboarded YES -demoSettings YES -demoTab app.ultinotch.media; shot settings-media; stop
 run -onboarded YES -module.app.ultinotch.lockscreen.enabled YES -demoLockScreen YES; sleep 1; shot lockcard; stop
@@ -52,7 +55,7 @@ echo "screen width $W"
 mkdir -p files; sips -s format png "$APP/Contents/Resources/AppIcon.icns" --out files/photo.png >/dev/null; FILE="$PWD/files/photo.png"
 defaults delete $ID shelf.items 2>/dev/null
 run -onboarded YES -module.app.ultinotch.snap.enabled YES -module.app.ultinotch.hud.enabled YES -module.app.ultinotch.downloads.enabled YES
-./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; cat window.log
+./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log; cat window.log
 read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 
 echo "== hover"; ./drag move $C 6; sleep 1; shot hover; ./drag move $C 600; sleep 1
@@ -78,6 +81,8 @@ echo "== volume key"; ./drag key 0; sleep 0.5; shot volume
 echo "== a download"
 swiftc -swift-version 5 -o download "$(dirname "$0")/FakeDownload.swift" || fail "fake download"
 ./download & sleep 4; shot download; wait $!; sleep 1; shot downloaded
+./drag press 49 option; sleep 1; ./drag type "downloads"; sleep 0.5; ./drag press 36 none; sleep 1; shot downloads-list; ./drag press 53 none; sleep 1
+defaults read $ID downloads.finished >/dev/null 2>&1 && echo "PASS finished download kept" || bad="$bad downloads-list"
 
 echo "== command palette: tidy JSON"
 mkdir -p site; (cd site && exec python3 -m http.server 48123 >/dev/null 2>&1) & web=$!; sleep 1
@@ -108,7 +113,7 @@ kill $helper; stop
 echo "== bigger: the same clicks land at 150%"
 rm -f files/photo*.jpg
 run -onboarded YES -island.size 1.5 -island.style glass
-./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
+./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 ./drag move $C 6; sleep 1; shot big-hover; ./drag move $C 600; sleep 1
 ./drag drag $((X+200)) $((Y+150)) $C 24 $((C+81)) 113 1; sleep 1.5; shot big-convert
 ./drag click $((C-192)) 168; sleep 2; [ -s files/photo.jpg ] && echo "PASS bigger convert" || bad="$bad big-convert"
@@ -140,12 +145,43 @@ read -r _ X4 W4 state < <(tail -1 full.log)
 [ "$state" = window ] && [ $((X4 - C)) -le 2 ] && [ $((C - X4)) -le 2 ] && [ $((W4 - C)) -le 2 ] && echo "PASS snap out of full screen" || bad="$bad snap-full-screen"
 kill $full; wait $full 2>/dev/null; sleep 2; stop
 
+echo "== a mouse wheel moves the clipboard's cards, both ways"
+scroll_clipboard() { # <size> <x of the last card from the middle> <x of the first> <y>
+  local end start n
+  run -onboarded YES -island.size "$1"
+  for n in 1 2 3 4 5 6 7; do printf "scroll $n" | pbcopy; sleep 1.2; done
+  ./drag press 9 control-option; sleep 1; ./drag scroll $C "$4" -40; sleep 0.7; shot "clipboard-scrolled-$1"
+  ./drag click $((C+$2)) "$4"; sleep 1; end=$(pbpaste)
+  # The copied card is now the first one, so 7 comes second.
+  ./drag scroll $C "$4" 40; sleep 0.7; shot "clipboard-back-$1"; ./drag click $((C+$3)) "$4"; sleep 1; start=$(pbpaste)
+  echo "size $1: last card '$end', second card '$start'"
+  [ "$end" = "scroll 1" ] && [ "$start" = "scroll 7" ] && echo "PASS clipboard scrolls at $1" || bad="$bad clipboard-scroll-$1"
+  ./drag press 53 none; ./drag move $C 600; sleep 1; stop
+}
+scroll_clipboard 1 180 -50 100
+scroll_clipboard 1.5 270 -75 135
+
+echo "== controls: keep awake, capture, and the way to add a shortcut"
+awake() { pmset -g assertions | grep -c "Keep awake is on in UltiNotch"; }
+run -onboarded YES; ./drag press 49 option; sleep 1; ./drag type "controls"; sleep 0.5; ./drag press 36 none; sleep 0.8; ./drag move $C 100; sleep 0.5; shot controls
+before=$(awake); ./drag click $((C-160)) 70; sleep 1; during=$(awake); shot controls-awake; ./drag click $((C-160)) 70; sleep 1; after=$(awake)
+echo "keep awake: before $before, on $during, off $after"
+[ "$before" = 0 ] && [ "$during" -gt 0 ] && [ "$after" = 0 ] && echo "PASS keep awake" || bad="$bad keep-awake"
+./drag click $((C+163)) 70; sleep 2; shot controls-add
+osascript -e 'tell application "System Events" to tell process "UltiNotch" to get name of windows' | grep -q "UltiNotch Settings" && echo "PASS add a shortcut" || bad="$bad add-shortcut"
+stop; run -onboarded YES
+./drag press 53 none; ./drag move $C 600; sleep 1
+./drag press 49 option; sleep 1; ./drag type "screenshot"; sleep 0.5; ./drag press 36 none; sleep 4; shot controls-capture
+pgrep -fl "screencaptureui|Screenshot.app" && echo "PASS capture opens" || bad="$bad capture"
+./drag press 53 none; sleep 1; stop
+echo "shortcuts on this Mac: $(shortcuts list 2>&1 | head -3)"
+
 echo "== full screen: point at the notch, or click it"
 from_full_screen() { # <name> <move|click> <hidden|small> <settings...>
   local name=$1 how=$2 resting=$3 full rest out again before after; shift 3
   looks() { [ "${1%% *}" -gt 150 ] && echo hidden || echo small; } # the notch itself: orange window or black island
-  run -onboarded YES -demoNotch YES "$@"; ./drag full > full.log & full=$!; sleep 5; ./drag move $C 600; sleep 1
-  before=$(looks "$(./drag pixel $C 12)"); rest=$(./drag pixel $((C-190)) 100); ./drag $how $C 12; sleep 1.5; shot "fullscreen-$name"; out=$(./drag pixel $((C-190)) 100)
+  run -onboarded YES -demoNotch "${NOTCH:-YES}" "$@"; ./drag full > full.log & full=$!; sleep 5; ./drag move $C 600; sleep 1
+  before=$(looks "$(./drag pixel $C 12)"); rest=$(./drag pixel $((C-190)) 100); ./drag $how $C "${TOP:-12}"; sleep 1.5; shot "fullscreen-$name"; out=$(./drag pixel $((C-190)) 100)
   ./drag move $C 600; sleep 2.5; again=$(./drag pixel $((C-190)) 100); after=$(looks "$(./drag pixel $C 12)"); shot "fullscreen-$name-away"
   echo "beside the camera: at rest $rest ($before), $name $out, away $again ($after), expected $resting"
   [ "$before$after" = "$resting$resting" ] && [ "${rest%% *}" -gt 150 ] && [ "${out%% *}" -lt 60 ] && [ "${again%% *}" -gt 150 ] && echo "PASS full screen $name" || bad="$bad full-screen-$name"
@@ -154,13 +190,15 @@ from_full_screen() { # <name> <move|click> <hidden|small> <settings...>
 from_full_screen click click hidden -island.hidesInFullScreen YES -island.expandsOnHover NO
 from_full_screen point move hidden -island.hidesInFullScreen YES
 from_full_screen point-small move small -island.hidesInFullScreen NO
+# A screen without a camera: only its top edge counts.
+NOTCH=NO TOP=0 from_full_screen point-edge move hidden
 
 echo "== the menu bar icon can go, and the app stays"
 press_in_settings() { # <dx> <dy> from the window's corner
   ./drag click $(osascript -e 'tell application "System Events" to tell process "UltiNotch" to get position of window "UltiNotch Settings"' | tr -d ' ' | awk -F, -v x="$1" -v y="$2" '{print $1+x, $2+y}'); }
 run -onboarded YES -demoSettings YES; press_in_settings 550 14; sleep 0.5; shot settings-general; press_in_settings 737 119; sleep 2; shot no-menu-icon
 [ "$(defaults read $ID menuBar.shows)" = 0 ] && kill -0 $pid && echo "PASS menu bar icon" || bad="$bad menu-icon"
-press_in_settings 698 390; sleep 2
+press_in_settings 698 494; sleep 2
 kill -0 $pid 2>/dev/null && { bad="$bad quit"; stop; } || echo "PASS quit from settings"
 defaults delete $ID menuBar.shows 2>/dev/null
 
@@ -184,8 +222,10 @@ read -r line; case "\$line" in *get_usage*) echo '{"type":"control_response","re
 E
 chmod +x ~/.local/bin/claude
 for id in a a b; do echo '{"type":"assistant","timestamp":"'$date'.000Z","message":{"id":"'$id'","usage":{"input_tokens":3,"cache_creation_input_tokens":90000,"cache_read_input_tokens":2400000,"output_tokens":18000}}}'; done > ~/.claude/projects/my-app/1.jsonl
+{ echo '{"type":"assistant","sessionId":"1","cwd":"/x/my-app","timestamp":"'$date'.000Z","message":{"id":"c","usage":{"input_tokens":30000,"output_tokens":900}}}'
+  echo '{"type":"ai-title","aiTitle":"Fix the sign-in page","sessionId":"1"}'; echo '{"type":"cost-state","sessionId":"1","totalCostUSD":1.24}'; } >> ~/.claude/projects/my-app/1.jsonl
 defaults delete $ID agents.claudeUsage 2>/dev/null
-run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 4; shot claude-usage; ./drag move $C 600; stop
+run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 4; shot claude-usage; ./drag click $C 69; sleep 1; shot claude-conversations; ./drag move $C 600; stop
 defaults read $ID agents.claudeUsage >/dev/null 2>&1 && echo "PASS asked Claude Code" || bad="$bad claude-asked"
 defaults delete $ID agents.claudeUsage 2>/dev/null
 
@@ -202,6 +242,9 @@ hook UserPromptSubmit; hook PermissionRequest > answer.json & asked=$!; sleep 1;
 grep -q '"allow"' answer.json && echo "PASS approve from the notch" || bad="$bad approve"
 ./drag move $C 600; sleep 1; hook Stop; sleep 1; shot agent-done; stop
 run -onboarded YES -module.app.ultinotch.agents.enabled YES -demoSettings YES -demoTab app.ultinotch.agents; shot settings-agents; stop
+echo "== tabs in the user's order, in their colour"
+run -onboarded YES -demoSettings YES -demoTab tabs -island.tabOrder '("app.ultinotch.controls")' -island.hiddenTabs '("app.ultinotch.mirror")' -island.accent pink
+shot settings-tabs; ./drag move $C 6; sleep 1; shot tabs-own-order; ./drag move $C 600; stop
 run -onboarded YES -demoSettings YES -demoTab shortcuts; shot shortcuts; stop
 echo "== lyrics service"
 curl -s -m 15 -A UltiNotch 'https://lrclib.net/api/get?track_name=Bohemian%20Rhapsody&artist_name=Queen&album_name=A%20Night%20at%20the%20Opera&duration=354' | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS lyrics service, synced lines:", (d.get("syncedLyrics") or "").count("["))' || echo "lyrics service did not answer"

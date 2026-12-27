@@ -82,13 +82,9 @@ public final class MicModule: NotchModule {
     /// From the keyboard there's no button to look at, so say what happened.
     public func perform(command id: String) async {
         guard id == "mute" else { return }
-        let text: String
-        if state.isLive {
-            toggleMute()
-            text = state.isMuted ? "Microphone muted" : "Microphone on"
-        } else {
-            text = "You're not in a meeting"
-        }
+        let wasMuted = state.isMuted
+        toggleMute()
+        let text = wasMuted ? "Microphone on" : state.isMuted ? "Microphone muted" : "This microphone can't be muted from here"
         context?.publish(key: "report", content: ActivityContent(
             leading: state.isMuted ? .symbol("mic.slash.fill", tint: .critical) : .symbol("mic.fill"), trailing: .none,
             accessibilityLabel: text, headline: text), priority: .high, lifetime: .transient(seconds: 2), requestsPeek: true)

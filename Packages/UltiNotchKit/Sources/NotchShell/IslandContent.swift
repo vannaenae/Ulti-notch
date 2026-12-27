@@ -8,6 +8,9 @@ import SwiftUI
 public final class IslandContent {
     public var resolution = ActivityResolution.empty
     public var pages: [ModulePage] = []
+    /// The pages with a tab. The others open with their shortcut or from the command palette.
+    public var tabs: [ModulePage] { pages.filter { !$0.isHidden } }
+    func page(_ id: ModuleID?) -> ModulePage? { pages.first { $0.id == id } ?? tabs.first ?? pages.first }
     /// Right side of the open island's header (battery).
     public var status: AnyView?
     /// Page to show while a file drag hovers the island.
@@ -52,6 +55,7 @@ public struct ModulePage: Identifiable {
     public let view: AnyView
     /// The page has its own sideways scrolling, so swipes inside it don't change page.
     public let scrollsSideways: Bool
+    public internal(set) var isHidden = false
 
     public init(id: ModuleID, title: String, symbol: String, view: AnyView, scrollsSideways: Bool = false) {
         self.scrollsSideways = scrollsSideways

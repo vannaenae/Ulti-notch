@@ -84,7 +84,7 @@ struct PaletteView: View {
         .lineLimit(1)
         .padding(.horizontal, 8)
         .frame(height: 24)
-        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(isSelected ? Color.accentColor : .clear))
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(isSelected ? Color.islandAccent : .clear))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)

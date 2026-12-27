@@ -16,9 +16,10 @@ public final class AgentService: ServiceLifecycle {
         case hungUp(UUID)
     }
 
-    /// The program itself, for the plan's limits, and what it wrote down, for tokens.
+    /// The program itself, for the plan's limits.
     public let claude: ClaudeProgram
-    public let claudeHistory: ClaudeHistory
+    /// What the tools wrote down, for names, tokens and cost.
+    public let history: AgentHistory
     public let messages = Broadcast<Message>()
     /// The app the user switched to.
     public let appChanges = Broadcast<String>()
@@ -32,7 +33,7 @@ public final class AgentService: ServiceLifecycle {
         socket = folder.appending(path: "agents.sock")
         self.home = home
         claude = ClaudeProgram(home: home)
-        claudeHistory = ClaudeHistory(home: home)
+        history = AgentHistory(home: home)
     }
 
     public func start() {
@@ -111,6 +112,7 @@ public final class AgentService: ServiceLifecycle {
         if request.path == "/claude-usage" {
             reply("", to: connection)
             if let usage = ClaudeUsage(statusLine: request.body) { messages.send(.usage(usage)) }
+            Task { [history] in await history.hear(statusLine: request.body) }
             return
         }
         guard let tool = AgentTool(rawValue: String(request.path.dropFirst())),
