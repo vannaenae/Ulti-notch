@@ -43,6 +43,17 @@ struct ModulesTests {
         #expect(DownloadsModule(defaults: defaults).finished.isEmpty)
     }
 
+    @Test func timerCommandsUseTheLengthsInSettings() async {
+        UserDefaults.standard.set(40, forKey: "timer.focus")
+        defer { UserDefaults.standard.removeObject(forKey: "timer.focus") }
+        #expect(TimerModule.descriptor.commands.map(\.id) == TimerModule.presets.map(\.id) + ["cancel"])
+        let module = TimerModule()
+        await module.perform(command: "Focus")
+        #expect(module.total == 2400 && module.end != nil)
+        await module.perform(command: "cancel")
+        #expect(module.end == nil)
+    }
+
     @Test func hexColours() {
         #expect(Color(hex: "#fff") != nil)
         #expect(Color(hex: "#FF8800") != nil)

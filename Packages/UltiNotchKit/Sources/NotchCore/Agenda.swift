@@ -21,6 +21,22 @@ public struct AgendaEvent: Identifiable, Hashable, Sendable {
     }
 }
 
+/// One of the Mac's calendars, for choosing which count.
+public struct AgendaCalendar: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var name: String
+    /// Where it comes from, such as iCloud. Two accounts often both have a "Work".
+    public var account: String
+    public var isShown: Bool
+
+    public init(id: String, name: String, account: String, isShown: Bool) {
+        self.id = id
+        self.name = name
+        self.account = account
+        self.isShown = isShown
+    }
+}
+
 public enum Agenda {
     /// `lead` is how long before a meeting the island starts counting down.
     public static func startingSoon(_ events: [AgendaEvent], now: Date, lead: TimeInterval = 600) -> AgendaEvent? {
@@ -34,6 +50,13 @@ public enum Agenda {
             .flatMap { [$0.start.addingTimeInterval(-lead), $0.start, $0.end] }
             .filter { $0 > now }
             .min()
+    }
+
+    /// The meeting to join now: of those with a link, the one that starts, or started, nearest to now.
+    /// Tomorrow's doesn't count.
+    public static func toJoin(_ events: [AgendaEvent], now: Date) -> AgendaEvent? {
+        events.filter { $0.joinURL != nil && !$0.isAllDay && $0.end > now && $0.start.timeIntervalSince(now) < 12 * 3600 }
+            .min { abs($0.start.timeIntervalSince(now)) < abs($1.start.timeIntervalSince(now)) }
     }
 
     /// First Zoom, Meet, Teams or Webex link in an event's fields.

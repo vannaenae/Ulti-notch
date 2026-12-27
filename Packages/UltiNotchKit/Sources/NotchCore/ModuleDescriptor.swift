@@ -46,7 +46,7 @@ public struct ModuleSurfaces: OptionSet, Hashable, Sendable, Codable {
     public static let shelfWidget = ModuleSurfaces(rawValue: 1 << 5)
 }
 
-/// An action the command palette can find and run, e.g. "Start 25-minute focus".
+/// An action the command palette can find and run, e.g. "Start focus timer".
 ///
 /// Declared on the descriptor, not the instance, so the palette can list a disabled
 /// module's commands and offer to switch it on: the feature is discoverable by typing

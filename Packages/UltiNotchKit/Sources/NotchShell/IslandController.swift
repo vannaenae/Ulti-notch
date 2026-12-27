@@ -81,7 +81,7 @@ final class IslandController {
             preferences: preferences,
             onTap: { [weak self] in self?.send(.clicked) },
             onDragTargetChanged: { [weak self] targeted in
-                self?.isDropTargeted = targeted
+                self?.isDropTargeted = targeted && !FilesDragView.isDragging
                 self?.dragChanged()
             },
             onPaletteItem: { [weak self] item in
@@ -373,7 +373,7 @@ final class IslandController {
 
     /// Opens the tray as a dragged file nears the notch, before it's over our window.
     private func fileDragMoved() {
-        guard content.onFileDrop != nil, !machine.isSuppressed else { return }
+        guard content.onFileDrop != nil, !machine.isSuppressed, !FilesDragView.isDragging else { return }
         let pasteboard = NSPasteboard(name: .drag)
         guard pasteboard.changeCount != dragBaseline, pasteboard.types?.contains(.fileURL) == true else { return }
         let near = model.islandFrame(for: content).insetBy(dx: -90, dy: -70).contains(NSEvent.mouseLocation)

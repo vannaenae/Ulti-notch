@@ -47,7 +47,7 @@ struct SnapshotTests {
         let content = IslandContent()
         content.dropActions = [("Tray", "tray.and.arrow.down.fill"), ("AirDrop", "airplayaudio"), ("Convert", "arrow.triangle.2.circlepath"), ("Compress", "doc.zipper")]
             .map { DropAction(id: $0.0, title: $0.0, symbol: $0.1) { _ in } }
-        content.palette = [("Open localhost:3000", "my-app · node", "network"), ("Tidy JSON on the clipboard", "", "curlybraces"), ("Start 25-minute focus", "", "timer"), ("Mute or unmute the microphone", "", "mic.slash.fill")]
+        content.palette = [("Open localhost:3000", "my-app · node", "network"), ("Tidy JSON on the clipboard", "", "curlybraces"), ("Start focus timer", "25 min", "brain.head.profile"), ("Mute or unmute the microphone", "", "mic.slash.fill")]
             .map { PaletteItem(id: $0.0, title: $0.0, detail: $0.1, symbol: $0.2) {} }
         let power = BatteryModule()
         content.status = power.headerView()

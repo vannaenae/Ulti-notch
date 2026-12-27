@@ -70,6 +70,9 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Drag a file from Finder onto the notch: island opens on the File Tray page; drop adds it
 - [ ] Drag several files at once
 - [ ] Drag a file out of the tray into Finder, Mail or Messages: it copies there
+- [ ] Two or more files: press "Drag all" and drag to Finder, Mail and a browser's upload box. All of them arrive, a count shows by the pointer, and they stay in the tray
+- [ ] Start "Drag all" and let go over the notch: nothing happens, and the drop choices never show
+- [ ] App Store edition: quit, reopen, then "Drag all": the files open where they land
 - [ ] Double-click opens the file
 - [ ] Right-click → Quick Look, AirDrop, Compress (creates "Name.zip" next to it and adds it), Show in Finder, Remove
 - [ ] Remove, then Undo restores it; Clear, then Undo restores all
@@ -101,6 +104,10 @@ Run before every release, and after any change to the shell. Record the Mac mode
 ## Calendar, Timer, Mirror
 - [ ] "Show my events" asks once; events appear without a relaunch
 - [ ] An event with a Zoom/Meet/Teams link shows Join, and counts down in the last 10 minutes
+- [ ] Decline a meeting: it leaves the notch, and there's no countdown
+- [ ] Settings → Calendar: switch a calendar off and its events go at once; still off after a relaunch
+- [ ] ⌥Space, "Join next meeting": opens the link. With no meeting today it says so; without calendar access it asks
+- [ ] Change the Focus length in Settings: ⌥Space, "focus" shows and starts that length
 - [ ] Timer pauses, resumes, cancels, and chimes at the end
 - [ ] Mirror: the camera light is on only while the page is open
 

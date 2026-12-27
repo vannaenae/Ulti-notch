@@ -13,12 +13,9 @@ public final class TimerModule: NotchModule {
         summary: "Focus and break timers that count down beside the notch.",
         symbolName: "timer",
         surfaces: [.compact, .expanded],
-        commands: [
-            CommandDescriptor(id: "focus", title: "Start 25-minute focus", keywords: ["pomodoro", "timer"], symbolName: "timer"),
-            CommandDescriptor(id: "break", title: "Start 5-minute timer", keywords: ["break", "quick"], symbolName: "cup.and.saucer.fill"),
-            CommandDescriptor(id: "deep", title: "Start 50-minute timer", keywords: ["deep", "focus"], symbolName: "moon.stars.fill"),
-            CommandDescriptor(id: "cancel", title: "Stop the timer", keywords: ["cancel", "end"], symbolName: "stop.fill"),
-        ],
+        // No minutes in the titles: people change them in Settings.
+        commands: presets.map { CommandDescriptor(id: $0.id, title: "Start \($0.name.lowercased()) timer", keywords: ["pomodoro", "countdown"], symbolName: $0.symbol) }
+            + [CommandDescriptor(id: "cancel", title: "Stop the timer", keywords: ["cancel", "end"], symbolName: "stop.fill")],
         enabledByDefault: true
     )
 
@@ -37,6 +34,8 @@ public final class TimerModule: NotchModule {
         Preset(name: "Focus", symbol: "brain.head.profile", minutes: NumberSetting("timer.focus", 25)),
         Preset(name: "Deep", symbol: "moon.stars.fill", minutes: NumberSetting("timer.deep", 50)),
     ]
+    /// What the user set for one of the start commands.
+    public static func minutes(for command: String) -> Int? { presets.first { $0.id == command }?.minutes.value }
     static let soundKey = "timer.sound"
 
     public private(set) var end: Date?
@@ -56,13 +55,7 @@ public final class TimerModule: NotchModule {
     }
 
     public func perform(command id: String) async {
-        switch id {
-        case "focus": start(minutes: 25)
-        case "break": start(minutes: 5)
-        case "deep": start(minutes: 50)
-        case "cancel": cancel()
-        default: break
-        }
+        if let minutes = Self.minutes(for: id) { start(minutes: Double(minutes)) } else if id == "cancel" { cancel() }
     }
 
     public func start(minutes: Double) {

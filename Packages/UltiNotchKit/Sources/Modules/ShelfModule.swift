@@ -172,6 +172,11 @@ struct ShelfView: View {
                     .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
                 Spacer()
                 if module.canUndo { Button("Undo") { module.undo() }.buttonStyle(PillStyle()) }
+                if module.items.count > 1 {
+                    Button("Drag all") {}.buttonStyle(PillStyle())
+                        .help("Press and drag to take every file out")
+                        .overlay { FilesDragArea(files: module.items) }
+                }
                 Button("AirDrop all") { FileActions.airDrop(module.items) }.buttonStyle(PillStyle())
                 Button("Clear") { module.clear() }.buttonStyle(PillStyle())
             }

@@ -246,6 +246,19 @@ echo "== tabs in the user's order, in their colour"
 run -onboarded YES -demoSettings YES -demoTab tabs -island.tabOrder '("app.ultinotch.controls")' -island.hiddenTabs '("app.ultinotch.mirror")' -island.accent pink
 shot settings-tabs; ./drag move $C 6; sleep 1; shot tabs-own-order; ./drag move $C 600; stop
 run -onboarded YES -demoSettings YES -demoTab shortcuts; shot shortcuts; stop
+echo "== every file out of the tray at once, then one"
+cp files/photo.png files/second.png
+defaults write $ID shelf.items -array "$FILE" "$PWD/files/second.png"
+run -onboarded YES
+./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
+tray() { ./drag move $C 6; sleep 1.5; ./drag press 19 control-option; sleep 1; } # the second tab
+tray; shot tray-two
+./drag drag $((C+45)) 122 $C 300 $((X+200)) $((Y+150)) 2 & sleep 3; shot tray-drag-all; wait $!; sleep 1; cat window.log
+grep -qx 'dropped 2' window.log && echo "PASS drag all" || bad="$bad drag-all"
+./drag move $C 600; sleep 1; tray; shot tray-after-drag-all
+./drag drag $((C-177)) 60 $C 300 $((X+200)) $((Y+150)) 2; sleep 1; tail -1 window.log
+grep -qx 'dropped 1' window.log && echo "PASS drag one" || bad="$bad drag-one"
+kill $helper; ./drag move $C 600; stop; defaults delete $ID shelf.items
 echo "== lyrics service"
 curl -s -m 15 -A UltiNotch 'https://lrclib.net/api/get?track_name=Bohemian%20Rhapsody&artist_name=Queen&album_name=A%20Night%20at%20the%20Opera&duration=354' | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS lyrics service, synced lines:", (d.get("syncedLyrics") or "").count("["))' || echo "lyrics service did not answer"
 curl -s -m 15 -A UltiNotch 'https://lrclib.net/api/search?track_name=Yellow&artist_name=Coldplay' | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS lyrics search, songs:", len(d), "timed:", sum(bool(e.get("syncedLyrics")) for e in d), "keys:", sorted(d[0]))' || echo "lyrics search did not answer"

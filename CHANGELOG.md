@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+- File tray: with two or more files, press "Drag all" and drag to take every file out at once.
+- Settings → Calendar: choose which calendars show. Meetings you declined no longer show or count down.
+- Command palette: "Join next meeting" opens the link of the meeting that's on, or the next one today.
+- Command palette: the timer commands use the lengths you set in Settings, and there's one for each timer button.
+
 ## [0.3.0-preview.10] - 2026-12-27
 
 ### Added

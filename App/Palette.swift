@@ -32,8 +32,10 @@ extension AppModel {
             })
         }
         let commands = descriptors.flatMap { descriptor in
-            descriptor.commands.map { command in
-                PaletteItem(id: "\(descriptor.id).\(command.id)", title: command.title, detail: isOn(descriptor.id) ? "" : "Turns on \(descriptor.name)",
+            descriptor.commands.map { command -> PaletteItem in
+                let minutes = descriptor.id == TimerModule.descriptor.id ? TimerModule.minutes(for: command.id) : nil
+                let detail = isOn(descriptor.id) ? minutes.map { "\($0) min" } ?? "" : "Turns on \(descriptor.name)"
+                return PaletteItem(id: "\(descriptor.id).\(command.id)", title: command.title, detail: detail,
                             keywords: command.keywords + [descriptor.name], symbol: command.symbolName) { [weak self] in
                     Task { await self?.run(command.id, of: descriptor.id) }
                 }
