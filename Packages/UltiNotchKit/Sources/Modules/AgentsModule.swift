@@ -131,7 +131,7 @@ public final class AgentsModule: NotchModule {
         codexUsage = nil
     }
 
-    /// While the page is open: nothing is asked when nobody is looking.
+    /// While the page is open. Otherwise Claude Code is only asked now and then, when a conversation is done.
     func watchUsage() async {
         viewers += 1
         defer { viewers -= 1 }

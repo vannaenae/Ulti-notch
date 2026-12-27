@@ -25,8 +25,8 @@ public struct LimitWarning: Equatable, Sendable {
         let reset = Calendar.current.isDate(resetsAt, inSameDayAs: now) ? time : "\(resetsAt.formatted(.dateTime.weekday(.abbreviated))) \(time)"
         let plan = tool == .claude ? "Claude" : "Codex"
         if isUsedUp { return "\(plan): \(limitName) limit reached, resets \(reset)" }
-        let length = window == "Week" ? "week" : window
-        return "\(plan): \(shownPercent)% of \(length) used, resets \(reset)"
+        let used = window == "Week" ? "used this week" : "of \(window) used"
+        return "\(plan): \(shownPercent)% \(used), resets \(reset)"
     }
 
     /// "5 hours" becomes "5-hour".

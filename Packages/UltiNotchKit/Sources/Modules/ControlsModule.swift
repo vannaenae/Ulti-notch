@@ -14,7 +14,7 @@ public final class ControlsModule: NotchModule {
         summary: "Buttons for your Mac: keep it awake, mute the microphone, capture the screen, pick a colour\(Edition.isAppStore ? "" : ", dark mode, lock, and your own shortcuts").",
         symbolName: "switch.2",
         commands: Control.available.filter { $0 != .mute }.map { CommandDescriptor(id: $0.rawValue, title: $0.title, keywords: $0.keywords, symbolName: $0.symbol) }
-            + awakeChoices.filter { $0.isCommand }.map { CommandDescriptor(id: $0.id, title: "Keep awake for \($0.name)", keywords: Control.awake.keywords, symbolName: Control.awake.symbol) },
+            + awakeCommands,
         services: [MicService.key.name, PowerService.key.name],
         enabledByDefault: true
     )
@@ -88,6 +88,9 @@ public final class ControlsModule: NotchModule {
         AwakeChoice(id: "awake.300", name: "5 hours", minutes: 300),
         AwakeChoice(id: "awake.always", name: "Until I stop it", minutes: nil),
     ]
+    private static var awakeCommands: [CommandDescriptor] {
+        awakeChoices.filter(\.isCommand).map { CommandDescriptor(id: $0.id, title: "Keep awake for \($0.name)", keywords: Control.awake.keywords, symbolName: Control.awake.symbol) }
+    }
     static let awakeStopsWhenLowKey = "controls.awake.stopsWhenLow"
 
     static let shortcutsKey = "controls.shortcuts"

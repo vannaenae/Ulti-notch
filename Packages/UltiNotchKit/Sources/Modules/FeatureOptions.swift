@@ -245,7 +245,7 @@ private struct AgentOptions: View {
             Picker(selection: $warnAt) {
                 Text("Off").tag(0)
                 ForEach([75, 80, 90, 95], id: \.self) { Text("\($0)%").tag($0) }
-            } label: { Explained(title: "Warn me when a plan is nearly used", detail: "Under the notch, once until it starts over, and again if you reach the limit.") }
+            } label: { Explained(title: "Warn me when a plan is nearly used", detail: "One line under the notch, and another if you reach the limit.") }
             Toggle(isOn: $tokens) { Explained(title: "Tokens and cost", detail: "Today's tokens. Click them for each conversation's tokens and cost.") }
             if tokens {
                 Picker(selection: $days) {
