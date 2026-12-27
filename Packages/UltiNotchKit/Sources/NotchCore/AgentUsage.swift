@@ -70,6 +70,9 @@ public struct AgentUsageLog: Sendable {
     private var codexOrigins: [String: String] = [:]
     /// Conversations that were copied. Without them a copy's answers would look new.
     public private(set) var copiedFrom: Set<String> = []
+    /// How much of the Codex plan was used when it last said so.
+    // ponytail: a copied conversation can repeat an old number as if it were new, until its next answer.
+    public private(set) var codexLimits: ClaudeUsage?
 
     public init() {}
 
@@ -151,8 +154,11 @@ public struct AgentUsageLog: Sendable {
         case "turn_context":
             codexModels[file] = payload["model"] as? String
         case "event_msg":
-            guard payload["type"] as? String == "token_count", let session = codexSessions[file], let date = Self.date(json),
-                  let info = payload["info"] as? [String: Any], let last = info["last_token_usage"] as? [String: Any],
+            guard payload["type"] as? String == "token_count", let date = Self.date(json) else { return }
+            // First, as they can come without `info`. A model with a limit of its own has another id.
+            if let limits = payload["rate_limits"] as? [String: Any], limits["limit_id"] as? String ?? "codex" == "codex",
+               date >= codexLimits?.updatedAt ?? .distantPast, let new = ClaudeUsage(codex: limits, at: date) { codexLimits = new }
+            guard let session = codexSessions[file], let info = payload["info"] as? [String: Any], let last = info["last_token_usage"] as? [String: Any],
                   let total = (info["total_token_usage"] as? [String: Any])?["total_tokens"] as? Int else { return }
             func number(_ key: String) -> Int { max(0, last[key] as? Int ?? 0) }
             // Written again whenever the limits change, and into every copy of the conversation.

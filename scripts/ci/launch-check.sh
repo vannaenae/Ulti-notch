@@ -229,6 +229,13 @@ run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 4; shot claude-u
 defaults read $ID agents.claudeUsage >/dev/null 2>&1 && echo "PASS asked Claude Code" || bad="$bad claude-asked"
 defaults delete $ID agents.claudeUsage 2>/dev/null
 
+echo "== Claude's plan and Codex's"
+mkdir -p ~/.codex/sessions/2026; echo '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/usr/bin/true http://ulti-notch/codex"}]}]}}' > ~/.codex/hooks.json
+{ echo '{"timestamp":"'$date'.000Z","type":"session_meta","payload":{"id":"t","cwd":"/x/site"}}'
+  echo '{"timestamp":"'$date'.000Z","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"limit_id":"codex","primary":{"used_percent":12.0,"window_minutes":300,"resets_at":'$(date -v+3H +%s)'},"secondary":{"used_percent":93.0,"window_minutes":10080,"resets_at":'$(date -v+2d +%s)'}}}}'; } > ~/.codex/sessions/2026/rollout-1.jsonl
+run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 4; shot codex-usage; ./drag move $C 600; stop
+rm -f ~/.codex/hooks.json ~/.codex/sessions/2026/rollout-1.jsonl; defaults delete $ID agents.claudeUsage 2>/dev/null
+
 echo "== an AI tool asks"
 run -onboarded YES -module.app.ultinotch.agents.enabled YES
 sock="$HOME/Library/Application Support/Ulti Notch/agents.sock"
@@ -240,6 +247,19 @@ hook UserPromptSubmit; hook PermissionRequest > answer.json & asked=$!; sleep 1;
 ./drag move $C 6; sleep 1.5; shot agent-ask
 ./drag click $((C+190)) 124; wait $asked; cat answer.json; echo
 grep -q '"allow"' answer.json && echo "PASS approve from the notch" || bad="$bad approve"
+echo "== Claude Code asks with choices"
+ask() { printf '{"session_id":"1","hook_event_name":"PermissionRequest","cwd":"/x/my-app","tool_name":"AskUserQuestion","tool_input":{"questions":[%s]}}' "$1" | curl -s -m 40 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude; }
+colour='{"question":"Which colour?","header":"Colour","options":[{"label":"Red","description":"Warm"},{"label":"Blue","description":"Cool"}],"multiSelect":false}'
+rooms='{"question":"Which rooms?","header":"Rooms","options":[{"label":"Kitchen","description":"Downstairs"},{"label":"Hall","description":"By the door"}],"multiSelect":true}'
+./drag move $C 600; sleep 1; ask "$colour" > answer.json & asked=$!; sleep 1; shot question-alert
+./drag move $C 6; sleep 1.5; shot question
+./drag click $((C+107)) 100; wait $asked; cat answer.json; echo
+grep -q '"answers":{"Which colour?":"Blue"}' answer.json && echo "PASS answer a question" || bad="$bad question"
+./drag move $C 600; sleep 1; ask "$rooms,$colour" > answer.json & asked=$!; sleep 1; ./drag move $C 6; sleep 1.5
+./drag click $((C-107)) 100; sleep 0.3; ./drag click $((C+107)) 100; sleep 0.3; shot questions-ticked
+./drag click $((C+190)) 47; sleep 1; ./drag click $((C-107)) 100; sleep 0.3; shot questions-last; ./drag click $((C+190)) 47
+wait $asked; cat answer.json; echo
+grep -q '"answers":{"Which colour?":"Red","Which rooms?":"Kitchen, Hall"}' answer.json && echo "PASS answer several questions" || bad="$bad questions"
 ./drag move $C 600; sleep 1; hook Stop; sleep 1; shot agent-done; stop
 run -onboarded YES -module.app.ultinotch.agents.enabled YES -demoSettings YES -demoTab app.ultinotch.agents; shot settings-agents; stop
 echo "== tabs in the user's order, in their colour"

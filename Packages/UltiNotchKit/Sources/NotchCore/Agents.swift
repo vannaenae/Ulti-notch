@@ -34,8 +34,10 @@ public struct AgentEvent: Equatable, Sendable {
     public var toolName: String?
     public var detail: String
     public var notification: String?
+    public var questions: AgentQuestions?
 
-    public init(tool: AgentTool, session: String, name: String, project: String = "", app: String? = nil, toolName: String? = nil, detail: String = "", notification: String? = nil) {
+    public init(tool: AgentTool, session: String, name: String, project: String = "", app: String? = nil, toolName: String? = nil, detail: String = "", notification: String? = nil,
+                questions: AgentQuestions? = nil) {
         self.tool = tool
         self.session = session
         self.name = name
@@ -44,15 +46,19 @@ public struct AgentEvent: Equatable, Sendable {
         self.toolName = toolName
         self.detail = detail
         self.notification = notification
+        self.questions = questions
     }
 
     public init?(tool: AgentTool, app: String?, json: Data) {
         guard let body = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
               let name = body["hook_event_name"] as? String, let session = body["session_id"] as? String else { return nil }
+        let questions = tool == .claude && body["tool_name"] as? String == "AskUserQuestion" ? AgentQuestions(body["tool_input"]) : nil
         self.init(tool: tool, session: session, name: name,
                   project: (body["cwd"] as? String).map { ($0 as NSString).lastPathComponent } ?? "",
                   app: app?.isEmpty == false ? app : nil, toolName: body["tool_name"] as? String,
-                  detail: Self.describe(body["tool_input"]), notification: body["notification_type"] as? String)
+                  // The same before and after answering, which is how the board knows it's done.
+                  detail: questions?.list.map(\.text).joined(separator: "\n") ?? Self.describe(body["tool_input"]),
+                  notification: body["notification_type"] as? String, questions: questions)
     }
 
     /// What the user is asked to approve, in full: nothing is left out of a command or an edit.
@@ -70,17 +76,78 @@ public struct AgentEvent: Equatable, Sendable {
     }
 }
 
+/// Questions with choices from Claude Code: https://code.claude.com/docs/en/hooks#askuserquestion
+public struct AgentQuestions: Equatable, Sendable {
+    public struct Question: Equatable, Sendable {
+        public let text: String
+        public let choices: [Choice]
+        public let allowsSeveral: Bool
+    }
+
+    public struct Choice: Equatable, Sendable {
+        public let label: String
+        public let detail: String
+    }
+
+    public let list: [Question]
+    /// All the tool was given, because the reply replaces it.
+    private let input: Data
+
+    /// Nil unless every part is as documented: no answer from here is better than a wrong one.
+    public init?(_ input: Any?) {
+        guard let input = input as? [String: Any], let asked = input["questions"] as? [[String: Any]], !asked.isEmpty,
+              let data = try? JSONSerialization.data(withJSONObject: input) else { return nil }
+        var list: [Question] = []
+        for question in asked {
+            // Answers go by the question's text, so two the same can't be told apart.
+            guard let text = question["question"] as? String, !text.isEmpty, !list.contains(where: { $0.text == text }),
+                  let options = question["options"] as? [[String: Any]], !options.isEmpty,
+                  let allowsSeveral = (question["multiSelect"] ?? false) as? Bool else { return nil }
+            var choices: [Choice] = []
+            for option in options {
+                // A preview is a drawing to choose by, which only the terminal shows.
+                guard let label = option["label"] as? String, !label.isEmpty, !choices.contains(where: { $0.label == label }),
+                      let detail = option["description"] as? String, option["preview"] == nil else { return nil }
+                choices.append(Choice(label: label, detail: detail))
+            }
+            list.append(Question(text: text, choices: choices, allowsSeveral: allowsSeveral))
+        }
+        self.list = list
+        self.input = data
+    }
+
+    /// `chosen` holds the places of the choices picked, question by question. Empty, so the
+    /// terminal keeps asking, unless each question has an answer.
+    func reply(_ chosen: [Set<Int>]) -> String {
+        guard chosen.count == list.count, var input = (try? JSONSerialization.jsonObject(with: self.input)) as? [String: Any] else { return "" }
+        var answers: [String: String] = [:]
+        for (question, picked) in zip(list, chosen) {
+            let labels = question.choices.indices.filter { picked.contains($0) }.map { question.choices[$0].label }
+            guard labels.count == 1 || (labels.count > 1 && question.allowsSeveral) else { return "" }
+            answers[question.text] = labels.joined(separator: ", ")
+        }
+        input["answers"] = answers
+        let decision: [String: Any] = ["behavior": "allow", "updatedInput": input]
+        let output: [String: Any] = ["hookEventName": "PermissionRequest", "decision": decision]
+        let data = try? JSONSerialization.data(withJSONObject: ["hookSpecificOutput": output], options: [.sortedKeys, .withoutEscapingSlashes])
+        return data.map { String(decoding: $0, as: UTF8.self) } ?? ""
+    }
+}
+
 public struct AgentRequest: Identifiable, Equatable, Sendable {
     public let id: UUID
     public var toolName: String
     public var detail: String
+    /// Set when it wants a choice, not a yes or no.
+    public var questions: AgentQuestions?
     /// Its terminal has been in front since it asked, so the user knows.
     public var isSeen = false
 
-    public init(id: UUID, toolName: String, detail: String) {
+    public init(id: UUID, toolName: String, detail: String, questions: AgentQuestions? = nil) {
         self.id = id
         self.toolName = toolName
         self.detail = detail
+        self.questions = questions
     }
 
     public var verb: String {
@@ -88,6 +155,7 @@ public struct AgentRequest: Identifiable, Equatable, Sendable {
         case "Bash", "shell", "exec_command": "wants to run"
         case "Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch": "wants to change"
         case "WebFetch": "wants to open"
+        case "AskUserQuestion": "asks"
         default: "wants to use \(toolName)"
         }
     }
@@ -114,7 +182,8 @@ public struct AgentBoard: Equatable, Sendable {
 
     public init() {}
 
-    /// Asked as permissions, but they need a real reply, which only the terminal can take.
+    /// Asked as permissions, but they need a real reply. Only the terminal can take it, unless
+    /// it's a choice we can read.
     private static let questions: Set<String> = ["AskUserQuestion", "ExitPlanMode"]
 
     /// `request` identifies a hook that waits for an answer. Returns the requests that no longer
@@ -147,14 +216,22 @@ public struct AgentBoard: Equatable, Sendable {
             session.progress = .working
             session.detail = event.detail
             // Approved in the terminal: the hook isn't told, but the tool finishing says so.
-            if let i = session.requests.firstIndex(where: { $0.toolName == event.toolName && $0.detail == event.detail }) {
+            // A finished question we can't read any more is still that question.
+            if let i = session.requests.firstIndex(where: { $0.toolName == event.toolName && ($0.detail == event.detail || ($0.questions != nil && event.questions == nil)) }) {
                 released.append(session.requests.remove(at: i).id)
             }
         case "PermissionRequest":
             let tool = event.toolName ?? ""
             if Self.questions.contains(tool) {
+                // Until it's answered, here or there: "Answer in its window" leaves it open.
                 session.progress = .asking
-                if let request { released.append(request) }
+                if let request {
+                    if event.questions != nil {
+                        session.requests.append(AgentRequest(id: request, toolName: tool, detail: event.detail, questions: event.questions))
+                    } else {
+                        released.append(request)
+                    }
+                }
             } else if let request {
                 session.progress = .working
                 session.requests.append(AgentRequest(id: request, toolName: tool, detail: event.detail))
@@ -192,14 +269,17 @@ public struct AgentBoard: Equatable, Sendable {
 
 public enum AgentAnswer: Sendable {
     case allow, deny
+    /// The places of the choices picked, question by question.
+    case choices(AgentQuestions, [Set<Int>])
     /// Say nothing, so the tool asks in the terminal as usual.
     case askInTerminal
 
-    /// The same reply works for Claude Code and Codex.
+    /// The same reply works for Claude Code and Codex. Only Claude Code asks questions.
     public var reply: String {
         switch self {
         case .allow: #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}"#
         case .deny: #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"The user said no in UltiNotch."}}}"#
+        case .choices(let questions, let chosen): questions.reply(chosen)
         case .askInTerminal: ""
         }
     }

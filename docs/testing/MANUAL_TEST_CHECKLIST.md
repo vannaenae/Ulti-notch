@@ -137,3 +137,10 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] New note opens a note in the Granola app, and it starts recording
 - [ ] Quit and reopen: still signed in. Right-click New note > Sign out: signed out
 - [ ] Close the browser tab half-way, press Start again: works
+
+## AI Coding
+- [ ] In a real Claude Code session, ask it to use its question tool: the choices show in the notch, click one, and Claude goes on with that answer
+- [ ] The same with several questions, one allowing several answers: tick, Next, Previous, Send. Claude names exactly what you picked
+- [ ] Answer in the terminal instead: the card goes away. "Answer in its window" leaves the question there
+- [ ] Double-click a choice while another question waits: the next one isn't answered by it
+- [ ] With Codex signed in to a plan and used once: its row shows, and matches /status in Codex. With an API key there's no row

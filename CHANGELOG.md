@@ -9,6 +9,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Settings → Calendar: choose which calendars show. Meetings you declined no longer show or count down.
 - Command palette: "Join next meeting" opens the link of the meeting that's on, or of the next one in the coming 12 hours.
 - Command palette: the timer commands use the lengths you set in Settings, and there's one for each timer button.
+- Claude Code's questions show their choices in the notch. Click one to answer, or tick several and send. To type your own answer, go to its window as before.
+- AI Coding shows how much of your Codex plan is used, beside Claude's. It comes from what Codex keeps on this Mac.
 
 ## [0.3.0-preview.10] - 2026-12-27
 

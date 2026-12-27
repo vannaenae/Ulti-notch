@@ -240,7 +240,7 @@ private struct AgentOptions: View {
         if let module { AgentConnections(module: module) }
         Section {
             Toggle(isOn: $names) { Explained(title: "Conversation names", detail: "Off shows the folder it works in. So does a conversation without a name.") }
-            Toggle(isOn: $limits) { Explained(title: "Claude plan limits", detail: "How much of your 5 hours and your week is used.") }
+            Toggle(isOn: $limits) { Explained(title: "Plan limits", detail: "How much of your Claude and Codex plans is used, and when that starts over.") }
             Toggle(isOn: $tokens) { Explained(title: "Tokens and cost", detail: "Today's tokens. Click them for each conversation's tokens and cost.") }
             if tokens {
                 Picker(selection: $days) {

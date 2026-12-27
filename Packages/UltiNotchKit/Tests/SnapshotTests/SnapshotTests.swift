@@ -298,6 +298,12 @@ struct SnapshotTests {
         try await snapshot("I3-agents-sign-in", state: .expanded, page: page(signedOut))
         busy.tokens = quiet.tokens
         try await snapshot("I4-agents-all", state: .expanded, page: page(busy))
+        busy.codexUsage = ClaudeUsage(session: .init(percent: 12, resetsAt: Date().addingTimeInterval(9000), name: "5 hours"), week: .init(percent: 93, resetsAt: Date().addingTimeInterval(2 * 86_400), name: "Week"), updatedAt: Date())
+        try await snapshot("I7-agents-both-plans", state: .expanded, page: page(busy))
+        quiet.tools = [.claude: true, .codex: true]
+        quiet.codexUsage = busy.codexUsage
+        try await snapshot("I8-agents-both-plans-quiet", state: .expanded, page: page(quiet))
+        busy.codexUsage = nil
         busy.names = ["1": "New landing page", "2": "Fix the sign-in page so it remembers people"]
         try await snapshot("I5-agents-names", state: .expanded, page: page(busy))
         func used(_ id: String, _ tool: AgentTool, _ name: String?, _ project: String, _ tokens: AgentTokens, _ cost: Double?) -> AgentConversation {
@@ -314,6 +320,16 @@ struct SnapshotTests {
         try await snapshot("J-agents-ask", state: .expanded, page: page(busy))
         let current = try #require(busy.currentRequest)
         try await snapshot("K-agents-alert", state: .peek, activity: AgentsModule.asking(busy.title(current.session), current.request), attention: true)
+        let sections = #"{"question":"Which sections should the page have?","header":"Sections","options":[{"label":"Prices","description":"What each plan costs, side by side"},{"label":"Reviews","description":"What people say about it"},{"label":"Questions","description":"Short answers to what people ask most often"},{"label":"Contact","description":"A form and an address"}],"multiSelect":true}"#
+        let style = #"{"question":"Which style should the new page follow?","header":"Style","options":[{"label":"Match the rest of the site (Recommended)","description":"Same colours and type as now"},{"label":"Start fresh","description":"A new look, tried on this page first"}],"multiSelect":false}"#
+        for (name, list) in [("K2-agents-question", style), ("K3-agents-questions", "\(sections),\(style)")] {
+            let json = #"{"session_id":"4","hook_event_name":"PermissionRequest","cwd":"/x/landing-page","tool_name":"AskUserQuestion","tool_input":{"questions":[\#(list)]}}"#
+            let asked = AgentsModule()
+            let event = try #require(AgentEvent(tool: .claude, app: "com.apple.Terminal", json: Data(json.utf8)))
+            _ = asked.board.handle(event, request: UUID())
+            #expect(asked.currentRequest?.request.questions != nil)
+            try await snapshot(name, state: .expanded, page: page(asked))
+        }
     }
 
     @Test func downloads() async throws {
