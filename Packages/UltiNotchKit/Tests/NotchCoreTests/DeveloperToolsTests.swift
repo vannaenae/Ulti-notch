@@ -394,9 +394,9 @@ struct DeveloperToolsTests {
         let day = "\(far.formatted(.dateTime.weekday(.abbreviated))) \(far.formatted(date: .omitted, time: .shortened))"
         #expect(text(.claude, "5 hours", 80.2, 13_200) == "Claude: 80% of 5 hours used, resets \(time)")
         #expect(text(.claude, "5 hours", 99.7, 13_200) == "Claude: 99% of 5 hours used, resets \(time)")
-        #expect(text(.claude, "5 hours", 100, 13_200) == "Claude: 5-hour limit reached, resets \(time)")
-        #expect(text(.codex, "Week", 91, 2 * 86_400) == "Codex: 91% used this week, resets \(day)")
-        #expect(text(.codex, "Week", 100, 2 * 86_400) == "Codex: weekly limit reached, resets \(day)")
+        #expect(text(.claude, "5 hours", 100, 13_200) == "Claude: 5-hour limit hit, resets \(time)")
+        #expect(text(.codex, "Week", 91, 2 * 86_400) == "Codex: 91% this week, resets \(day)")
+        #expect(text(.codex, "Week", 100, 2 * 86_400) == "Codex: weekly limit hit, resets \(day)")
     }
 
     @Test func requestArrivesInPieces() {

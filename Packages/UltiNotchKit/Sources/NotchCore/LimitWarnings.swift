@@ -19,13 +19,13 @@ public struct LimitWarning: Equatable, Sendable {
     /// 99.6 isn't the limit yet, so it doesn't say 100.
     public var shownPercent: Int { isUsedUp ? 100 : min(99, Int(percent.rounded())) }
 
-    /// One line, with the day when it isn't today.
+    /// One short line, or the notch cuts off the time. With the day when it isn't today.
     public func text(now: Date = Date()) -> String {
         let time = resetsAt.formatted(date: .omitted, time: .shortened)
         let reset = Calendar.current.isDate(resetsAt, inSameDayAs: now) ? time : "\(resetsAt.formatted(.dateTime.weekday(.abbreviated))) \(time)"
         let plan = tool == .claude ? "Claude" : "Codex"
-        if isUsedUp { return "\(plan): \(limitName) limit reached, resets \(reset)" }
-        let used = window == "Week" ? "used this week" : "of \(window) used"
+        if isUsedUp { return "\(plan): \(limitName) limit hit, resets \(reset)" }
+        let used = window == "Week" ? "this week" : "of \(window) used"
         return "\(plan): \(shownPercent)% \(used), resets \(reset)"
     }
 
