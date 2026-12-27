@@ -93,6 +93,16 @@ case "rclick":
         CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .right)?.post(tap: .cghidEventTap)
         usleep(60_000)
     }
+case "scroll": // scroll <x> <y> <lines>: turns a mouse wheel, one line at a time. Negative is down.
+    let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!), lines = Int32(args[4])!
+    post(.mouseMoved, p)
+    usleep(200_000)
+    for _ in 0..<abs(lines) {
+        let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: lines.signum(), wheel2: 0, wheel3: 0)
+        event?.location = p
+        event?.post(tap: .cghidEventTap)
+        usleep(30_000)
+    }
 case "pixel": // pixel <x> <y>: its colour, 0 to 255. Points, on the main screen.
     let shot = Process()
     shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")

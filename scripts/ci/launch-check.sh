@@ -140,6 +140,22 @@ read -r _ X4 W4 state < <(tail -1 full.log)
 [ "$state" = window ] && [ $((X4 - C)) -le 2 ] && [ $((C - X4)) -le 2 ] && [ $((W4 - C)) -le 2 ] && echo "PASS snap out of full screen" || bad="$bad snap-full-screen"
 kill $full; wait $full 2>/dev/null; sleep 2; stop
 
+echo "== a mouse wheel moves the clipboard's cards, both ways"
+scroll_clipboard() { # <size> <x of the last card from the middle> <x of the first> <y>
+  local end start n
+  run -onboarded YES -island.size "$1"
+  for n in 1 2 3 4 5 6 7; do printf "scroll $n" | pbcopy; sleep 1.2; done
+  ./drag press 9 control-option; sleep 1; ./drag scroll $C "$4" -40; sleep 0.7; shot "clipboard-scrolled-$1"
+  ./drag click $((C+$2)) "$4"; sleep 1; end=$(pbpaste)
+  # The copied card is now the first one, so 7 comes second.
+  ./drag scroll $C "$4" 40; sleep 0.7; shot "clipboard-back-$1"; ./drag click $((C+$3)) "$4"; sleep 1; start=$(pbpaste)
+  echo "size $1: last card '$end', second card '$start'"
+  [ "$end" = "scroll 1" ] && [ "$start" = "scroll 7" ] && echo "PASS clipboard scrolls at $1" || bad="$bad clipboard-scroll-$1"
+  ./drag press 53 none; ./drag move $C 600; sleep 1; stop
+}
+scroll_clipboard 1 180 -50 100
+scroll_clipboard 1.5 270 -75 135
+
 echo "== full screen: point at the notch, or click it"
 from_full_screen() { # <name> <move|click> <hidden|small> <settings...>
   local name=$1 how=$2 resting=$3 full rest out again before after; shift 3

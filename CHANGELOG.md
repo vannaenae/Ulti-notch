@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed
+- Clipboard and file tray: scroll up and down, or turn a mouse wheel, to move along the cards. Swiping sideways still works.
+
 ## [0.3.0-preview.9] - 2026-12-27
 
 ### Added

@@ -289,14 +289,19 @@ final class IslandController {
             let dx = isScroll ? event.scrollingDeltaX : 0
             let dy = isScroll ? (event.isDirectionInvertedFromDevice ? event.scrollingDeltaY : -event.scrollingDeltaY) : 0
             let began = isScroll && event.phase.contains(.began)
+            // A wheel counts in lines, and a slow click is only a fraction of one.
+            let raw = isScroll ? event.scrollingDeltaY : 0
+            let points = !isScroll || event.hasPreciseScrollingDeltas ? raw : raw.sign == .minus ? min(raw, -1) * 30 : max(raw, 1) * 30
+            let isVertical = abs(dy) > abs(dx)
             let isEscape = type == .keyDown && event.keyCode == 53
-            MainActor.assumeIsolated {
-                guard let self else { return }
+            let wasUsed = MainActor.assumeIsolated {
+                guard let self else { return false }
                 if type != .keyDown { self.pointerMoved() }
                 if isScroll, self.isInside { self.scrolled(dx: dx, dy: dy, began: began) }
                 if isEscape { self.send(.escapePressed) }
+                return isVertical && self.slideCards(by: points)
             }
-            return event
+            return wasUsed ? nil : event
         }
         if let local { monitors.append(local) }
 
@@ -460,6 +465,25 @@ final class IslandController {
             guard content.pages.indices.contains(next) else { return }
             model.pageID = content.pages[next].id
         }
+    }
+
+    /// Cards lie in a row, but a wheel only turns up and down and fingers prefer it too.
+    private func slideCards(by points: CGFloat) -> Bool {
+        guard isInside, machine.state.isOpen, model.overlay == .none, !isOverHeader,
+              let page = content.pages.first(where: { $0.id == model.pageID }) ?? content.pages.first, page.scrollsSideways,
+              let list = panel.contentView.flatMap(Self.wideList), let row = list.documentView else { return false }
+        let clip = list.contentView
+        let end = max(0, row.frame.width - clip.bounds.width)
+        clip.scroll(to: CGPoint(x: min(max(0, clip.bounds.minX - points), end), y: clip.bounds.minY))
+        list.reflectScrolledClipView(clip)
+        return true
+    }
+
+    /// The scroll view on the page whose content is wider than it is.
+    private static func wideList(in view: NSView) -> NSScrollView? {
+        if let list = view as? NSScrollView, let row = list.documentView, row.frame.width > list.contentView.bounds.width + 1 { return list }
+        for child in view.subviews { if let found = wideList(in: child) { return found } }
+        return nil
     }
 
     private var isOverHeader: Bool {
