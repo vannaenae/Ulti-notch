@@ -17,10 +17,18 @@ func post(_ type: CGEventType, _ p: CGPoint) {
 
 final class DragView: NSView, NSDraggingSource {
     let file = URL(fileURLWithPath: args.count > 2 ? args[2] : "/etc/hosts")
+    // Looked up before the window shows. The first lookup of a kind of file can take many seconds,
+    // and during a drag that left the mouse button up before the drag had begun.
+    private lazy var icon: NSImage = {
+        let icon = NSWorkspace.shared.icon(forFile: file.path)
+        _ = icon.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        return icon
+    }()
+    func prepare() -> Self { _ = icon; return self }
     override func mouseDown(with event: NSEvent) {}
     override func mouseDragged(with event: NSEvent) {
         let item = NSDraggingItem(pasteboardWriter: file as NSURL)
-        item.setDraggingFrame(CGRect(x: 0, y: 0, width: 48, height: 48), contents: NSWorkspace.shared.icon(forFile: file.path))
+        item.setDraggingFrame(CGRect(x: 0, y: 0, width: 48, height: 48), contents: icon)
         beginDraggingSession(with: [item], event: event, source: self)
     }
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
@@ -34,7 +42,7 @@ case "window":
     let top = NSScreen.screens[0].frame.maxY
     let window = NSWindow(contentRect: CGRect(x: 120, y: top - 620, width: 420, height: 260), styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
     window.title = "Drag me"
-    window.contentView = DragView()
+    window.contentView = DragView().prepare()
     window.makeKeyAndOrderFront(nil)
     app.activate(ignoringOtherApps: true)
     var last = CGRect.zero

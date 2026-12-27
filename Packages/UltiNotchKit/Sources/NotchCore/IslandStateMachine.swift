@@ -204,7 +204,7 @@ public struct IslandStateMachine: Hashable, Sendable {
             return open(.expanded)
 
         case .timerFired(.collapseGrace):
-            guard state == .expanded, !isPointerInside, !isDragging else { return [] }
+            guard state == .expanded, behavior.collapsesOnPointerExit, !isPointerInside, !isDragging else { return [] }
             return close()
 
         case .timerFired(.peekSettle):

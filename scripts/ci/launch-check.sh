@@ -4,6 +4,8 @@ set -uo pipefail
 bad=""
 APP="$1"; BIN="$APP/Contents/MacOS/UltiNotch"; bridge="$APP/Contents/Resources/MediaBridge"
 fail() { echo "::error::$1"; exit 1; }
+# Waits for the drag window: its first line can take a while on a busy machine.
+ready() { for _ in $(seq 120); do grep -q '^frame' "$1" && return; sleep 0.5; done; fail "the drag window never opened"; }
 shot() { screencapture -x s.png && sips -s format jpeg -s formatOptions 70 -Z 1600 s.png --out s.jpg >/dev/null; echo "IMG app-$1 $(base64 -i s.jpg | tr -d '\n')"; }
 run() { "$BIN" "$@" > app.log 2>&1 & pid=$!; sleep 6; kill -0 $pid || { cat app.log; fail "app crashed with: $*"; }; }
 stop() { kill $pid; wait $pid 2>/dev/null; sleep 1; }
@@ -53,7 +55,7 @@ echo "screen width $W"
 mkdir -p files; sips -s format png "$APP/Contents/Resources/AppIcon.icns" --out files/photo.png >/dev/null; FILE="$PWD/files/photo.png"
 defaults delete $ID shelf.items 2>/dev/null
 run -onboarded YES -module.app.ultinotch.snap.enabled YES -module.app.ultinotch.hud.enabled YES -module.app.ultinotch.downloads.enabled YES
-./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; cat window.log
+./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log; cat window.log
 read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 
 echo "== hover"; ./drag move $C 6; sleep 1; shot hover; ./drag move $C 600; sleep 1
@@ -79,6 +81,8 @@ echo "== volume key"; ./drag key 0; sleep 0.5; shot volume
 echo "== a download"
 swiftc -swift-version 5 -o download "$(dirname "$0")/FakeDownload.swift" || fail "fake download"
 ./download & sleep 4; shot download; wait $!; sleep 1; shot downloaded
+./drag press 49 option; sleep 1; ./drag type "downloads"; sleep 0.5; ./drag press 36 none; sleep 1; shot downloads-list; ./drag press 53 none; sleep 1
+defaults read $ID downloads.finished >/dev/null 2>&1 && echo "PASS finished download kept" || bad="$bad downloads-list"
 
 echo "== command palette: tidy JSON"
 mkdir -p site; (cd site && exec python3 -m http.server 48123 >/dev/null 2>&1) & web=$!; sleep 1
@@ -109,7 +113,7 @@ kill $helper; stop
 echo "== bigger: the same clicks land at 150%"
 rm -f files/photo*.jpg
 run -onboarded YES -island.size 1.5 -island.style glass
-./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
+./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 ./drag move $C 6; sleep 1; shot big-hover; ./drag move $C 600; sleep 1
 ./drag drag $((X+200)) $((Y+150)) $C 24 $((C+81)) 113 1; sleep 1.5; shot big-convert
 ./drag click $((C-192)) 168; sleep 2; [ -s files/photo.jpg ] && echo "PASS bigger convert" || bad="$bad big-convert"
@@ -194,7 +198,7 @@ press_in_settings() { # <dx> <dy> from the window's corner
   ./drag click $(osascript -e 'tell application "System Events" to tell process "UltiNotch" to get position of window "UltiNotch Settings"' | tr -d ' ' | awk -F, -v x="$1" -v y="$2" '{print $1+x, $2+y}'); }
 run -onboarded YES -demoSettings YES; press_in_settings 550 14; sleep 0.5; shot settings-general; press_in_settings 737 119; sleep 2; shot no-menu-icon
 [ "$(defaults read $ID menuBar.shows)" = 0 ] && kill -0 $pid && echo "PASS menu bar icon" || bad="$bad menu-icon"
-press_in_settings 698 390; sleep 2
+press_in_settings 698 494; sleep 2
 kill -0 $pid 2>/dev/null && { bad="$bad quit"; stop; } || echo "PASS quit from settings"
 defaults delete $ID menuBar.shows 2>/dev/null
 
@@ -218,8 +222,10 @@ read -r line; case "\$line" in *get_usage*) echo '{"type":"control_response","re
 E
 chmod +x ~/.local/bin/claude
 for id in a a b; do echo '{"type":"assistant","timestamp":"'$date'.000Z","message":{"id":"'$id'","usage":{"input_tokens":3,"cache_creation_input_tokens":90000,"cache_read_input_tokens":2400000,"output_tokens":18000}}}'; done > ~/.claude/projects/my-app/1.jsonl
+{ echo '{"type":"assistant","sessionId":"1","cwd":"/x/my-app","timestamp":"'$date'.000Z","message":{"id":"c","usage":{"input_tokens":30000,"output_tokens":900}}}'
+  echo '{"type":"ai-title","aiTitle":"Fix the sign-in page","sessionId":"1"}'; echo '{"type":"cost-state","sessionId":"1","totalCostUSD":1.24}'; } >> ~/.claude/projects/my-app/1.jsonl
 defaults delete $ID agents.claudeUsage 2>/dev/null
-run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 4; shot claude-usage; ./drag move $C 600; stop
+run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 4; shot claude-usage; ./drag click $C 69; sleep 1; shot claude-conversations; ./drag move $C 600; stop
 defaults read $ID agents.claudeUsage >/dev/null 2>&1 && echo "PASS asked Claude Code" || bad="$bad claude-asked"
 defaults delete $ID agents.claudeUsage 2>/dev/null
 
@@ -236,6 +242,9 @@ hook UserPromptSubmit; hook PermissionRequest > answer.json & asked=$!; sleep 1;
 grep -q '"allow"' answer.json && echo "PASS approve from the notch" || bad="$bad approve"
 ./drag move $C 600; sleep 1; hook Stop; sleep 1; shot agent-done; stop
 run -onboarded YES -module.app.ultinotch.agents.enabled YES -demoSettings YES -demoTab app.ultinotch.agents; shot settings-agents; stop
+echo "== tabs in the user's order, in their colour"
+run -onboarded YES -demoSettings YES -demoTab tabs -island.tabOrder '("app.ultinotch.controls")' -island.hiddenTabs '("app.ultinotch.mirror")' -island.accent pink
+shot settings-tabs; ./drag move $C 6; sleep 1; shot tabs-own-order; ./drag move $C 600; stop
 run -onboarded YES -demoSettings YES -demoTab shortcuts; shot shortcuts; stop
 echo "== lyrics service"
 curl -s -m 15 -A UltiNotch 'https://lrclib.net/api/get?track_name=Bohemian%20Rhapsody&artist_name=Queen&album_name=A%20Night%20at%20the%20Opera&duration=354' | python3 -c 'import json,sys; d=json.load(sys.stdin); print("PASS lyrics service, synced lines:", (d.get("syncedLyrics") or "").count("["))' || echo "lyrics service did not answer"

@@ -159,7 +159,7 @@ struct ShelfView: View {
         HStack(spacing: 6) {
             Text("Convert to").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
             ForEach(ConversionFormat.common(to: module.pendingConversion)) { format in
-                Button(format.label) { Task { await module.convert(module.pendingConversion, to: format) } }.buttonStyle(PillStyle(tint: .accentColor))
+                Button(format.label) { Task { await module.convert(module.pendingConversion, to: format) } }.buttonStyle(PillStyle(tint: .islandAccent))
             }
             Spacer()
             Button("Not now") { module.cancelConversion() }.buttonStyle(PillStyle())

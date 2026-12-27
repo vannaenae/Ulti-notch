@@ -1,13 +1,21 @@
 import AppKit
 import NotchCore
 import Quartz
+import UniformTypeIdentifiers
 
 /// Finder-style actions on a file. The only place modules reach AppKit file APIs.
 @MainActor
 public enum FileActions {
     public static func icon(for url: URL) -> NSImage { NSWorkspace.shared.icon(forFile: url.path) }
 
-    public static func open(_ url: URL) { NSWorkspace.shared.open(url) }
+    /// For a name alone: looking at the file itself could bring up a permission prompt.
+    public static func icon(named name: String) -> NSImage {
+        NSWorkspace.shared.icon(for: UTType(filenameExtension: (name as NSString).pathExtension) ?? .data)
+    }
+
+    /// False when it's gone.
+    @discardableResult
+    public static func open(_ url: URL) -> Bool { NSWorkspace.shared.open(url) }
 
     public static func revealInFinder(_ url: URL) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
 

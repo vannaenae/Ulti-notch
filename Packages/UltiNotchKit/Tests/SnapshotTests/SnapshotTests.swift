@@ -158,7 +158,7 @@ struct SnapshotTests {
         let sizes = IslandPreferences.sizes
         let plain = DisplayGeometry(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), menuBarHeight: 24)
         try await snapshot("S-smallest", state: .expanded, size: sizes.lowerBound)
-        try await snapshot("S-smallest-all-tabs", state: .expanded, size: sizes.lowerBound, moreTabs: ["switch.2", "terminal.fill", "note.text"])
+        try await snapshot("S-smallest-all-tabs", state: .expanded, size: sizes.lowerBound, moreTabs: ["switch.2", "terminal.fill", "note.text", "arrow.down.circle.fill"])
         try await snapshot("S-biggest", state: .expanded, size: sizes.upperBound)
         try await snapshot("S-biggest-panel", state: .panel, size: sizes.upperBound)
         try await snapshot("S-biggest-no-notch", state: .expanded, on: plain, size: sizes.upperBound)
@@ -286,7 +286,7 @@ struct SnapshotTests {
         let quiet = AgentsModule()
         quiet.tools = [.claude: true]
         quiet.usage = busy.usage
-        quiet.tokens = ClaudeTokens(input: 11_478_000, output: 56_600, cached: 10_391_000)
+        quiet.tokens = AgentTokens(input: 11_478_000, output: 56_600, cached: 10_391_000)
         try await snapshot("I2-agents-usage", state: .expanded, page: page(quiet))
         let signedOut = AgentsModule()
         signedOut.tools = [.claude: true]
@@ -295,11 +295,58 @@ struct SnapshotTests {
         try await snapshot("I3-agents-sign-in", state: .expanded, page: page(signedOut))
         busy.tokens = quiet.tokens
         try await snapshot("I4-agents-all", state: .expanded, page: page(busy))
+        busy.names = ["1": "New landing page", "2": "Fix the sign-in page so it remembers people"]
+        try await snapshot("I5-agents-names", state: .expanded, page: page(busy))
+        func used(_ id: String, _ tool: AgentTool, _ name: String?, _ project: String, _ tokens: AgentTokens, _ cost: Double?) -> AgentConversation {
+            AgentConversation(id: id, tool: tool, name: name, project: project, tokens: tokens, cost: cost, updatedAt: Date())
+        }
+        let list = [used("2", .claude, "Fix the sign-in page so it remembers people", "api", AgentTokens(input: 11_478_000, output: 56_600), 12.4),
+                    used("1", .codex, "New landing page", "landing-page", AgentTokens(input: 820_000, output: 9_100), 0.93),
+                    used("4", .codex, nil, "experiments", AgentTokens(input: 4_000, output: 310), nil),
+                    used("5", .claude, "Weekly numbers", "reports", AgentTokens(input: 96_000, output: 2_000), 0.31)]
+        try await snapshot("I6-agents-conversations", state: .expanded, page: ModulePage(id: TimerModule.descriptor.id, title: "AI Coding", symbol: "terminal.fill",
+                                                                                        view: AnyView(ConversationList(conversations: list) {})))
         let ask = AgentEvent(tool: .claude, session: "3", name: "PermissionRequest", project: "my-app", toolName: "Bash", detail: "git push origin main")
         _ = busy.board.handle(ask, request: UUID())
         try await snapshot("J-agents-ask", state: .expanded, page: page(busy))
         let current = try #require(busy.currentRequest)
-        try await snapshot("K-agents-alert", state: .peek, activity: AgentsModule.asking(current.session, current.request), attention: true)
+        try await snapshot("K-agents-alert", state: .peek, activity: AgentsModule.asking(busy.title(current.session), current.request), attention: true)
+    }
+
+    @Test func downloads() async throws {
+        let page = { (m: DownloadsModule) in ModulePage(id: TimerModule.descriptor.id, title: "Downloads", symbol: "arrow.down.circle.fill", view: AnyView(DownloadsView(module: m))) }
+        let module = DownloadsModule(defaults: try #require(UserDefaults(suiteName: "snap-\(UUID().uuidString)")))
+        try await snapshot("O-downloads-empty", state: .expanded, page: page(module))
+        for name in ["Contract.pdf", "holiday-photos.zip", "A very long name for a film that somebody sent over yesterday evening.mp4"] {
+            module.show(.finished(name: name, file: URL(fileURLWithPath: "/d/\(name)")))
+        }
+        try await snapshot("O-downloads", state: .expanded, page: page(module))
+        module.show(.running(count: 2, fraction: 0.4))
+        try await snapshot("O-downloads-running", state: .expanded, page: page(module))
+    }
+
+    @Test func tabsFollowTheUsersOrder() throws {
+        let defaults = try #require(UserDefaults(suiteName: "tabs-\(UUID().uuidString)"))
+        let preferences = IslandPreferences(defaults: defaults)
+        let pages = ["a.b.one", "a.b.two", "a.b.three"].map { ModulePage(id: ModuleID(rawValue: $0), title: $0, symbol: "star", view: AnyView(EmptyView())) }
+        let content = IslandContent()
+        content.pages = preferences.arranged(pages)
+        #expect(content.tabs.map(\.title) == ["a.b.one", "a.b.two", "a.b.three"])
+        preferences.tabOrder = ["a.b.three", "a.b.gone", "a.b.one"]
+        preferences.hiddenTabs = ["a.b.three"]
+        content.pages = IslandPreferences(defaults: defaults).arranged(pages)
+        #expect(content.pages.map(\.title) == ["a.b.three", "a.b.one", "a.b.two"] && content.tabs.map(\.title) == ["a.b.one", "a.b.two"])
+        // Hidden ones still open when asked for by name.
+        #expect(content.page("a.b.three")?.title == "a.b.three" && content.page(nil)?.title == "a.b.one")
+    }
+
+    @Test func accentIsRemembered() throws {
+        defer { IslandAccent.shared.choice = .system }
+        let defaults = try #require(UserDefaults(suiteName: "accent-\(UUID().uuidString)"))
+        IslandPreferences(defaults: defaults).accent = .pink
+        #expect(IslandAccent.shared.choice == .pink)
+        IslandAccent.shared.choice = .system
+        #expect(IslandPreferences(defaults: defaults).accent == .pink && IslandAccent.shared.choice == .pink)
     }
 
     @Test func palette() async throws { try await snapshot("L-palette", state: .expanded, overlay: .palette) }

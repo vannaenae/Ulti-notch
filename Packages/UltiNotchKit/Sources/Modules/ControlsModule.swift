@@ -219,15 +219,15 @@ struct ControlsView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHGrid(rows: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
                 ForEach(module.controls) { control in
-                    ControlTile(symbol: control.symbol, label: control.label, help: control.title, isOn: module.isOn(control), tint: control == .mute ? .red : .accentColor) {
+                    ControlTile(symbol: control.symbol, label: control.label, help: control.title, isOn: module.isOn(control), tint: control == .mute ? .red : .islandAccent) {
                         await module.perform(control)
                     }
                 }
                 ForEach(module.shortcuts, id: \.self) { name in
-                    ControlTile(symbol: "square.stack.3d.up.fill", label: name, help: "Run “\(name)”", isOn: module.running.contains(name), tint: .accentColor) { await module.run(shortcut: name) }
+                    ControlTile(symbol: "square.stack.3d.up.fill", label: name, help: "Run “\(name)”", isOn: module.running.contains(name), tint: .islandAccent) { await module.run(shortcut: name) }
                 }
                 if module.shortcuts.isEmpty, !Edition.isAppStore {
-                    ControlTile(symbol: "plus", label: "Add shortcut", help: "Choose from your shortcuts in Settings", isOn: false, tint: .accentColor) { module.openSettings?() }
+                    ControlTile(symbol: "plus", label: "Add shortcut", help: "Choose from your shortcuts in Settings", isOn: false, tint: .islandAccent) { module.openSettings?() }
                 }
             }
         }

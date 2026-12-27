@@ -9,7 +9,8 @@ struct ModulesTests {
         let all = [MediaModule.descriptor, BatteryModule.descriptor, ShelfModule.descriptor, ClipboardModule.descriptor,
                    CalendarModule.descriptor, TimerModule.descriptor, MirrorModule.descriptor, HUDModule.descriptor,
                    WindowSnapModule.descriptor, LockScreenModule.descriptor, HeadphonesModule.descriptor,
-                   DownloadsModule.descriptor, MicModule.descriptor, GranolaModule.descriptor, AgentsModule.descriptor]
+                   DownloadsModule.descriptor, MicModule.descriptor, GranolaModule.descriptor, AgentsModule.descriptor,
+                   ControlsModule.descriptor]
         for descriptor in all {
             #expect(descriptor.validationIssues.isEmpty, "\(descriptor.id)")
         }
@@ -21,6 +22,25 @@ struct ModulesTests {
         #expect(HeadphonesModule.symbol(for: "WH-1000XM5") == "headphones")
         #expect(HeadphonesModule.content(for: .init(name: "Buds", battery: 0.15)).trailing == .text("15%", tint: .critical))
         #expect(HeadphonesModule.content(for: .init(name: "Buds")).trailing == .symbol("checkmark", tint: .positive))
+    }
+
+    @Test func finishedDownloadsAreKept() throws {
+        let defaults = try #require(UserDefaults(suiteName: "downloads-\(UUID().uuidString)"))
+        let module = DownloadsModule(defaults: defaults)
+        let film = URL(fileURLWithPath: "/d/film.mp4")
+        module.show(.running(count: 1, fraction: 0.5))
+        #expect(module.running?.percent == 50 && module.finished.isEmpty)
+        module.show(.running(count: 0, fraction: nil))
+        module.show(.finished(name: "film.mp4", file: film))
+        module.show(.finished(name: "notes.pdf", file: URL(fileURLWithPath: "/d/notes.pdf")))
+        // Again, so it moves to the top rather than being there twice.
+        module.show(.finished(name: "film.mp4", file: film))
+        #expect(module.running == nil && module.finished.map(\.name) == ["film.mp4", "notes.pdf"])
+        #expect(DownloadsModule(defaults: defaults).finished == module.finished)
+        for n in 0..<30 { module.show(.finished(name: "\(n)", file: nil)) }
+        #expect(module.finished.count == DownloadsModule.limit.value && module.finished.first?.name == "29")
+        module.clear()
+        #expect(DownloadsModule(defaults: defaults).finished.isEmpty)
     }
 
     @Test func hexColours() {

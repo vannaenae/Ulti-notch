@@ -90,9 +90,10 @@ final class AppModel {
         shortcuts.perform = { [weak self] in self?.perform($0) }
         shortcuts.isAvailable = { [weak self] in self?.isAvailable($0) ?? false }
         shortcuts.openPage = { [weak self] index in
-            guard let self, content.pages.indices.contains(index) else { return }
-            displays?.toggle(page: content.pages[index].id)
+            guard let self, content.tabs.indices.contains(index) else { return }
+            displays?.toggle(page: content.tabs[index].id)
         }
+        preferences.onTabsChange = { [weak self] in self?.rebuildPages() }
         preferences.onChange = { [weak self] in self?.displays?.preferencesChanged() }
     }
 
@@ -193,7 +194,7 @@ final class AppModel {
             pages.append(ModulePage(id: descriptor.id, title: descriptor.name, symbol: descriptor.symbolName, view: view,
                                     scrollsSideways: [ShelfModule.descriptor.id, ClipboardModule.descriptor.id, ControlsModule.descriptor.id].contains(descriptor.id)))
         }
-        content.pages = pages
+        content.pages = preferences.arranged(pages)
         let mic = module(MicModule.self, MicModule.descriptor.id)?.headerView()
         let battery = module(BatteryModule.self, BatteryModule.descriptor.id)?.headerView()
         content.status = AnyView(HStack(spacing: 2) { mic; battery })

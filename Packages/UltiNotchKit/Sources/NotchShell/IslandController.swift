@@ -54,6 +54,7 @@ final class IslandController {
     /// Drag pasteboard version when the mouse went down; a change means a real drag began.
     private var dragBaseline = NSPasteboard(name: .drag).changeCount
     private var isFileDragNear = false
+    private var lastPage: ModuleID?
     private var isDropTargeted = false
     private var announced: LiveActivity?
     private var sizePreview: Task<Void, Never>?
@@ -105,6 +106,8 @@ final class IslandController {
     func preferencesChanged() {
         machine.behavior.expandsOnHover = preferences.expandsOnHover
         machine.behavior.hoverIntentDelay = preferences.hoverDelay
+        machine.behavior.collapseDelay = preferences.closeDelay
+        machine.behavior.swipeGesturesEnabled = preferences.swipes
         if model.scale != preferences.size {
             model.scale = preferences.size
             panel.enlargement = model.scale
@@ -130,6 +133,8 @@ final class IslandController {
         send(.activityAvailabilityChanged(primary != nil))
         if let primary, primary.requestsPeek, primary.content.headline != nil,
            primary.id != announced?.id || primary.content.headline != announced?.content.headline {
+            // Something waiting for an answer shows even if the user wants no other names.
+            machine.behavior.attentionDuration = preferences.announcementTime > 0 || primary.priority < .critical ? preferences.announcementTime : 2.5
             send(.activityRequestedAttention)
         }
         announced = primary
@@ -162,6 +167,8 @@ final class IslandController {
     /// Opens on a given page. Used by the welcome guide and for screenshots.
     func open(page: ModuleID?) {
         if model.overlay == .palette { model.overlay = .none }
+        // The pointer may have just left, but this was asked for.
+        timers.removeValue(forKey: .collapseGrace)?.cancel()
         if !machine.state.isOpen { show() }
         if let page { model.pageID = page }
     }
@@ -230,8 +237,9 @@ final class IslandController {
             if isOpen, preferences.haptics {
                 NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
             }
-            if isOpen, model.pageID == nil { model.pageID = content.urgentPage?() }
+            if isOpen, model.pageID == nil { model.pageID = content.urgentPage?() ?? (preferences.opensOnLastPage ? lastPage : nil) }
             if !isOpen {
+                lastPage = model.pageID
                 model.pageID = nil
                 machine.behavior.collapsesOnPointerExit = true
                 onClosed()
@@ -463,20 +471,18 @@ final class IslandController {
             scrollHandled = true
             // Inside an open page, vertical scrolling belongs to its list.
             if !machine.state.isOpen || isOverHeader { send(scroll.height > 0 ? .swipedDown : .swipedUp) }
-        } else if abs(scroll.width) > threshold, machine.state.isOpen, !isPaletteOpen, content.pages.count > 1 {
+        } else if abs(scroll.width) > threshold, machine.state.isOpen, !isPaletteOpen, preferences.swipes, let page = content.page(model.pageID) {
             scrollHandled = true
-            let index = content.pages.firstIndex { $0.id == model.pageID } ?? 0
+            guard isOverHeader || !page.scrollsSideways, let index = content.tabs.firstIndex(where: { $0.id == page.id }) else { return }
             let next = index + (scroll.width < 0 ? 1 : -1)
-            guard isOverHeader || !content.pages[index].scrollsSideways else { return }
-            guard content.pages.indices.contains(next) else { return }
-            model.pageID = content.pages[next].id
+            if content.tabs.indices.contains(next) { model.pageID = content.tabs[next].id }
         }
     }
 
     /// Cards lie in a row, but a wheel only turns up and down and fingers prefer it too.
     private func slideCards(by points: CGFloat) -> Bool {
         guard isInside, machine.state.isOpen, model.overlay == .none, !isOverHeader,
-              let page = content.pages.first(where: { $0.id == model.pageID }) ?? content.pages.first, page.scrollsSideways,
+              let page = content.page(model.pageID), page.scrollsSideways,
               let list = panel.contentView.flatMap(Self.wideList), let row = list.documentView else { return false }
         let clip = list.contentView
         let end = max(0, row.frame.width - clip.bounds.width)
