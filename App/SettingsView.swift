@@ -70,6 +70,8 @@ struct SettingsView: View {
 @MainActor
 func setOpensAtLogin(_ on: Bool) -> Bool {
     let app = SMAppService.mainApp
+    // The switch going back by itself also gets here. Switching off then would cancel an approval the user still has to give.
+    guard on != (app.status == .enabled) else { return on }
     do { try on ? app.register() : app.unregister() } catch {
         // Waiting for the user's approval also counts as an error. The page for that says enough.
         if app.status != .requiresApproval { NSAlert(error: error).runModal() }
@@ -88,9 +90,8 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: Binding(get: { launchesAtLogin }, set: { launchesAtLogin = setOpensAtLogin($0) })) {
-                    Explained(title: "Open at login", detail: "Start UltiNotch when you sign in.")
-                }
+                Toggle(isOn: $launchesAtLogin) { Explained(title: "Open at login", detail: "Start UltiNotch when you sign in.") }
+                    .onChange(of: launchesAtLogin) { _, on in launchesAtLogin = setOpensAtLogin(on) }
                 if updater.isAvailable {
                     Toggle(isOn: $checksForUpdates) { Explained(title: "Update automatically", detail: "Checks once a day and asks before installing.") }
                         .onAppear { checksForUpdates = updater.checksAutomatically }

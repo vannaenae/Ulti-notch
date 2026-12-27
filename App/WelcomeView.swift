@@ -100,7 +100,8 @@ private struct ConnectStep: View {
                     }
                 }
                 row("power", .gray, "Open at login", "So it's always there.") {
-                    Toggle("Open at login", isOn: Binding(get: { launchesAtLogin }, set: { launchesAtLogin = setOpensAtLogin($0) }))
+                    Toggle("Open at login", isOn: $launchesAtLogin)
+                        .onChange(of: launchesAtLogin) { _, on in launchesAtLogin = setOpensAtLogin(on) }
                 }
             }
             .toggleStyle(.switch)

@@ -74,6 +74,10 @@ final class ShortcutStore {
             }
             shortcuts[action] = try? JSONDecoder().decode(Shortcut.self, from: saved)
         }
+        // An update can bring a standard combination that the user already gave to something else. Theirs wins.
+        for action in ShortcutAction.allCases where defaults.data(forKey: Self.key(action)) == nil {
+            if shortcuts.contains(where: { $0.key != action && $0.value == action.standard }) { shortcuts[action] = nil }
+        }
     }
 
     private static func key(_ action: ShortcutAction) -> String { "shortcut.\(action.rawValue)" }

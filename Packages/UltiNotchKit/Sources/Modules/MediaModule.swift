@@ -176,8 +176,8 @@ public final class MediaModule: NotchModule {
     func toggleShuffle() {
         guard let player else { return }
         Task {
-            guard let state = await PlayerScript.shared.toggleShuffle(player) else { return openAutomationSettings() }
-            isShuffling = state.isShuffling
+            if await PlayerScript.shared.wasRefused(player) { return openAutomationSettings() }
+            if let state = await PlayerScript.shared.toggleShuffle(player) { isShuffling = state.isShuffling }
         }
     }
 
@@ -191,8 +191,8 @@ public final class MediaModule: NotchModule {
         guard spotify.isConnected else { openSettings?(); return }
         Task {
             if spotifyTrack == nil {
-                guard let state = await PlayerScript.shared.state(of: .spotify, askFirst: true) else { return openAutomationSettings() }
-                spotifyTrack = state.spotifyTrack
+                if await PlayerScript.shared.wasRefused(.spotify) { return openAutomationSettings() }
+                spotifyTrack = await PlayerScript.shared.state(of: .spotify, askFirst: true)?.spotifyTrack
             }
             guard let id = spotifyTrack else { return }
             let liked = !isLiked

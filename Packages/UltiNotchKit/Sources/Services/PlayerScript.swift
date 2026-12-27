@@ -59,12 +59,18 @@ public actor PlayerScript {
         return State(isShuffling: parts.first == "true", spotifyTrack: parts.dropFirst().first { $0.hasPrefix("spotify:track:") })
     }
 
-    private func isAllowed(_ player: Player, askFirst: Bool) -> Bool {
+    /// The user said no to this player before, and macOS won't ask again. -1743 is errAEEventNotPermitted.
+    public func wasRefused(_ player: Player) -> Bool { permission(player, askFirst: false) == -1743 }
+
+    private func isAllowed(_ player: Player, askFirst: Bool) -> Bool { permission(player, askFirst: askFirst) == noErr }
+
+    /// Nil when the player isn't running.
+    private func permission(_ player: Player, askFirst: Bool) -> OSStatus? {
         // Talking to a player that isn't running would open it.
-        guard !NSRunningApplication.runningApplications(withBundleIdentifier: player.rawValue).isEmpty else { return false }
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: player.rawValue).isEmpty else { return nil }
         let target = NSAppleEventDescriptor(bundleIdentifier: player.rawValue)
-        guard let address = target.aeDesc else { return false }
-        return AEDeterminePermissionToAutomateTarget(address, typeWildCard, typeWildCard, askFirst) == noErr
+        guard let address = target.aeDesc else { return nil }
+        return AEDeterminePermissionToAutomateTarget(address, typeWildCard, typeWildCard, askFirst)
     }
 
     private func run(_ player: Player, _ command: String) -> String? {
