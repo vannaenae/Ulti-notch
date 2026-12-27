@@ -116,12 +116,13 @@ public final class CalendarModule: NotchModule {
         } else {
             context.withdraw(key: "next")
         }
-        let midnight = Calendar.current.startOfDay(for: now).addingTimeInterval(86_400 + 60)
+        let today = Calendar.current.startOfDay(for: now)
+        if selectedDay < today { selectedDay = today }
+        let midnight = Agenda.nextDay(after: now)
         let next = min(Agenda.nextCheck(events, now: now, lead: lead) ?? midnight, midnight)
         wake = Task { [weak self] in
             try? await Task.sleep(for: .seconds(next.timeIntervalSince(now) + 0.5))
             guard !Task.isCancelled, let self else { return }
-            if next == midnight { selectedDay = Calendar.current.startOfDay(for: Date()) }
             service?.reload()
             refreshCountdown()
         }

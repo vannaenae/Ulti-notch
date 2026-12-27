@@ -75,7 +75,11 @@ public enum FileActions {
             process.arguments = ["-c", "-k", "--sequesterRsrc"] + (isFolder ? ["--keepParent"] : []) + [source.path, destination.path]
             try process.run()
             process.waitUntilExit()
-            guard process.terminationStatus == 0 else { throw CocoaError(.fileWriteUnknown) }
+            guard process.terminationStatus == 0 else {
+                // Half a zip looks like a good one.
+                try? FileManager.default.removeItem(at: destination)
+                throw CocoaError(.fileWriteUnknown)
+            }
         }.value
         return destination
     }

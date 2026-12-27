@@ -66,10 +66,12 @@ public final class GranolaModule: NotchModule {
 
     /// Runs when the page opens. Asks Granola again only if the list is older than two minutes.
     func load(force: Bool = false) async {
-        guard let service, service.isSignedIn, phase != .signingIn, force || Date().timeIntervalSince(loadedAt) > 120 else { return }
-        loadedAt = Date()
+        guard let service, service.isSignedIn, phase != .signingIn else { return }
+        guard force || Date().timeIntervalSince(loadedAt) > 120 else { return await loadNotes() }
         do {
             meetings = try await service.meetings()
+            // Not before: if the page is closed and opened again meanwhile, that asks anew.
+            loadedAt = Date()
             notes = [:]
             problem = nil
             phase = .ready
@@ -94,7 +96,11 @@ public final class GranolaModule: NotchModule {
         loadedAt = .distantPast
         phase = service?.isSignedIn == true ? .ready : .signedOut
         switch error {
-        case GranolaService.Failure.cancelled, is CancellationError: problem = nil
+        case GranolaService.Failure.cancelled: problem = nil
+        // Closing the page stops a request. Opening it again asks again.
+        case is CancellationError, URLError.cancelled:
+            problem = nil
+            if phase == .ready, meetings.isEmpty { phase = .loading }
         case GranolaService.Failure.signedOut: problem = "Please sign in again."
         case GranolaService.Failure.server(let message): problem = String(message.prefix(80))
         default: problem = "Couldn’t reach Granola."

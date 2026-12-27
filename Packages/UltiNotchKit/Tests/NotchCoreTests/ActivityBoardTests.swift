@@ -102,6 +102,14 @@ struct ActivityBoardTests {
         #expect(board.resolve(now: t0.addingTimeInterval(2), policy: .init()).primary?.id == volume.id)
     }
 
+    @Test func publishingTheSameAgainChangesNothing() {
+        var board = ActivityBoard()
+        board.upsert(activity(downloads, .normal), now: t0)
+        let before = board.resolve(now: t0, policy: .init())
+        board.upsert(activity(downloads, .normal), now: t0.addingTimeInterval(1))
+        #expect(board.resolve(now: t0.addingTimeInterval(1), policy: .init()) == before)
+    }
+
     @Test func secondaryComesFromADifferentModule() {
         var board = ActivityBoard()
         board.upsert(activity(downloads, .low, key: "a"), now: t0)

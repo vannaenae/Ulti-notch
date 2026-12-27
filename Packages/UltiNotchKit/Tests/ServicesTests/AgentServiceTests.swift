@@ -81,6 +81,22 @@ struct AgentServiceTests {
         #expect(try Data(contentsOf: file.appendingPathExtension("before-ulti-notch")) == Data(#"{"model":"opus"}"#.utf8))
     }
 
+    @Test func backupIsTheFirstFileAndStaysPrivate() throws {
+        try FileManager.default.createDirectory(at: home.appending(path: ".claude"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home.deletingLastPathComponent()) }
+        let file = home.appending(path: ".claude/settings.json"), backup = file.appendingPathExtension("before-ulti-notch")
+        let original = Data(#"{"theme":"dark"}"#.utf8)
+        try original.write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        let service = AgentService(folder: home.appending(path: "s"), home: home)
+        try service.setConnected(true, .claude)
+        #expect(try FileManager.default.attributesOfItem(atPath: backup.path)[.posixPermissions] as? Int == 0o600)
+        try service.setConnected(false, .claude)
+        try Data(#"{"theme":"light"}"#.utf8).write(to: file)
+        try service.setConnected(true, .claude)
+        #expect(try Data(contentsOf: backup) == original)
+    }
+
     @Test func usageArrivesAndTheirStatusLineStillShows() async throws {
         try FileManager.default.createDirectory(at: home.appending(path: ".claude"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home.deletingLastPathComponent()) }

@@ -1,3 +1,4 @@
+import AppKit
 import NotchModuleKit
 import Observation
 import Services
@@ -176,14 +177,25 @@ public final class MediaModule: NotchModule {
 
     func toggleShuffle() {
         guard let player else { return }
-        Task { if let state = await PlayerScript.shared.toggleShuffle(player) { isShuffling = state.isShuffling } }
+        Task {
+            guard let state = await PlayerScript.shared.toggleShuffle(player) else { return openAutomationSettings() }
+            isShuffling = state.isShuffling
+        }
+    }
+
+    /// macOS asks about each player once. After a no, this is the only way back.
+    private func openAutomationSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") { NSWorkspace.shared.open(url) }
     }
 
     func toggleLike() {
         guard player == .spotify, let spotify else { return }
         guard spotify.isConnected else { openSettings?(); return }
         Task {
-            if spotifyTrack == nil { spotifyTrack = await PlayerScript.shared.state(of: .spotify, askFirst: true)?.spotifyTrack }
+            if spotifyTrack == nil {
+                guard let state = await PlayerScript.shared.state(of: .spotify, askFirst: true) else { return openAutomationSettings() }
+                spotifyTrack = state.spotifyTrack
+            }
             guard let id = spotifyTrack else { return }
             let liked = !isLiked
             isLiked = liked
@@ -419,8 +431,12 @@ struct ScrubBar: View {
                 }
                 .font(.system(size: 9, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.5))
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Playback position")
+            .accessibilityValue(formatPlaybackTime(position))
+            .accessibilityAdjustableAction { direction in
+                if duration > 0 { seek(min(duration, max(0, position + (direction == .increment ? 10 : -10)))) }
+            }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Playback position")
     }
 }

@@ -52,6 +52,12 @@ public enum Agenda {
             .min()
     }
 
+    /// A minute into tomorrow. Asked of the calendar, because a day isn't always 24 hours.
+    public static func nextDay(after now: Date, in calendar: Calendar = .current) -> Date {
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
+        return (tomorrow ?? now.addingTimeInterval(86_400)).addingTimeInterval(60)
+    }
+
     /// The meeting to join now, of those with a link in the next 12 hours: the one that's on,
     /// unless the next starts within ten minutes. With neither, the next one.
     public static func toJoin(_ events: [AgendaEvent], now: Date) -> AgendaEvent? {

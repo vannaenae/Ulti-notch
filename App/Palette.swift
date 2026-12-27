@@ -12,7 +12,8 @@ extension AppModel {
         guard !Edition.isAppStore else { return }
         Task {
             let servers = await LocalServers.list()
-            content.palette += servers.flatMap(items)
+            // Not added to what's there: opening twice quickly would list them twice.
+            content.palette = paletteItems() + servers.flatMap(items)
         }
     }
 

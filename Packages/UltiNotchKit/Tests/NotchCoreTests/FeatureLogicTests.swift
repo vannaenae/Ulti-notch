@@ -74,6 +74,16 @@ struct FeatureLogicTests {
         #expect(Agenda.nextCheck([e], now: t0, lead: 300) == t0.addingTimeInterval(600))
     }
 
+    @Test func nextDayIsAheadWhenTheClocksChange() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/London"))
+        // 25 hours, 23 hours, and an ordinary day.
+        for (month, day) in [(10, 25), (3, 29), (6, 10)] {
+            let late = try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: 23, minute: 30)))
+            #expect(Agenda.nextDay(after: late, in: calendar) == late.addingTimeInterval(31 * 60))
+        }
+    }
+
     @Test func joinsTheMeetingThatIsOnOrTheNextOne() {
         let link = URL(string: "https://zoom.us/j/1")
         func event(_ id: String, _ from: Double, _ to: Double, link: URL?) -> AgendaEvent {

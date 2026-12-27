@@ -125,6 +125,12 @@ struct DeveloperToolsTests {
         #expect(event.project == "my-app" && event.detail == "rm -rf build" && event.app == nil)
         #expect(AgentEvent.describe(["file_path": "/a.txt", "new_string": "hi"]) == "/a.txt\nhi")
         #expect(AgentEvent.describe(["b": 1, "a": "x/y"]) == #"{"a":"x/y","b":1}"#)
+        // Anything beyond the usual is shown, not left out.
+        #expect(AgentEvent.describe(["command": "ls", "timeout": 5]) == "ls")
+        #expect(AgentEvent.describe(["command": "ls", "dangerouslyDisableSandbox": true]) == #"{"command":"ls","dangerouslyDisableSandbox":true}"#)
+        #expect(AgentEvent.describe(["url": "https://a.b", "prompt": "Sum it up"]) == "https://a.b")
+        #expect(AgentEvent.describe(["url": "https://a.b", "method": "DELETE"]) == #"{"method":"DELETE","url":"https://a.b"}"#)
+        #expect(AgentEvent.describe(["file_path": "/a.txt", "edits": ["x"]]) == #"{"edits":["x"],"file_path":"/a.txt"}"#)
         #expect(AgentEvent(tool: .claude, app: nil, json: Data("[]".utf8)) == nil)
         for answer in [AgentAnswer.allow, .deny] {
             #expect((try? JSONSerialization.jsonObject(with: Data(answer.reply.utf8))) != nil)

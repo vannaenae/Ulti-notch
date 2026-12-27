@@ -91,7 +91,17 @@ public final class ShelfModule: NotchModule {
         pendingConversion = status == nil ? urls : []
     }
 
-    public func compressAll(_ urls: [URL]) { Task { for url in urls { await compress(url) } } }
+    public func compressAll(_ urls: [URL]) {
+        Task {
+            // Each file that works clears the message, so keep the one about a file that didn't.
+            var failure: String?
+            for url in urls {
+                await compress(url)
+                failure = status ?? failure
+            }
+            status = failure
+        }
+    }
 
     func cancelConversion() { pendingConversion = [] }
 

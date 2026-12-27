@@ -62,7 +62,8 @@ public struct ActivityBoard: Hashable, Sendable {
         } else {
             next.startedAt = now
         }
-        next.updatedAt = now
+        // Only expiry needs it. For the rest a new time would look like a change and redraw the island.
+        next.updatedAt = next.isTransient ? now : next.startedAt
         activities[activity.id] = next
     }
 

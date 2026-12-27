@@ -66,6 +66,18 @@ struct SettingsView: View {
     }
 }
 
+/// Returns whether it's on now, which is up to macOS and the user.
+@MainActor
+func setOpensAtLogin(_ on: Bool) -> Bool {
+    let app = SMAppService.mainApp
+    do { try on ? app.register() : app.unregister() } catch {
+        // Waiting for the user's approval also counts as an error. The page for that says enough.
+        if app.status != .requiresApproval { NSAlert(error: error).runModal() }
+    }
+    if on, app.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+    return app.status == .enabled
+}
+
 private struct GeneralSettings: View {
     @Bindable var preferences: IslandPreferences
     let updater: Updater
@@ -76,11 +88,9 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: $launchesAtLogin) { Explained(title: "Open at login", detail: "Start UltiNotch when you sign in.") }
-                    .onChange(of: launchesAtLogin) { _, on in
-                        do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch {}
-                        launchesAtLogin = SMAppService.mainApp.status == .enabled
-                    }
+                Toggle(isOn: Binding(get: { launchesAtLogin }, set: { launchesAtLogin = setOpensAtLogin($0) })) {
+                    Explained(title: "Open at login", detail: "Start UltiNotch when you sign in.")
+                }
                 if updater.isAvailable {
                     Toggle(isOn: $checksForUpdates) { Explained(title: "Update automatically", detail: "Checks once a day and asks before installing.") }
                         .onAppear { checksForUpdates = updater.checksAutomatically }

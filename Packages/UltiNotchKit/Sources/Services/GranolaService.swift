@@ -28,6 +28,7 @@ public final class GranolaService: ServiceLifecycle {
     private var session: String?
     private var requestID = 0
     private var callback: SignInCallback?
+    private var refreshing: Task<Void, any Error>?
 
     public init() {}
 
@@ -42,6 +43,7 @@ public final class GranolaService: ServiceLifecycle {
     public var isSignedIn: Bool { account != nil }
 
     public func signOut() {
+        refreshing?.cancel()
         TokenStore.granola.save(nil)
         account = nil
         session = nil
@@ -115,8 +117,16 @@ public final class GranolaService: ServiceLifecycle {
         guard let account else { throw Failure.signedOut }
         guard forceRefresh || account.expires < Date().addingTimeInterval(30) else { return account.access }
         guard let refresh = account.refresh else { signOut(); throw Failure.signedOut }
+        // Each refresh token works once. So requests share one task, which goes on if the page
+        // closes: a new token that never arrived would mean signing in again.
+        if refreshing == nil {
+            refreshing = Task {
+                defer { refreshing = nil }
+                try await requestToken(["grant_type": "refresh_token", "refresh_token": refresh], clientID: account.clientID, endpoint: account.tokenEndpoint, oldRefresh: refresh)
+            }
+        }
         do {
-            try await requestToken(["grant_type": "refresh_token", "refresh_token": refresh], clientID: account.clientID, endpoint: account.tokenEndpoint, oldRefresh: refresh)
+            try await refreshing?.value
         } catch Failure.server { // Refused, as opposed to being offline.
             signOut()
             throw Failure.signedOut
@@ -162,6 +172,8 @@ public final class GranolaService: ServiceLifecycle {
         guard answer["state"] == state, let code = answer["code"] else { throw Failure.cancelled }
         try await requestToken(["grant_type": "authorization_code", "code": code, "redirect_uri": redirect, "code_verifier": verifier],
                                clientID: clientID, endpoint: token, oldRefresh: nil)
+        // Only here: a refreshed token carries on with the session it has.
+        session = nil
     }
 
     private func requestToken(_ fields: [String: String], clientID: String, endpoint: URL, oldRefresh: String?) async throws {
@@ -173,7 +185,6 @@ public final class GranolaService: ServiceLifecycle {
         let account = Account(clientID: clientID, tokenEndpoint: endpoint, access: access, refresh: reply["refresh_token"] as? String ?? oldRefresh,
                               expires: Date().addingTimeInterval((reply["expires_in"] as? NSNumber)?.doubleValue ?? 3600))
         self.account = account
-        session = nil
         TokenStore.granola.save(try? JSONEncoder().encode(account))
     }
 

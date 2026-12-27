@@ -48,7 +48,8 @@ public final class ShelfStore: ServiceLifecycle {
     public func undo() {
         guard let previous = beforeLastRemoval else { return }
         beforeLastRemoval = nil
-        save(previous)
+        // What was dropped since stays.
+        save(previous + items.filter { !previous.contains($0) })
     }
 
     private func save(_ new: [URL]) {

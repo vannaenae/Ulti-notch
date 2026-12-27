@@ -61,13 +61,17 @@ public struct AgentEvent: Equatable, Sendable {
                   notification: body["notification_type"] as? String, questions: questions)
     }
 
-    /// What the user is asked to approve, in full: nothing is left out of a command or an edit.
+    /// What the user is asked to approve. The short form is only for input that has nothing else
+    /// worth knowing in it. With anything more, all of it is shown.
     static func describe(_ input: Any?) -> String {
         guard let input = input as? [String: Any], !input.isEmpty else { return input as? String ?? "" }
-        if let command = input["command"] as? String { return command }
-        if let command = input["command"] as? [String] { return command.joined(separator: " ") }
-        if let url = input["url"] as? String { return url }
-        if let file = input["file_path"] as? String {
+        func isOnly(_ keys: Set<String>) -> Bool { keys.isSuperset(of: input.keys) }
+        if isOnly(["command", "description", "timeout", "run_in_background"]) {
+            if let command = input["command"] as? String { return command }
+            if let command = input["command"] as? [String] { return command.joined(separator: " ") }
+        }
+        if isOnly(["url", "prompt"]), let url = input["url"] as? String { return url }
+        if isOnly(["file_path", "old_string", "new_string", "content", "replace_all", "offset", "limit"]), let file = input["file_path"] as? String {
             let new = (input["new_string"] ?? input["content"]) as? String
             return [file, new].compactMap { $0 }.joined(separator: "\n")
         }
