@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.3.0-preview.11] - 2026-12-27
+
 ### Added
 - File tray: with two or more files, press "Drag all" and drag to take every file out at once.
 - Settings → Calendar: choose which calendars show. Meetings you declined no longer show or count down.
