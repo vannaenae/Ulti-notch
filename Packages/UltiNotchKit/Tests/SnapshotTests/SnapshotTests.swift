@@ -300,6 +300,9 @@ struct SnapshotTests {
         try await snapshot("I4-agents-all", state: .expanded, page: page(busy))
         busy.codexUsage = ClaudeUsage(session: .init(percent: 12, resetsAt: Date().addingTimeInterval(9000), name: "5 hours"), week: .init(percent: 93, resetsAt: Date().addingTimeInterval(2 * 86_400), name: "Week"), updatedAt: Date())
         try await snapshot("I7-agents-both-plans", state: .expanded, page: page(busy))
+        quiet.tools = [.claude: true, .codex: true]
+        quiet.codexUsage = busy.codexUsage
+        try await snapshot("I8-agents-both-plans-quiet", state: .expanded, page: page(quiet))
         busy.codexUsage = nil
         busy.names = ["1": "New landing page", "2": "Fix the sign-in page so it remembers people"]
         try await snapshot("I5-agents-names", state: .expanded, page: page(busy))

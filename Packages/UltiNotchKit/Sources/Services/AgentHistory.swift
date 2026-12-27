@@ -29,7 +29,9 @@ public actor AgentHistory {
                   let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: Array(Self.keys)) else { continue }
             hasHistory = true
             let all = files.compactMap { $0 as? URL }.filter { $0.pathExtension == "jsonl" }
-            let changed = all.filter { (try? $0.resourceValues(forKeys: Self.keys).contentModificationDate) ?? .distantPast >= min(today, start) }
+            // Codex's limits are in there too, and its week's can be a week old.
+            let oldest = min(start, tool == .codex ? today.addingTimeInterval(-7 * 86_400) : today)
+            let changed = all.filter { (try? $0.resourceValues(forKeys: Self.keys).contentModificationDate) ?? .distantPast >= oldest }
             if tool == .claude {
                 // A conversation used today can have helpers that finished last month.
                 let used = Set(changed.map(Self.conversation))

@@ -292,7 +292,8 @@ struct AgentsView: View {
                     if let codex { UsageRow(usage: codex, tool: .codex, isNamed: true) }
                     if showsTokens, let tokens = module.tokens { TokensRow(tokens: tokens) { showsConversations = true } }
                     if module.board.sessions.isEmpty {
-                        connect
+                        // Under both plans and the tokens there's only room for the words. Settings has the buttons too.
+                        connect(hasButtons: codex == nil || module.tools[.claude] == false || !showsTokens || module.tokens == nil)
                     } else {
                         ScrollView(showsIndicators: false) {
                             VStack(spacing: 2) { ForEach(module.board.sessions) { row($0) } }
@@ -307,16 +308,18 @@ struct AgentsView: View {
         }
     }
 
-    private var connect: some View {
+    private func connect(hasButtons: Bool) -> some View {
         VStack(spacing: 9) {
             Text(module.notice ?? (module.tools.isEmpty ? "Install Claude Code or Codex, then connect it here" : module.tools.values.contains(true) ? "Nothing running right now" : "See your coding sessions here, and approve without switching windows"))
                 .font(.system(size: 12)).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center)
-            HStack(spacing: 8) {
-                ForEach(AgentTool.allCases.filter { module.tools[$0] != nil }, id: \.self) { tool in
-                    let isOn = module.tools[tool] == true
-                    Button(isOn ? "Disconnect \(tool.name)" : "Connect \(tool.name)") { module.setConnected(!isOn, tool) }
-                        .buttonStyle(PillStyle(tint: isOn ? .white.opacity(0.14) : .islandAccent))
-                        .help(isOn ? "Takes UltiNotch out of ~/\(tool.settingsPath)" : "Adds UltiNotch to ~/\(tool.settingsPath) and keeps a copy of the old file")
+            if hasButtons {
+                HStack(spacing: 8) {
+                    ForEach(AgentTool.allCases.filter { module.tools[$0] != nil }, id: \.self) { tool in
+                        let isOn = module.tools[tool] == true
+                        Button(isOn ? "Disconnect \(tool.name)" : "Connect \(tool.name)") { module.setConnected(!isOn, tool) }
+                            .buttonStyle(PillStyle(tint: isOn ? .white.opacity(0.14) : .islandAccent))
+                            .help(isOn ? "Takes UltiNotch out of ~/\(tool.settingsPath)" : "Adds UltiNotch to ~/\(tool.settingsPath) and keeps a copy of the old file")
+                    }
                 }
             }
         }
@@ -618,7 +621,7 @@ private struct QuestionCard: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(question.text).font(.system(size: 12, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 5, alignment: .top), GridItem(.flexible(), alignment: .top)], alignment: .leading, spacing: 5) {
-                        ForEach(question.choices.indices, id: \.self) { i in choice(i, question.choices[i]) }
+                        ForEach(Array(question.choices.enumerated()), id: \.offset) { choice($0.offset, $0.element) }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -628,7 +631,7 @@ private struct QuestionCard: View {
         }
         .disabled(!isReady)
         .task(id: index) {
-            guard (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
+            try? await Task.sleep(for: .milliseconds(600))
             isReady = true
         }
     }

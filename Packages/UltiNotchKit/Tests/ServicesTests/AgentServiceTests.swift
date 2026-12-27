@@ -66,9 +66,10 @@ struct AgentServiceTests {
         // A question, answered with its second choice.
         let question = #"{"session_id":"s","hook_event_name":"PermissionRequest","cwd":"/x/my-app","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which colour?","header":"Colour","options":[{"label":"Red","description":"Warm"},{"label":"It's blue 💙","description":"Cool"}],"multiSelect":false}]}}"#
         let questions = try #require(AgentEvent(tool: .claude, app: nil, json: Data(question.utf8))?.questions)
-        answer = .choices(questions, [[1]])
-        #expect(await run(ask, question) == (answer.reply, 0))
-        #expect(answer.reply.contains(#""answers":{"Which colour?":"It's blue 💙"}"#))
+        let blue = AgentAnswer.choices(questions, [[1]])
+        answer = blue
+        #expect(await run(ask, question) == (blue.reply, 0))
+        #expect(blue.reply.contains(#""answers":{"Which colour?":"It's blue 💙"}"#))
         #expect(await run(stop, json("Stop", padding: 3_000_000)) == ("", 0))
         #expect(heard.map(\.name) == ["PermissionRequest", "PermissionRequest", "PermissionRequest", "Stop"])
         #expect(heard.first?.app == "com.example.terminal" && heard.first?.detail == "ls")
@@ -231,5 +232,11 @@ struct AgentServiceTests {
         #expect(later.first { $0.id == "long" }?.tokens == AgentTokens(input: 20, output: 6))
         #expect(later.first { $0.id == "copy" }?.tokens == AgentTokens(input: 100, output: 50) && !later.contains { $0.id == "first" })
         #expect(await history.report(today: Date().addingTimeInterval(60), since: start).today == AgentTokens())
+        // Codex was last used three days ago, and only today's conversations are asked for.
+        let earlier = Date().addingTimeInterval(-3 * 86_400)
+        try write(#"{"timestamp":"\#(earlier.ISO8601Format())","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"secondary":{"used_percent":40.0,"window_minutes":10080,"resets_at":1798173000}}}}"# + "\n",
+                  "rested/.codex/sessions/2026/rollout-1.jsonl", earlier)
+        let rested = await AgentHistory(home: home.appending(path: "rested")).report(today: start, since: start)
+        #expect(rested.codexLimits?.week?.percent == 40 && rested.conversations.isEmpty)
     }
 }
