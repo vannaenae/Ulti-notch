@@ -95,7 +95,7 @@ struct SnapshotTests {
             UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10).fill(.black).frame(width: 186, height: 32).opacity(other == nil ? 1 : 0)
         }
         .frame(width: frame.width, height: frame.height)
-        try saveForWebsite(name, IslandView(model: model, content: content, preferences: preferences, onTap: {}, onDragTargetChanged: { _ in }), size: frame.size)
+        try await saveForWebsite(name, IslandView(model: model, content: content, preferences: preferences, onTap: {}, onDragTargetChanged: { _ in }), size: frame.size)
 
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: frame.size), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -115,7 +115,7 @@ struct SnapshotTests {
     }
 
     /// The island alone, three times size on a clear background, for the website.
-    private func saveForWebsite(_ name: String, _ view: some View, size: CGSize) throws {
+    private func saveForWebsite(_ name: String, _ view: some View, size: CGSize) async throws {
         guard let folder = ProcessInfo.processInfo.environment["WEBSITE_DIR"] else { return }
         let window = SharpWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -124,7 +124,7 @@ struct SnapshotTests {
         let hosting = NSHostingView(rootView: view)
         window.contentView = hosting
         window.orderFrontRegardless()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        try await Task.sleep(for: .milliseconds(700))
         let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 3, pixelsHigh: Int(size.height) * 3, bitsPerSample: 8,
                                                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
         rep.size = size
