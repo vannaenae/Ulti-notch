@@ -40,15 +40,6 @@ struct NotchGeometryTests {
         #expect(NotchGeometry.notch(on: odd).kind == .virtual)
     }
 
-    @Test func tuningAdjustsSizeAndOffsetButKeepsTopEdge() {
-        let tuning = NotchTuning(widthAdjustment: 10, heightAdjustment: 2, horizontalOffset: -5)
-        let rect = NotchGeometry.notch(on: notched, tuning: tuning).rect
-        #expect(rect.width == 210)
-        #expect(rect.height == 34)
-        #expect(rect.midX == 745)
-        #expect(rect.maxY == 1000)
-    }
-
     @Test func statesGrowDownwardsFromTheNotchCentre() {
         let notch = NotchGeometry.notch(on: notched).rect
         var previousArea: CGFloat = 0
@@ -63,8 +54,10 @@ struct NotchGeometryTests {
     }
 
     @Test func islandIsClampedOnScreen() {
-        let tuning = NotchTuning(horizontalOffset: -2000)
-        let frame = NotchGeometry.islandFrame(for: .panel, on: notched, tuning: tuning)
+        var leftmost = notched
+        leftmost.auxiliaryTopLeftWidth = 10
+        leftmost.auxiliaryTopRightWidth = 1290
+        let frame = NotchGeometry.islandFrame(for: .panel, on: leftmost)
         #expect(frame.minX == notched.frame.minX)
     }
 

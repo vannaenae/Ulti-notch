@@ -17,7 +17,7 @@ struct ConverterTests {
     @Test func imagesConvertAndKeepTheirSize() async throws {
         let source = try folder().appendingPathComponent("photo.png")
         let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 48, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
-        try try #require(rep.representation(using: .png, properties: [:])).write(to: source)
+        try #require(rep.representation(using: .png, properties: [:])).write(to: source)
         for format in [ConversionFormat.jpg, .heic] {
             let result = try await FileConverter.convert(source, to: format)
             #expect(result.pathExtension == format.rawValue)
@@ -103,7 +103,7 @@ struct ConverterTests {
     @Test func picturesBecomePDFs() async throws {
         let source = try folder().appendingPathComponent("photo.png")
         let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2000, pixelsHigh: 1000, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
-        try try #require(rep.representation(using: .png, properties: [:])).write(to: source)
+        try #require(rep.representation(using: .png, properties: [:])).write(to: source)
         let pdf = try #require(PDFDocument(url: try await FileConverter.convert(source, to: .pdf)))
         #expect(pdf.pageCount == 1 && pdf.page(at: 0)?.bounds(for: .mediaBox).size == CGSize(width: 842, height: 421))
     }

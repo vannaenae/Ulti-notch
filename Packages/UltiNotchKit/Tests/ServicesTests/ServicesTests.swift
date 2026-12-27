@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import IOKit.ps
 import Testing
 @testable import Services
@@ -62,5 +62,17 @@ struct ServicesTests {
         ])
         #expect(s.hasBattery && s.isCharging && s.isPluggedIn)
         #expect(s.percentText == "42%")
+    }
+}
+
+@Suite("Mac controls")
+struct MacControlsTests {
+    @Test func coloursAreWrittenForCSS() {
+        #expect(MacControls.hex(NSColor(srgbRed: 1, green: 0.5, blue: 0, alpha: 1)) == "#FF8000")
+        #expect(MacControls.hex(NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.2)) == "#000000")
+    }
+
+    @Test func shortcutNamesKeepTheirSpacesAndAppearOnce() {
+        #expect(MacControls.names(in: "Connect VPN\n\nWork: start\nConnect VPN\n") == ["Connect VPN", "Work: start"])
     }
 }

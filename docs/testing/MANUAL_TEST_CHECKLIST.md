@@ -32,7 +32,7 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Leaving collapses after the grace period; re-entering cancels it
 - [ ] Click expands; click outside and Escape close
 - [ ] Two-finger swipe down/up walks collapsed → expanded → panel and back
-- [ ] Keyboard shortcuts toggle expanded and panel
+- [ ] Keyboard shortcuts open and close the island
 - [ ] Clicks on transparent window areas reach the menu bar and apps below
 - [ ] Frontmost app keeps focus when the island is clicked
 - [ ] Drag a file onto the island: opens shelf; stays open until drop
@@ -70,6 +70,9 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Drag a file from Finder onto the notch: island opens on the File Tray page; drop adds it
 - [ ] Drag several files at once
 - [ ] Drag a file out of the tray into Finder, Mail or Messages: it copies there
+- [ ] Two or more files: press "Drag all" and drag to Finder, Mail and a browser's upload box. All of them arrive, a count shows by the pointer, and they stay in the tray
+- [ ] Start "Drag all" and let go over the notch: nothing happens, and the drop choices never show
+- [ ] App Store edition: quit, reopen, then "Drag all": the files open where they land
 - [ ] Double-click opens the file
 - [ ] Right-click → Quick Look, AirDrop, Compress (creates "Name.zip" next to it and adds it), Show in Finder, Remove
 - [ ] Remove, then Undo restores it; Clear, then Undo restores all
@@ -101,6 +104,10 @@ Run before every release, and after any change to the shell. Record the Mac mode
 ## Calendar, Timer, Mirror
 - [ ] "Show my events" asks once; events appear without a relaunch
 - [ ] An event with a Zoom/Meet/Teams link shows Join, and counts down in the last 10 minutes
+- [ ] Decline a meeting: it leaves the notch, and there's no countdown
+- [ ] Settings → Calendar: switch a calendar off and its events go at once; still off after a relaunch
+- [ ] ⌥Space, "Join next meeting": opens the link. With no meeting link in the next 12 hours it says so; without calendar access it asks
+- [ ] Change the Focus length in Settings: ⌥Space, "focus" shows and starts that length
 - [ ] Timer pauses, resumes, cancels, and chimes at the end
 - [ ] Mirror: the camera light is on only while the page is open
 
@@ -130,3 +137,23 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] New note opens a note in the Granola app, and it starts recording
 - [ ] Quit and reopen: still signed in. Right-click New note > Sign out: signed out
 - [ ] Close the browser tab half-way, press Start again: works
+
+## AI Coding
+- [ ] In a real Claude Code session, ask it to use its question tool: the choices show in the notch, click one, and Claude goes on with that answer
+- [ ] The same with several questions, one allowing several answers: tick, Next, Previous, Send. Claude names exactly what you picked
+- [ ] Answer in the terminal instead: the card goes away. "Answer in its window" leaves the question there
+- [ ] Double-click a choice while another question waits: the next one isn't answered by it
+- [ ] With Codex signed in to a plan and used once: its row shows, and matches /status in Codex. With an API key there's no row
+
+## Notes & Reminders
+- [ ] "Show my reminders" asks once, in the signed build and in the App Store one. Reminders appear without a relaunch. **Note if nothing is asked.**
+- [ ] After Don't Allow, the button opens Reminders under Privacy & Security
+- [ ] Add "call dentist fri 3pm": it's in the Reminders app and on the iPhone, titled "call dentist", on Friday at 15:00 with an alert. "buy milk" has no date.
+- [ ] Tick one off: struck through for about 4 seconds, then gone here and on the iPhone. A second click in time brings it back.
+- [ ] Tick one off and quit UltiNotch at once: it's done in the Reminders app
+- [ ] Overdue ones are orange and first; one ticked off on the iPhone goes away here
+- [ ] ⌃⌥N: type at once, without clicking. Escape closes, and typing goes to the app you were in.
+- [ ] Point at the notch, click in the note, type, and move the pointer away: the notch stays open. Click another app, or switch with Cmd-Tab: it closes.
+- [ ] Type and quit UltiNotch at once, then reopen: the text is there
+- [ ] Clear, then the arrow brings the note back
+- [ ] Switch off Reminders in Settings: the note fills the page. Switch off both: the tab goes.

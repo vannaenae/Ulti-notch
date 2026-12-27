@@ -50,9 +50,9 @@ printf 'Dear Sam,\n\nThis came from a Word document.' > letter.txt; textutil -co
 for pair in store-page.pdf:store-page.jpg store-letter.docx:store-letter.pdf; do
   ./drag window "$PWD/files/${pair%:*}" > window.log 2>&1 & helper=$!; sleep 3; ready window.log
   read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
-  ./drag drag $((X+200)) $((Y+150)) $C 24 $((C+54)) 85 1; sleep 1.5; shot "convert-${pair%:*}"
+  ./drag drag $((X+200)) $((Y+150)) $C 24 $((C+54)) 85 1; sleep 1; sample $pid 1 -file sample.txt >/dev/null 2>&1; shot "convert-${pair%:*}"
   ./drag click $((C-128)) 122; sleep 3; ./drag move $C 600; sleep 1
-  [ -s ~/Downloads/"${pair#*:}" ] && echo "PASS convert ${pair%:*}" || bad="$bad convert-${pair%:*}"
+  [ -s ~/Downloads/"${pair#*:}" ] && echo "PASS convert ${pair%:*}" || { bad="$bad convert-${pair%:*}"; cat window.log; echo "what the app was doing after the drop:"; grep -m1 -A60 "Call graph" sample.txt | cut -c1-200; }
   kill $helper
 done
 ls -l ~/Downloads

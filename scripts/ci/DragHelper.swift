@@ -1,5 +1,5 @@
 // CI only. "window": shows a window whose body drags a file, and prints its frame when it
-// moves. "full [file]": the same in full screen. "drag x1 y1 viaX viaY x2 y2 hold": drags
+// moves. "full [file]": the same in full screen. It takes files from other apps too, and prints how many. "drag x1 y1 viaX viaY x2 y2 hold": drags
 // the real mouse, by way of the notch. "move x y". "rclick x y". "key n": media key.
 // "press code modifiers": an ordinary key. "type text".
 // Mouse coordinates have their origin at the top-left of the main screen.
@@ -24,7 +24,17 @@ final class DragView: NSView, NSDraggingSource {
         _ = icon.cgImage(forProposedRect: nil, context: nil, hints: nil)
         return icon
     }()
-    func prepare() -> Self { _ = icon; return self }
+    func prepare() -> Self {
+        _ = icon
+        // SwiftUI may offer a file as a promise or as its contents, not only as a file.
+        registerForDraggedTypes([.fileURL, .png] + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) })
+        return self
+    }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { sender.draggingSource == nil ? .copy : [] }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        print("dropped \(sender.draggingPasteboard.pasteboardItems?.count ?? 0)")
+        return true
+    }
     override func mouseDown(with event: NSEvent) {}
     override func mouseDragged(with event: NSEvent) {
         let item = NSDraggingItem(pasteboardWriter: file as NSURL)
@@ -101,6 +111,16 @@ case "rclick":
     for type in [CGEventType.rightMouseDown, .rightMouseUp] {
         CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .right)?.post(tap: .cghidEventTap)
         usleep(60_000)
+    }
+case "scroll": // scroll <x> <y> <lines>: turns a mouse wheel, one line at a time. Negative is down.
+    let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!), lines = Int32(args[4])!
+    post(.mouseMoved, p)
+    usleep(200_000)
+    for _ in 0..<abs(lines) {
+        let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: lines.signum(), wheel2: 0, wheel3: 0)
+        event?.location = p
+        event?.post(tap: .cghidEventTap)
+        usleep(30_000)
     }
 case "pixel": // pixel <x> <y>: its colour, 0 to 255. Points, on the main screen.
     let shot = Process()

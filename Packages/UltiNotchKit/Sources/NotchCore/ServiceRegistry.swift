@@ -92,8 +92,6 @@ public final class ServiceLease<Service> {
         self.onRelease = onRelease
     }
 
-    public var isReleased: Bool { onRelease == nil }
-
     public func release() {
         let callback = onRelease
         onRelease = nil

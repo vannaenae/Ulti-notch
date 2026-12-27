@@ -1,3 +1,4 @@
+import AppKit
 import NotchModuleKit
 import Observation
 import Services
@@ -11,7 +12,6 @@ public final class MediaModule: NotchModule {
         name: "Now Playing",
         summary: Edition.isAppStore ? "Artwork, controls and scrubbing for Apple Music and Spotify." : "Artwork, controls and scrubbing for whatever is playing, browsers included.",
         symbolName: "music.note",
-        surfaces: [.compact, .shelfWidget],
         commands: [
             CommandDescriptor(id: "playPause", title: "Play or pause music", keywords: ["music", "spotify", "pause", "resume"], symbolName: "playpause.fill"),
             CommandDescriptor(id: "next", title: "Next track", keywords: ["skip", "music"], symbolName: "forward.fill"),
@@ -24,8 +24,7 @@ public final class MediaModule: NotchModule {
             PermissionRequirement(.automation, target: "com.apple.Music", reason: Edition.isAppStore ? "Artwork and controls for Music and Spotify." : "Shuffle in Music and Spotify, and backup controls if system media access stops working.", isRequired: false),
         ],
         services: [NowPlayingService.key.name] + (Edition.isAppStore ? [] : [SpotifyService.key.name]),
-        enabledByDefault: true,
-        usesPrivateAPI: !Edition.isAppStore
+        enabledByDefault: true
     )
 
     public static var registration: ModuleRegistration {
@@ -176,14 +175,25 @@ public final class MediaModule: NotchModule {
 
     func toggleShuffle() {
         guard let player else { return }
-        Task { if let state = await PlayerScript.shared.toggleShuffle(player) { isShuffling = state.isShuffling } }
+        Task {
+            if await PlayerScript.shared.wasRefused(player) { return openAutomationSettings() }
+            if let state = await PlayerScript.shared.toggleShuffle(player) { isShuffling = state.isShuffling }
+        }
+    }
+
+    /// macOS asks about each player once. After a no, this is the only way back.
+    private func openAutomationSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") { NSWorkspace.shared.open(url) }
     }
 
     func toggleLike() {
         guard player == .spotify, let spotify else { return }
         guard spotify.isConnected else { openSettings?(); return }
         Task {
-            if spotifyTrack == nil { spotifyTrack = await PlayerScript.shared.state(of: .spotify, askFirst: true)?.spotifyTrack }
+            if spotifyTrack == nil {
+                if await PlayerScript.shared.wasRefused(.spotify) { return openAutomationSettings() }
+                spotifyTrack = await PlayerScript.shared.state(of: .spotify, askFirst: true)?.spotifyTrack
+            }
             guard let id = spotifyTrack else { return }
             let liked = !isLiked
             isLiked = liked
@@ -277,8 +287,6 @@ public final class MediaModule: NotchModule {
         case .trailing: AnyView(CompactEqualizer(module: self))
         }
     }
-
-    public func shelfWidgetView() -> AnyView? { AnyView(MediaView(module: self)) }
 }
 
 struct CompactEqualizer: View {
@@ -419,8 +427,12 @@ struct ScrubBar: View {
                 }
                 .font(.system(size: 9, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.5))
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Playback position")
+            .accessibilityValue(formatPlaybackTime(position))
+            .accessibilityAdjustableAction { direction in
+                if duration > 0 { seek(min(duration, max(0, position + (direction == .increment ? 10 : -10)))) }
+            }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Playback position")
     }
 }

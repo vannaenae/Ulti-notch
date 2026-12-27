@@ -43,11 +43,11 @@ struct SnapshotTests {
 
     private func snapshot(_ name: String, state: IslandState, activity: ActivityContent? = nil, page: ModulePage? = nil,
                           attention: Bool = false, overlay: IslandModel.Overlay = .none, showsLyrics: Bool = false, compact: MediaModule? = nil, style: IslandPreferences.Style = .black,
-                          on other: DisplayGeometry? = nil, isSlim: Bool = false, size: Double = 1) async throws {
+                          on other: DisplayGeometry? = nil, isSlim: Bool = false, size: Double = 1, moreTabs: [String] = []) async throws {
         let content = IslandContent()
         content.dropActions = [("Tray", "tray.and.arrow.down.fill"), ("AirDrop", "airplayaudio"), ("Convert", "arrow.triangle.2.circlepath"), ("Compress", "doc.zipper")]
             .map { DropAction(id: $0.0, title: $0.0, symbol: $0.1) { _ in } }
-        content.palette = [("Open localhost:3000", "my-app · node", "network"), ("Tidy JSON on the clipboard", "", "curlybraces"), ("Start 25-minute focus", "", "timer"), ("Mute or unmute the microphone", "", "mic.slash.fill")]
+        content.palette = [("Open localhost:3000", "my-app · node", "network"), ("Tidy JSON on the clipboard", "", "curlybraces"), ("Start focus timer", "25 min", "brain.head.profile"), ("Mute or unmute the microphone", "", "mic.slash.fill")]
             .map { PaletteItem(id: $0.0, title: $0.0, detail: $0.1, symbol: $0.2) {} }
         let power = BatteryModule()
         content.status = power.headerView()
@@ -64,6 +64,7 @@ struct SnapshotTests {
             ModulePage(id: ClipboardModule.descriptor.id, title: "Clipboard", symbol: "doc.on.clipboard", view: AnyView(EmptyView())),
             ModulePage(id: TimerModule.descriptor.id, title: "Timer", symbol: "timer", view: AnyView(TimerView(module: TimerModule()))),
             ModulePage(id: MirrorModule.descriptor.id, title: "Mirror", symbol: "camera.fill", view: AnyView(EmptyView()))]
+        content.pages += moreTabs.map { ModulePage(id: ModuleID(rawValue: "a.b.\($0)"), title: $0, symbol: $0, view: AnyView(EmptyView())) }
         if let page { #expect(content.pages.contains { $0.id == page.id }, "This page would not be shown") }
         if let page { content.pages = content.pages.map { $0.id == page.id ? page : $0 } }
         if let activity {
@@ -94,7 +95,7 @@ struct SnapshotTests {
             UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10).fill(.black).frame(width: 186, height: 32).opacity(other == nil ? 1 : 0)
         }
         .frame(width: frame.width, height: frame.height)
-        try saveForWebsite(name, IslandView(model: model, content: content, preferences: preferences, onTap: {}, onDragTargetChanged: { _ in }), size: frame.size)
+        try await saveForWebsite(name, IslandView(model: model, content: content, preferences: preferences, onTap: {}, onDragTargetChanged: { _ in }), size: frame.size)
 
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: frame.size), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -114,7 +115,7 @@ struct SnapshotTests {
     }
 
     /// The island alone, three times size on a clear background, for the website.
-    private func saveForWebsite(_ name: String, _ view: some View, size: CGSize) throws {
+    private func saveForWebsite(_ name: String, _ view: some View, size: CGSize) async throws {
         guard let folder = ProcessInfo.processInfo.environment["WEBSITE_DIR"] else { return }
         let window = SharpWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -123,7 +124,7 @@ struct SnapshotTests {
         let hosting = NSHostingView(rootView: view)
         window.contentView = hosting
         window.orderFrontRegardless()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        try await Task.sleep(for: .milliseconds(700))
         let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 3, pixelsHigh: Int(size.height) * 3, bitsPerSample: 8,
                                                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
         rep.size = size
@@ -157,6 +158,7 @@ struct SnapshotTests {
         let sizes = IslandPreferences.sizes
         let plain = DisplayGeometry(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), menuBarHeight: 24)
         try await snapshot("S-smallest", state: .expanded, size: sizes.lowerBound)
+        try await snapshot("S-smallest-all-tabs", state: .expanded, size: sizes.lowerBound, moreTabs: ["switch.2", "terminal.fill", "note.text", "arrow.down.circle.fill", "square.and.pencil"])
         try await snapshot("S-biggest", state: .expanded, size: sizes.upperBound)
         try await snapshot("S-biggest-panel", state: .panel, size: sizes.upperBound)
         try await snapshot("S-biggest-no-notch", state: .expanded, on: plain, size: sizes.upperBound)
@@ -237,7 +239,10 @@ struct SnapshotTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let files = ["photo.jpg", "Contract.pdf", "Launch film.mp4"].map { folder.appendingPathComponent($0) }
-        for file in files { try Data([0]).write(to: file) }
+        for file in files {
+            try Data([0]).write(to: file)
+            #expect(await FileActions.icon(for: file) != nil)
+        }
         store.add(files)
         try await snapshot("6-tray", state: .expanded, page: ModulePage(id: ShelfModule.descriptor.id, title: "Tray", symbol: "tray.full", view: AnyView(ShelfView(module: shelf))))
     }
@@ -284,7 +289,7 @@ struct SnapshotTests {
         let quiet = AgentsModule()
         quiet.tools = [.claude: true]
         quiet.usage = busy.usage
-        quiet.tokens = ClaudeTokens(input: 11_478_000, output: 56_600, cached: 10_391_000)
+        quiet.tokens = AgentTokens(input: 11_478_000, output: 56_600, cached: 10_391_000)
         try await snapshot("I2-agents-usage", state: .expanded, page: page(quiet))
         let signedOut = AgentsModule()
         signedOut.tools = [.claude: true]
@@ -293,14 +298,112 @@ struct SnapshotTests {
         try await snapshot("I3-agents-sign-in", state: .expanded, page: page(signedOut))
         busy.tokens = quiet.tokens
         try await snapshot("I4-agents-all", state: .expanded, page: page(busy))
+        busy.codexUsage = ClaudeUsage(session: .init(percent: 12, resetsAt: Date().addingTimeInterval(9000), name: "5 hours"), week: .init(percent: 93, resetsAt: Date().addingTimeInterval(2 * 86_400), name: "Week"), updatedAt: Date())
+        try await snapshot("I7-agents-both-plans", state: .expanded, page: page(busy))
+        quiet.tools = [.claude: true, .codex: true]
+        quiet.codexUsage = busy.codexUsage
+        try await snapshot("I8-agents-both-plans-quiet", state: .expanded, page: page(quiet))
+        busy.codexUsage = nil
+        busy.names = ["1": "New landing page", "2": "Fix the sign-in page so it remembers people"]
+        try await snapshot("I5-agents-names", state: .expanded, page: page(busy))
+        func used(_ id: String, _ tool: AgentTool, _ name: String?, _ project: String, _ tokens: AgentTokens, _ cost: Double?) -> AgentConversation {
+            AgentConversation(id: id, tool: tool, name: name, project: project, tokens: tokens, cost: cost, updatedAt: Date())
+        }
+        let list = [used("2", .claude, "Fix the sign-in page so it remembers people", "api", AgentTokens(input: 11_478_000, output: 56_600), 12.4),
+                    used("1", .codex, "New landing page", "landing-page", AgentTokens(input: 820_000, output: 9_100), 0.93),
+                    used("4", .codex, nil, "experiments", AgentTokens(input: 4_000, output: 310), nil),
+                    used("5", .claude, "Weekly numbers", "reports", AgentTokens(input: 96_000, output: 2_000), 0.31)]
+        try await snapshot("I6-agents-conversations", state: .expanded, page: ModulePage(id: TimerModule.descriptor.id, title: "AI Coding", symbol: "terminal.fill",
+                                                                                        view: AnyView(ConversationList(conversations: list) {})))
         let ask = AgentEvent(tool: .claude, session: "3", name: "PermissionRequest", project: "my-app", toolName: "Bash", detail: "git push origin main")
         _ = busy.board.handle(ask, request: UUID())
         try await snapshot("J-agents-ask", state: .expanded, page: page(busy))
         let current = try #require(busy.currentRequest)
-        try await snapshot("K-agents-alert", state: .peek, activity: AgentsModule.asking(current.session, current.request), attention: true)
+        try await snapshot("K-agents-alert", state: .peek, activity: AgentsModule.asking(busy.title(current.session), current.request), attention: true)
+        let sections = #"{"question":"Which sections should the page have?","header":"Sections","options":[{"label":"Prices","description":"What each plan costs, side by side"},{"label":"Reviews","description":"What people say about it"},{"label":"Questions","description":"Short answers to what people ask most often"},{"label":"Contact","description":"A form and an address"}],"multiSelect":true}"#
+        let style = #"{"question":"Which style should the new page follow?","header":"Style","options":[{"label":"Match the rest of the site (Recommended)","description":"Same colours and type as now"},{"label":"Start fresh","description":"A new look, tried on this page first"}],"multiSelect":false}"#
+        for (name, list) in [("K2-agents-question", style), ("K3-agents-questions", "\(sections),\(style)")] {
+            let json = #"{"session_id":"4","hook_event_name":"PermissionRequest","cwd":"/x/landing-page","tool_name":"AskUserQuestion","tool_input":{"questions":[\#(list)]}}"#
+            let asked = AgentsModule()
+            let event = try #require(AgentEvent(tool: .claude, app: "com.apple.Terminal", json: Data(json.utf8)))
+            _ = asked.board.handle(event, request: UUID())
+            #expect(asked.currentRequest?.request.questions != nil)
+            try await snapshot(name, state: .expanded, page: page(asked))
+        }
+    }
+
+    @Test func downloads() async throws {
+        let page = { (m: DownloadsModule) in ModulePage(id: TimerModule.descriptor.id, title: "Downloads", symbol: "arrow.down.circle.fill", view: AnyView(DownloadsView(module: m))) }
+        let module = DownloadsModule(defaults: try #require(UserDefaults(suiteName: "snap-\(UUID().uuidString)")))
+        try await snapshot("O-downloads-empty", state: .expanded, page: page(module))
+        for name in ["Contract.pdf", "holiday-photos.zip", "A very long name for a film that somebody sent over yesterday evening.mp4"] {
+            #expect(await FileActions.icon(named: name) != nil)
+            module.show(.finished(name: name, file: URL(fileURLWithPath: "/d/\(name)")))
+        }
+        try await snapshot("O-downloads", state: .expanded, page: page(module))
+        module.show(.running(count: 2, fraction: 0.4))
+        try await snapshot("O-downloads-running", state: .expanded, page: page(module))
+    }
+
+    @Test func notesAndReminders() async throws {
+        let page = { (note: NoteModule?, reminders: RemindersModule?) in
+            ModulePage(id: TimerModule.descriptor.id, title: "Notes & Reminders", symbol: "square.and.pencil", view: AnyView(NotesView(note: note, reminders: reminders)))
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("note-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let note = NoteModule(file: folder.appendingPathComponent("note.txt")), reminders = RemindersModule()
+        try await snapshot("P-notes-no-access", state: .expanded, page: page(note, reminders))
+        reminders.hasAccess = true
+        try await snapshot("P-notes-empty", state: .expanded, page: page(note, reminders))
+        note.text = "Ideas for the talk\n- open with the demo\n- one slide on prices\n- leave ten minutes for questions"
+        let day = Calendar.current.startOfDay(for: Date())
+        reminders.items = [
+            ReminderItem(id: "1", title: "Pay the electricity bill", due: day.addingTimeInterval(-36 * 3600)),
+            ReminderItem(id: "2", title: "Send the slides", due: day.addingTimeInterval(23.9 * 3600), hasTime: true),
+            ReminderItem(id: "3", title: "Call the dentist about moving the appointment", due: day),
+            ReminderItem(id: "4", title: "Buy milk"),
+        ]
+        reminders.toggle(reminders.items[2])
+        try await snapshot("P-notes", state: .expanded, page: page(note, reminders))
+        try await snapshot("P-notes-only", state: .expanded, page: page(note, nil))
+        try await snapshot("P-reminders-only", state: .expanded, page: page(nil, reminders))
+    }
+
+    @Test func tabsFollowTheUsersOrder() throws {
+        let defaults = try #require(UserDefaults(suiteName: "tabs-\(UUID().uuidString)"))
+        let preferences = IslandPreferences(defaults: defaults)
+        let pages = ["a.b.one", "a.b.two", "a.b.three"].map { ModulePage(id: ModuleID(rawValue: $0), title: $0, symbol: "star", view: AnyView(EmptyView())) }
+        let content = IslandContent()
+        content.pages = preferences.arranged(pages)
+        #expect(content.tabs.map(\.title) == ["a.b.one", "a.b.two", "a.b.three"])
+        preferences.tabOrder = ["a.b.three", "a.b.gone", "a.b.one"]
+        preferences.hiddenTabs = ["a.b.three"]
+        content.pages = IslandPreferences(defaults: defaults).arranged(pages)
+        #expect(content.pages.map(\.title) == ["a.b.three", "a.b.one", "a.b.two"] && content.tabs.map(\.title) == ["a.b.one", "a.b.two"])
+        // Hidden ones still open when asked for by name.
+        #expect(content.page("a.b.three")?.title == "a.b.three" && content.page(nil)?.title == "a.b.one")
+    }
+
+    @Test func accentIsRemembered() throws {
+        defer { IslandAccent.shared.choice = .system }
+        let defaults = try #require(UserDefaults(suiteName: "accent-\(UUID().uuidString)"))
+        IslandPreferences(defaults: defaults).accent = .pink
+        #expect(IslandAccent.shared.choice == .pink)
+        IslandAccent.shared.choice = .system
+        #expect(IslandPreferences(defaults: defaults).accent == .pink && IslandAccent.shared.choice == .pink)
     }
 
     @Test func palette() async throws { try await snapshot("L-palette", state: .expanded, overlay: .palette) }
+
+    @Test func controls() async throws {
+        let page = { (m: ControlsModule) in ModulePage(id: TimerModule.descriptor.id, title: "Controls", symbol: "switch.2", view: AnyView(ControlsView(module: m))) }
+        try await snapshot("N-controls", state: .expanded, page: page(ControlsModule()))
+        let busy = ControlsModule()
+        busy.isAwake = true
+        busy.shortcuts = ["Connect VPN", "Start my working day with music"]
+        busy.notice = "“Connect VPN” didn't finish. Try it in the Shortcuts app"
+        try await snapshot("N-controls-busy", state: .expanded, page: page(busy))
+    }
 
     @Test func timer() async throws {
         let page = { (m: TimerModule) in ModulePage(id: TimerModule.descriptor.id, title: "Timer", symbol: "timer", view: AnyView(TimerView(module: m))) }

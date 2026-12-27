@@ -11,8 +11,8 @@ echo "1/2  Your Developer ID certificate"
 echo "     In Keychain Access → My Certificates, right-click 'Developer ID Application: …',"
 echo "     choose Export, save it as a .p12 file and give it a password."
 echo "     None there? Xcode → Settings → Accounts → Manage Certificates → + → Developer ID Application."
-read -rp "     Drag the .p12 file here and press Return: " p12
-p12="$(eval echo "$p12")"
+# Without -r on purpose: it takes out the backslashes Terminal puts in a dragged path.
+read -p "     Drag the .p12 file here and press Return: " p12
 read -rsp "     Its password: " p12pass; echo
 openssl pkcs12 -in "$p12" -passin "pass:$p12pass" -nokeys -legacy 2>/dev/null | grep -q "Developer ID Application" ||
   openssl pkcs12 -in "$p12" -passin "pass:$p12pass" -nokeys 2>/dev/null | grep -q "Developer ID Application" ||

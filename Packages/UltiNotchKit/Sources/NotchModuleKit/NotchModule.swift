@@ -7,7 +7,6 @@ import SwiftUI
 /// - Talk to the system only through services acquired from `ModuleContext`.
 /// - Do nothing in `init`. Real work starts in `activate`, so a constructed but
 ///   inactive module costs nothing.
-/// - Return views only for surfaces declared in the descriptor.
 /// - Views read state the module already holds. No polling inside views. Use
 ///   `TimelineView` only for content that is on screen.
 ///
@@ -22,18 +21,9 @@ public protocol NotchModule: ModuleLifecycle {
     /// Content for the expanded island.
     func expandedView() -> AnyView?
 
-    /// Content for the full shelf.
-    func panelView() -> AnyView?
-
-    /// Widget for the Home page, side by side with other modules' widgets.
-    func shelfWidgetView() -> AnyView?
-
     /// Run a command from the descriptor's `commands`. Only called while active; the
     /// palette enables the module first if needed.
     func perform(command id: String) async
-
-    /// Lock screen widget (Phase 3).
-    func lockScreenView() -> AnyView?
 }
 
 public enum CompactSide: String, Hashable, Sendable {
@@ -43,8 +33,5 @@ public enum CompactSide: String, Hashable, Sendable {
 public extension NotchModule {
     func compactView(for activity: LiveActivity, side: CompactSide) -> AnyView? { nil }
     func expandedView() -> AnyView? { nil }
-    func panelView() -> AnyView? { nil }
-    func shelfWidgetView() -> AnyView? { nil }
     func perform(command id: String) async {}
-    func lockScreenView() -> AnyView? { nil }
 }

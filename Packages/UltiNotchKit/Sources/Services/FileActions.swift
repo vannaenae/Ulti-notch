@@ -1,13 +1,29 @@
 import AppKit
 import NotchCore
 import Quartz
+import SwiftUI
+import UniformTypeIdentifiers
 
 /// Finder-style actions on a file. The only place modules reach AppKit file APIs.
 @MainActor
 public enum FileActions {
-    public static func icon(for url: URL) -> NSImage { NSWorkspace.shared.icon(forFile: url.path) }
+    /// Found and drawn away from the main thread: the first look at a new kind of file can take
+    /// seconds, and used to freeze the notch right after a drop.
+    public nonisolated static func icon(for url: URL) async -> Image? { draw(NSWorkspace.shared.icon(forFile: url.path)) }
 
-    public static func open(_ url: URL) { NSWorkspace.shared.open(url) }
+    /// For a name alone: looking at the file itself could bring up a permission prompt.
+    public nonisolated static func icon(named name: String) async -> Image? {
+        draw(NSWorkspace.shared.icon(for: UTType(filenameExtension: (name as NSString).pathExtension) ?? .data))
+    }
+
+    private nonisolated static func draw(_ icon: NSImage) -> Image? {
+        var size = CGRect(x: 0, y: 0, width: 64, height: 64)
+        return icon.cgImage(forProposedRect: &size, context: nil, hints: nil).map { Image(decorative: $0, scale: 1) }
+    }
+
+    /// False when it's gone.
+    @discardableResult
+    public static func open(_ url: URL) -> Bool { NSWorkspace.shared.open(url) }
 
     public static func revealInFinder(_ url: URL) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
 
@@ -59,7 +75,11 @@ public enum FileActions {
             process.arguments = ["-c", "-k", "--sequesterRsrc"] + (isFolder ? ["--keepParent"] : []) + [source.path, destination.path]
             try process.run()
             process.waitUntilExit()
-            guard process.terminationStatus == 0 else { throw CocoaError(.fileWriteUnknown) }
+            guard process.terminationStatus == 0 else {
+                // Half a zip looks like a good one.
+                try? FileManager.default.removeItem(at: destination)
+                throw CocoaError(.fileWriteUnknown)
+            }
         }.value
         return destination
     }

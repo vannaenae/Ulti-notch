@@ -54,12 +54,15 @@ final class IslandController {
     /// Drag pasteboard version when the mouse went down; a change means a real drag began.
     private var dragBaseline = NSPasteboard(name: .drag).changeCount
     private var isFileDragNear = false
+    private var lastPage: ModuleID?
     private var isDropTargeted = false
     private var announced: LiveActivity?
     private var sizePreview: Task<Void, Never>?
     private var menuObservers: [any NSObjectProtocol] = []
     /// A right-click menu reaches below the island, which must stay put while it's used.
     private var isMenuOpen = false
+    /// The keyboard is in a text field or the note. Both type through an NSTextView.
+    private var isTyping: Bool { panel.isKeyWindow && panel.firstResponder is NSTextView }
     private var isPaletteOpen: Bool { model.overlay == .palette && machine.state.isOpen }
     /// The island came out over a full-screen app for the palette and should hide again after.
     private let onClosed: () -> Void
@@ -80,7 +83,7 @@ final class IslandController {
             preferences: preferences,
             onTap: { [weak self] in self?.send(.clicked) },
             onDragTargetChanged: { [weak self] targeted in
-                self?.isDropTargeted = targeted
+                self?.isDropTargeted = targeted && !FilesDragView.isDragging
                 self?.dragChanged()
             },
             onPaletteItem: { [weak self] item in
@@ -105,6 +108,8 @@ final class IslandController {
     func preferencesChanged() {
         machine.behavior.expandsOnHover = preferences.expandsOnHover
         machine.behavior.hoverIntentDelay = preferences.hoverDelay
+        machine.behavior.collapseDelay = preferences.closeDelay
+        machine.behavior.swipeGesturesEnabled = preferences.swipes
         if model.scale != preferences.size {
             model.scale = preferences.size
             panel.enlargement = model.scale
@@ -130,13 +135,15 @@ final class IslandController {
         send(.activityAvailabilityChanged(primary != nil))
         if let primary, primary.requestsPeek, primary.content.headline != nil,
            primary.id != announced?.id || primary.content.headline != announced?.content.headline {
+            // Something waiting for an answer shows even if the user wants no other names.
+            machine.behavior.attentionDuration = preferences.announcementTime > 0 || primary.priority < .critical ? preferences.announcementTime : 2.5
             send(.activityRequestedAttention)
         }
         announced = primary
     }
 
     /// Beside a camera there's a black strip to stay in, so the island shrinks into it.
-    /// Without one it would cover the film, so it goes away.
+    /// Without one it would cover the film, so it goes away until the top edge is touched.
     func setFullScreen(_ isFullScreen: Bool) {
         // Opened by the user over a full-screen app: leave it. It's hidden once closed, when this is checked again.
         let isLeftOpen = wasFullScreen && machine.state.isOpen
@@ -162,6 +169,8 @@ final class IslandController {
     /// Opens on a given page. Used by the welcome guide and for screenshots.
     func open(page: ModuleID?) {
         if model.overlay == .palette { model.overlay = .none }
+        // The pointer may have just left, but this was asked for.
+        timers.removeValue(forKey: .collapseGrace)?.cancel()
         if !machine.state.isOpen { show() }
         if let page { model.pageID = page }
     }
@@ -213,7 +222,8 @@ final class IslandController {
             case .startTimer(let timer, let seconds):
                 timers[timer]?.cancel()
                 timers[timer] = Task { [weak self] in
-                    try? await Task.sleep(for: .seconds(seconds))
+                    // Somebody typing moves the pointer out of the way. Escape, or a click elsewhere, still closes it.
+                    repeat { try? await Task.sleep(for: .seconds(seconds)) } while !Task.isCancelled && timer == .collapseGrace && self?.isTyping == true
                     guard !Task.isCancelled else { return }
                     self?.send(.timerFired(timer))
                 }
@@ -230,8 +240,9 @@ final class IslandController {
             if isOpen, preferences.haptics {
                 NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
             }
-            if isOpen, model.pageID == nil { model.pageID = content.urgentPage?() }
+            if isOpen, model.pageID == nil { model.pageID = content.urgentPage?() ?? (preferences.opensOnLastPage ? lastPage : nil) }
             if !isOpen {
+                lastPage = model.pageID
                 model.pageID = nil
                 machine.behavior.collapsesOnPointerExit = true
                 onClosed()
@@ -289,14 +300,21 @@ final class IslandController {
             let dx = isScroll ? event.scrollingDeltaX : 0
             let dy = isScroll ? (event.isDirectionInvertedFromDevice ? event.scrollingDeltaY : -event.scrollingDeltaY) : 0
             let began = isScroll && event.phase.contains(.began)
+            // A wheel counts in lines, and a slow click is only a fraction of one.
+            let raw = isScroll ? event.scrollingDeltaY : 0
+            let points = !isScroll || event.hasPreciseScrollingDeltas ? raw : raw.sign == .minus ? min(raw, -1) * 30 : max(raw, 1) * 30
+            let isVertical = abs(dy) > abs(dx)
             let isEscape = type == .keyDown && event.keyCode == 53
-            MainActor.assumeIsolated {
-                guard let self else { return }
+            let wasUsed = MainActor.assumeIsolated {
+                guard let self else { return false }
                 if type != .keyDown { self.pointerMoved() }
                 if isScroll, self.isInside { self.scrolled(dx: dx, dy: dy, began: began) }
+                // A text view would answer Escape too, with a list of words to finish with.
+                let endsTyping = isEscape && self.isTyping
                 if isEscape { self.send(.escapePressed) }
+                return endsTyping || isVertical && self.slideCards(by: points)
             }
-            return event
+            return wasUsed ? nil : event
         }
         if let local { monitors.append(local) }
 
@@ -310,14 +328,18 @@ final class IslandController {
         }
     }
 
-    /// Without a camera there's nothing to aim at, only the film.
+    /// Without a camera only the very edge of the screen counts: the rest is the film.
     private var isOnCamera: Bool {
         var notch = model.notch.rect
+        if model.notch.kind != .hardware {
+            notch.origin.y = notch.maxY - 2
+            notch.size.height = 2
+        }
         notch.size.height += 10
-        return model.notch.kind == .hardware && notch.contains(NSEvent.mouseLocation)
+        return notch.contains(NSEvent.mouseLocation)
     }
 
-    /// Hidden for a full-screen app, but the camera is still there to point at or click.
+    /// Hidden for a full-screen app, but the camera, or the top edge, is still there to point at or click.
     /// It comes out, and hides again once closed.
     private func bringOut() {
         guard machine.isSuppressed, isOnCamera else { return }
@@ -332,7 +354,9 @@ final class IslandController {
         isInside = inside
         hiddenHover?.cancel()
         guard inside, preferences.expandsOnHover else { return }
-        hiddenHover = Task { [weak self, delay = preferences.hoverDelay] in
+        // Browser tabs reach the edge of a screen without a camera, so be surer there.
+        let delay = model.notch.kind == .hardware ? preferences.hoverDelay : max(preferences.hoverDelay, 0.3)
+        hiddenHover = Task { [weak self] in
             try? await Task.sleep(for: .seconds(delay))
             if !Task.isCancelled { self?.bringOut() }
         }
@@ -355,11 +379,12 @@ final class IslandController {
     /// Opens the tray as a dragged file nears the notch, before it's over our window. Hidden for
     /// a full-screen app, it comes out for the file and hides again once closed.
     private func fileDragMoved() {
-        guard content.onFileDrop != nil else { return }
-        let pasteboard = NSPasteboard(name: .drag)
-        guard pasteboard.changeCount != dragBaseline, pasteboard.types?.contains(.fileURL) == true else { return }
+        guard content.onFileDrop != nil, !FilesDragView.isDragging else { return }
         let near = model.islandFrame(for: content).insetBy(dx: -90, dy: -70).contains(NSEvent.mouseLocation)
         guard near != isFileDragNear else { return }
+        // Last, because it asks another process and this runs for every drag anywhere.
+        let pasteboard = NSPasteboard(name: .drag)
+        guard pasteboard.changeCount != dragBaseline, pasteboard.types?.contains(.fileURL) == true else { return }
         isFileDragNear = near
         if near, machine.isSuppressed { send(.suppressionChanged(false)) }
         dragChanged()
@@ -454,14 +479,31 @@ final class IslandController {
             scrollHandled = true
             // Inside an open page, vertical scrolling belongs to its list.
             if !machine.state.isOpen || isOverHeader { send(scroll.height > 0 ? .swipedDown : .swipedUp) }
-        } else if abs(scroll.width) > threshold, machine.state.isOpen, !isPaletteOpen, content.pages.count > 1 {
+        } else if abs(scroll.width) > threshold, machine.state.isOpen, !isPaletteOpen, preferences.swipes, let page = content.page(model.pageID) {
             scrollHandled = true
-            let index = content.pages.firstIndex { $0.id == model.pageID } ?? 0
+            guard isOverHeader || !page.scrollsSideways, let index = content.tabs.firstIndex(where: { $0.id == page.id }) else { return }
             let next = index + (scroll.width < 0 ? 1 : -1)
-            guard isOverHeader || !content.pages[index].scrollsSideways else { return }
-            guard content.pages.indices.contains(next) else { return }
-            model.pageID = content.pages[next].id
+            if content.tabs.indices.contains(next) { model.pageID = content.tabs[next].id }
         }
+    }
+
+    /// Cards lie in a row, but a wheel only turns up and down and fingers prefer it too.
+    private func slideCards(by points: CGFloat) -> Bool {
+        guard isInside, machine.state.isOpen, model.overlay == .none, !isOverHeader,
+              let page = content.page(model.pageID), page.scrollsSideways,
+              let list = panel.contentView.flatMap(Self.wideList), let row = list.documentView else { return false }
+        let clip = list.contentView
+        let end = max(0, row.frame.width - clip.bounds.width)
+        clip.scroll(to: CGPoint(x: min(max(0, clip.bounds.minX - points), end), y: clip.bounds.minY))
+        list.reflectScrolledClipView(clip)
+        return true
+    }
+
+    /// The scroll view on the page whose content is wider than it is.
+    private static func wideList(in view: NSView) -> NSScrollView? {
+        if let list = view as? NSScrollView, let row = list.documentView, row.frame.width > list.contentView.bounds.width + 1 { return list }
+        for child in view.subviews { if let found = wideList(in: child) { return found } }
+        return nil
     }
 
     private var isOverHeader: Bool {

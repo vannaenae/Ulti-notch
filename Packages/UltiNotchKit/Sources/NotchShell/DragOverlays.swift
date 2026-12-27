@@ -26,7 +26,7 @@ private struct DropTile: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(.white.opacity(isTargeted ? 1 : 0.75))
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(isTargeted ? Color.accentColor : .white.opacity(0.08)))
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(isTargeted ? Color.islandAccent : .white.opacity(0.08)))
         .scaleEffect(isTargeted ? 1.03 : 1)
         .animation(.spring(duration: 0.2), value: isTargeted)
         .dropDestination(for: URL.self) { urls, _ in
@@ -55,7 +55,7 @@ struct SnapPickerView: View {
                     let frame = SnapPicker.zoneFrame(zone, in: tile).insetBy(dx: 1.5, dy: 1.5)
                     let isSelected = index == selectedTile && zone == selected
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(isSelected ? Color.accentColor : .white.opacity(index == selectedTile ? 0.26 : 0.16))
+                        .fill(isSelected ? Color.islandAccent : .white.opacity(index == selectedTile ? 0.26 : 0.16))
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.minX, y: frame.minY)
                 }
@@ -63,6 +63,15 @@ struct SnapPickerView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .animation(.easeOut(duration: 0.1), value: selected)
+    }
+}
+
+private struct SnapGhost: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .fill(Color.islandAccent.opacity(0.22))
+            .strokeBorder(Color.islandAccent.opacity(0.8), lineWidth: 2)
+            .padding(6)
     }
 }
 
@@ -81,10 +90,7 @@ final class SnapPreview {
             p.hasShadow = false
             p.hidesOnDeactivate = false
             p.isReleasedWhenClosed = false
-            p.contentView = NSHostingView(rootView: RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.accentColor.opacity(0.22))
-                .strokeBorder(Color.accentColor.opacity(0.8), lineWidth: 2)
-                .padding(6))
+            p.contentView = NSHostingView(rootView: SnapGhost())
             return p
         }()
         self.panel = panel

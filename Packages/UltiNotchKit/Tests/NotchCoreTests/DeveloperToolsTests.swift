@@ -43,6 +43,62 @@ struct DeveloperToolsTests {
         #expect(board.sessions[0].status == .working)
     }
 
+    /// What Claude Code sends with its questions, whole.
+    private func asking(_ questions: String, _ name: String = "PermissionRequest", more: String = "") throws -> AgentEvent {
+        try #require(AgentEvent(tool: .claude, app: nil, json: Data(#"{"session_id":"s","hook_event_name":"\#(name)","cwd":"/x/my-app","tool_name":"AskUserQuestion","tool_input":{"questions":[\#(questions)]\#(more)}}"#.utf8)))
+    }
+
+    private let framework = #"{"question":"Which \"framework\"?","header":"Framework","options":[{"label":"React 🚀","description":"Component library"},{"label":"Vue \"3\"","description":"Progressive"}],"multiSelect":false}"#
+    private let parts = #"{"question":"Which parts?","header":"Parts","options":[{"label":"Intro","description":"Start"},{"label":"Middle","description":""},{"label":"End","description":"Finish"}],"multiSelect":true}"#
+
+    @Test func answersQuestionsAsDocumented() throws {
+        let questions = try #require(try asking("\(framework),\(parts)", more: #","metadata":{"source":"x/y"}"#).questions)
+        #expect(questions.list.map(\.text) == [#"Which "framework"?"#, "Which parts?"] && questions.list.map(\.allowsSeveral) == [false, true])
+        #expect(questions.list[0].choices[1] == .init(label: #"Vue "3""#, detail: "Progressive"))
+        // The questions and anything else go back as they came, with the answers beside them.
+        let expected = #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow","updatedInput":{"questions":[\#(framework),\#(parts)],"metadata":{"source":"x/y"},"answers":{"Which \"framework\"?":"React 🚀","Which parts?":"Intro, End"}}}}}"#
+        let reply = AgentAnswer.choices(questions, [[0], [2, 0]]).reply
+        let documented = try #require(JSONSerialization.jsonObject(with: Data(expected.utf8)) as? NSDictionary)
+        #expect(try JSONSerialization.jsonObject(with: Data(reply.utf8)) as? NSDictionary == documented)
+        // Anything unanswered or impossible is left to the terminal.
+        for chosen: [Set<Int>] in [[], [[0]], [[0], []], [[0, 1], [0]], [[7], [0]]] { #expect(AgentAnswer.choices(questions, chosen).reply.isEmpty) }
+    }
+
+    @Test func questionsItCantReadStayInTheTerminal() throws {
+        #expect(try asking(framework.replacingOccurrences(of: #","multiSelect":false"#, with: "")).questions?.list.first?.allowsSeveral == false)
+        for (old, new) in [(#""question":"#, #""ask":"#), (#""label":"React 🚀""#, #""label":5"#), (#""description":"Progressive""#, #""text":"""#), (":false", #":"no""#),
+                           ("React 🚀", #"Vue \"3\""#), (#""description":"Progressive""#, #""description":"","preview":"+--+""#)] {
+            #expect(framework.contains(old))
+            let event = try asking(framework.replacingOccurrences(of: old, with: new))
+            #expect(event.questions == nil)
+            var board = AgentBoard()
+            let request = UUID()
+            #expect(board.handle(event, request: request) == [request])
+            #expect(board.sessions[0].status == .asking && board.sessions[0].requests.isEmpty)
+        }
+        #expect(try asking("").questions == nil)
+        #expect(try asking("\(framework),\(framework)").questions == nil)
+    }
+
+    @Test func answeringAQuestionInTheTerminalClearsIt() throws {
+        var board = AgentBoard()
+        let a = UUID(), b = UUID()
+        let first = try asking(framework), second = try asking(parts)
+        #expect(board.handle(first, request: a).isEmpty)
+        #expect(board.handle(second, request: b).isEmpty)
+        #expect(board.sessions[0].status == .needsApproval && board.sessions[0].requests[0].verb == "asks" && board.sessions[0].requests[0].detail == #"Which "framework"?"#)
+        // It comes back with the answers added.
+        let answered = try asking(parts, "PostToolUse", more: #","answers":{"Which parts?":"Intro"}"#)
+        #expect(board.handle(answered) == [b])
+        // Or in a way we can't read.
+        #expect(board.handle(event("PostToolUse", "AskUserQuestion", "{}")) == [a])
+        #expect(board.sessions[0].status == .working)
+        // Left for its window, it's still open.
+        _ = board.handle(first, request: a)
+        board.close(a)
+        #expect(board.sessions[0].status == .asking)
+    }
+
     @Test func escapeAndForgottenSessions() {
         var board = AgentBoard()
         _ = board.handle(event("UserPromptSubmit"), now: Date(timeIntervalSince1970: 0))
@@ -69,6 +125,12 @@ struct DeveloperToolsTests {
         #expect(event.project == "my-app" && event.detail == "rm -rf build" && event.app == nil)
         #expect(AgentEvent.describe(["file_path": "/a.txt", "new_string": "hi"]) == "/a.txt\nhi")
         #expect(AgentEvent.describe(["b": 1, "a": "x/y"]) == #"{"a":"x/y","b":1}"#)
+        // Anything beyond the usual is shown, not left out.
+        #expect(AgentEvent.describe(["command": "ls", "timeout": 5]) == "ls")
+        #expect(AgentEvent.describe(["command": "ls", "dangerouslyDisableSandbox": true]) == #"{"command":"ls","dangerouslyDisableSandbox":true}"#)
+        #expect(AgentEvent.describe(["url": "https://a.b", "prompt": "Sum it up"]) == "https://a.b")
+        #expect(AgentEvent.describe(["url": "https://a.b", "method": "DELETE"]) == #"{"method":"DELETE","url":"https://a.b"}"#)
+        #expect(AgentEvent.describe(["file_path": "/a.txt", "edits": ["x"]]) == #"{"edits":["x"],"file_path":"/a.txt"}"#)
         #expect(AgentEvent(tool: .claude, app: nil, json: Data("[]".utf8)) == nil)
         for answer in [AgentAnswer.allow, .deny] {
             #expect((try? JSONSerialization.jsonObject(with: Data(answer.reply.utf8))) != nil)
@@ -157,15 +219,100 @@ struct DeveloperToolsTests {
         func line(_ id: String, _ time: String, output: Int, type: String = "assistant") -> Data {
             Data(#"{"type":"\#(type)","timestamp":"\#(time)","message":{"id":"\#(id)","usage":{"input_tokens":2,"cache_creation_input_tokens":30,"cache_read_input_tokens":500,"output_tokens":\#(output)}}}"#.utf8)
         }
-        var count = ClaudeTokenCount()
-        count.add(line: line("old", "2026-12-24T23:59:59.900Z", output: 1000))
+        var count = AgentUsageLog()
+        count.add(line: line("old", "2026-12-24T23:59:59.900Z", output: 1000), tool: .claude)
         // One answer in three parts, the first written before it was finished.
-        for output in [1, 70, 70] { count.add(line: line("a", "2026-12-25T00:00:01.000Z", output: output)) }
-        count.add(line: line("b", "2026-12-25T09:00:00Z", output: 5))
-        count.add(line: line("c", "2026-12-25T09:00:00.000Z", output: 9, type: "user"))
-        count.add(line: Data(#"{"type":"assistant","usage":"#.utf8))
+        for output in [1, 70, 70] { count.add(line: line("a", "2026-12-25T00:00:01.000Z", output: output), tool: .claude) }
+        count.add(line: line("b", "2026-12-25T09:00:00Z", output: 5), tool: .claude)
+        count.add(line: line("c", "2026-12-25T09:00:00.000Z", output: 9, type: "user"), tool: .claude)
+        count.add(line: Data(#"{"type":"assistant","usage":"#.utf8), tool: .claude)
         let midnight = try Date("2026-12-25T00:00:00Z", strategy: .iso8601)
-        #expect(count.total(since: midnight) == ClaudeTokens(input: 1064, output: 75, cached: 1000))
+        #expect(count.total(since: midnight) == AgentTokens(input: 1064, output: 75, cached: 1000))
+    }
+
+    @Test func namesAndCostsClaudeConversations() throws {
+        var log = AgentUsageLog()
+        func add(_ line: String) { log.add(line: Data(line.utf8), tool: .claude) }
+        add(#"{"type":"ai-title","aiTitle":"Fix the sign-in page","sessionId":"s1"}"#)
+        add(#"{"type":"assistant","sessionId":"s1","cwd":"/x/my-app","timestamp":"2026-12-25T10:00:00.000Z","message":{"id":"a","usage":{"input_tokens":10,"output_tokens":3}}}"#)
+        // A helper it started, in a file of its own.
+        add(#"{"type":"assistant","sessionId":"s1","timestamp":"2026-12-25T10:05:00.000Z","message":{"id":"b","usage":{"input_tokens":20,"output_tokens":4}}}"#)
+        add(#"{"type":"cost-state","sessionId":"s1","totalCostUSD":1.5}"#)
+        add(#"{"type":"assistant","sessionId":"s2","cwd":"/x/site","timestamp":"2026-12-20T10:00:00.000Z","message":{"id":"c","usage":{"input_tokens":1,"output_tokens":1}}}"#)
+        let start = try Date("2026-12-25T00:00:00Z", strategy: .iso8601)
+        let first = try #require(log.conversations(since: start).first)
+        #expect(log.conversations(since: start).count == 1 && log.conversations(since: .distantPast).map(\.id) == ["s1", "s2"])
+        #expect(first.name == "Fix the sign-in page" && first.project == "my-app" && first.cost == 1.5 && first.tokens == AgentTokens(input: 30, output: 7))
+        #expect(log.conversations(since: .distantPast).last?.name == nil && log.conversations(since: .distantPast).last?.cost == nil)
+        // The user's own name wins, and the status line is ahead of the history.
+        add(#"{"type":"custom-title","customTitle":"Sign-in","sessionId":"s1"}"#)
+        log.add(statusLine: Data(#"{"session_id":"s1","session_name":"Something newer","cost":{"total_cost_usd":2.25}}"#.utf8))
+        log.add(statusLine: Data(#"{"session_id":"s2","session_name":"Prices"}"#.utf8))
+        #expect(log.names == ["s1": "Sign-in", "s2": "Prices"] && log.conversations(since: start).first?.cost == 2.25)
+    }
+
+    @Test func namesAndCostsCodexConversations() throws {
+        var log = AgentUsageLog()
+        func add(_ line: String, _ file: String = "one") { log.add(line: Data(line.utf8), tool: .codex, file: file) }
+        func count(_ total: Int, _ input: Int, _ cached: Int, _ output: Int, at time: String) -> String {
+            #"{"timestamp":"2026-12-25T\#(time).000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":\#(total)},"last_token_usage":{"input_tokens":\#(input),"cached_input_tokens":\#(cached),"output_tokens":\#(output)}},"rate_limits":null}}"#
+        }
+        add(#"{"timestamp":"2026-12-25T09:00:00.000Z","type":"session_meta","payload":{"session_id":"t1","id":"t1","cwd":"/x/site"}}"#)
+        add(#"{"timestamp":"2026-12-25T09:00:00.000Z","type":"turn_context","payload":{"model":"gpt-6.2-sol"}}"#)
+        add(#"{"timestamp":"2026-12-25T09:00:01.000Z","type":"event_msg","payload":{"type":"token_count","info":null}}"#)
+        let one = count(1_100_000, 1_000_000, 0, 100_000, at: "09:01:00")
+        let two = count(1_300_000, 200_000, 100_000, 0, at: "09:02:00")
+        // Said again when the limits change.
+        for line in [one, two, two] { add(line) }
+        add(#"{"id":"t1","thread_name":"Landing page","updated_at":"2026-12-25T09:00:00Z"}"#, "index")
+        add(#"{"id":"t1","thread_name":"New landing page","updated_at":"2026-12-25T09:03:00Z"}"#, "index")
+        let found = try #require(log.conversations(since: .distantPast).first)
+        #expect(found.name == "New landing page" && found.project == "site" && found.tokens == AgentTokens(input: 1_200_000, output: 100_000, cached: 100_000))
+        // The first is long: 1M × $2 × 2 + 0.1M × $10 × 1.5. The second: 0.1M × $2 + 0.1M × $0.10.
+        #expect(abs((found.cost ?? 0) - 5.71) < 0.0001)
+        // A copy of the conversation repeats what was used before it, then goes on with a model without a price.
+        add(#"{"timestamp":"2026-12-25T10:00:00.000Z","type":"session_meta","payload":{"session_id":"t2","id":"t2","forked_from_id":"t1","cwd":"/x/site"}}"#, "two")
+        add(#"{"timestamp":"2026-12-25T10:00:00.000Z","type":"session_meta","payload":{"session_id":"t1","id":"t1","cwd":"/x/site"}}"#, "two")
+        add(count(1_100_000, 1_000_000, 0, 100_000, at: "10:00:00"), "two")
+        add(#"{"timestamp":"2026-12-25T10:00:00.000Z","type":"turn_context","payload":{"model":"gpt-unheard-of"}}"#, "two")
+        add(count(1_300_010, 5, 0, 5, at: "10:01:00"), "two")
+        let copy = try #require(log.conversations(since: .distantPast).first)
+        #expect(copy.id == "t2" && copy.tokens == AgentTokens(input: 5, output: 5) && copy.cost == nil && copy.name == nil)
+        #expect(log.copiedFrom == ["t1"])
+        // Another conversation that happens to use the same numbers is another conversation.
+        add(#"{"timestamp":"2026-12-25T11:00:00.000Z","type":"session_meta","payload":{"session_id":"t3","id":"t3","cwd":"/x/site"}}"#, "three")
+        add(count(1_300_010, 5, 0, 5, at: "11:01:00"), "three")
+        #expect(log.conversations(since: .distantPast).map(\.id) == ["t3", "t2", "t1"])
+        #expect(log.total(since: .distantPast).output == 100_010 && log.total(of: [.claude], since: .distantPast) == AgentTokens())
+    }
+
+    @Test func readsCodexLimits() {
+        var log = AgentUsageLog()
+        func add(_ limits: String, at time: String, info: String = "") {
+            log.add(line: Data(#"{"timestamp":"2026-12-25T\#(time):00.000Z","type":"event_msg","payload":{"type":"token_count"\#(info),"rate_limits":\#(limits)}}"#.utf8), tool: .codex, file: "one")
+        }
+        func window(_ used: String, _ minutes: Int, _ reset: Int) -> String { #"{"used_percent":\#(used),"window_minutes":\#(minutes),"resets_at":\#(reset)}"# }
+        add("null", at: "09:00", info: #","info":null"#)
+        add(#"{"limit_id":"codex","primary":null,"secondary":null,"credits":null}"#, at: "09:00")
+        #expect(log.codexLimits == nil)
+        // A window that leaves something out isn't guessed at.
+        add(#"{"primary":{"used_percent":5.0,"window_minutes":null,"resets_at":10000}}"#, at: "09:00")
+        #expect(log.codexLimits == nil)
+        // Both windows, without `info` and before anything says whose file it is.
+        add(#"{"limit_id":"codex","primary":\#(window("23.5", 299, 10_000)),"secondary":\#(window("104.0", 10_080, 900_000))}"#, at: "10:00")
+        #expect(log.codexLimits?.session == .init(percent: 23.5, resetsAt: Date(timeIntervalSince1970: 10_000), name: "5 hours"))
+        #expect(log.codexLimits?.week == .init(percent: 100, resetsAt: Date(timeIntervalSince1970: 900_000), name: "Week"))
+        #expect(log.codexLimits?.current(at: Date(timeIntervalSince1970: 20_000))?.session == nil && log.codexLimits?.current(at: Date(timeIntervalSince1970: 20_000))?.week != nil)
+        #expect(log.codexLimits?.current(at: Date(timeIntervalSince1970: 1_000_000)) == nil)
+        // An older line read later, and one model's own limit.
+        add(#"{"primary":\#(window("2", 300, 10_000))}"#, at: "08:00")
+        add(#"{"limit_id":"codex_other","primary":\#(window("90", 300, 10_000))}"#, at: "11:00")
+        #expect(log.codexLimits?.session?.percent == 23.5)
+        // A plan with a week only, from a version that names no limit.
+        add(#"{"primary":\#(window("30", 10_080, 900_000)),"secondary":null}"#, at: "12:00", info: #","info":null"#)
+        #expect(log.codexLimits?.session?.name == "Week" && log.codexLimits?.session?.percent == 30 && log.codexLimits?.week == nil)
+        #expect([15, 60, 90, 1441, 4320].map { ClaudeUsage.name(minutes: $0) } == ["15 minutes", "1 hour", "90 minutes", "1 day", "3 days"])
+        #expect(log.total(since: .distantPast) == AgentTokens())
     }
 
     @Test func requestArrivesInPieces() {

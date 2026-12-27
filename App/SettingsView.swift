@@ -18,6 +18,7 @@ struct SettingsView: View {
             List(selection: $model.settingsPage) {
                 row("general", "General", "gearshape.fill", .gray)
                 row("look", "Appearance", "paintbrush.fill", .blue)
+                row("tabs", "Tabs", "rectangle.split.3x1.fill", .purple)
                 row("shortcuts", "Shortcuts", "keyboard.fill", .indigo)
                 Section("Features") {
                     ForEach(Array(model.descriptors.enumerated()), id: \.element.id) { i, feature in
@@ -43,6 +44,7 @@ struct SettingsView: View {
         } else {
             switch page {
             case "look": AppearanceSettings(preferences: model.preferences)
+            case "tabs": TabSettings(preferences: model.preferences, content: model.content)
             case "shortcuts": ShortcutSettings(store: model.shortcuts)
             case "about": AboutView()
             default: GeneralSettings(preferences: model.preferences, updater: model.updater)
@@ -64,6 +66,20 @@ struct SettingsView: View {
     }
 }
 
+/// Returns whether it's on now, which is up to macOS and the user.
+@MainActor
+func setOpensAtLogin(_ on: Bool) -> Bool {
+    let app = SMAppService.mainApp
+    // The switch going back by itself also gets here. Switching off then would cancel an approval the user still has to give.
+    guard on != (app.status == .enabled) else { return on }
+    do { try on ? app.register() : app.unregister() } catch {
+        // Waiting for the user's approval also counts as an error. The page for that says enough.
+        if app.status != .requiresApproval { NSAlert(error: error).runModal() }
+    }
+    if on, app.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+    return app.status == .enabled
+}
+
 private struct GeneralSettings: View {
     @Bindable var preferences: IslandPreferences
     let updater: Updater
@@ -75,10 +91,7 @@ private struct GeneralSettings: View {
         Form {
             Section {
                 Toggle(isOn: $launchesAtLogin) { Explained(title: "Open at login", detail: "Start UltiNotch when you sign in.") }
-                    .onChange(of: launchesAtLogin) { _, on in
-                        do { try on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister() } catch {}
-                        launchesAtLogin = SMAppService.mainApp.status == .enabled
-                    }
+                    .onChange(of: launchesAtLogin) { _, on in launchesAtLogin = setOpensAtLogin(on) }
                 if updater.isAvailable {
                     Toggle(isOn: $checksForUpdates) { Explained(title: "Update automatically", detail: "Checks once a day and asks before installing.") }
                         .onAppear { checksForUpdates = updater.checksAutomatically }
@@ -98,6 +111,10 @@ private struct GeneralSettings: View {
                         Slider(value: $preferences.hoverDelay, in: 0...0.6).frame(width: 160)
                     } label: { Explained(title: "Hover delay", detail: "\(Int(preferences.hoverDelay * 1000)) ms before it opens.") }
                 }
+                LabeledContent {
+                    Slider(value: $preferences.closeDelay, in: 0.1...3).frame(width: 160)
+                } label: { Explained(title: "Stay open", detail: "\(preferences.closeDelay.formatted(.number.precision(.fractionLength(1)))) seconds after the pointer leaves, unless you're typing.") }
+                Toggle(isOn: $preferences.swipes) { Explained(title: "Swipe gestures", detail: "Two fingers down to open, up to close, sideways to change tab.") }
                 Toggle(isOn: $preferences.haptics) { Explained(title: "Haptic feedback", detail: "A light tap on the trackpad when it opens.") }
             }
             Section {
@@ -128,18 +145,90 @@ private struct AppearanceSettings: View {
                         Button("Reset") { preferences.size = 1 }.disabled(abs(preferences.size - 1) < 0.01)
                     }
                 } label: { Explained(title: "Size when open", detail: "\(Int((preferences.size * 100).rounded()))%. Closed, it stays the size of the notch.") }
+                Picker(selection: $preferences.accent) {
+                    ForEach(IslandAccent.Choice.allCases, id: \.self) { Text($0 == .system ? "Same as macOS" : $0.rawValue.capitalized).tag($0) }
+                } label: { Explained(title: "Colour", detail: "For buttons, switches and what's selected in the notch.") }
             }
             Section {
+                Picker(selection: $preferences.announcementTime) {
+                    Text("Never").tag(0.0)
+                    Text("Short").tag(1.5)
+                    Text("Normal").tag(2.5)
+                    Text("Long").tag(4.0)
+                } label: { Explained(title: "Names under the notch", detail: Edition.isAppStore ? "A new song or a finished download." : "A new song, a finished download, a coding session that's done. Questions always show.") }
                 Picker(selection: $preferences.displays) {
                     Text("All displays").tag(IslandPreferences.Displays.all)
                     Text("MacBook only").tag(IslandPreferences.Displays.builtIn)
                 } label: { Explained(title: "Show on", detail: "Screens without a notch get a matching island.") }
                 Toggle(isOn: $preferences.hidesInFullScreen) {
-                    Explained(title: "Hide in full screen", detail: "Point at the notch or click it to bring it out. Off keeps it small, beside the camera. Screens without a notch always hide it. Drag a file to the top middle to bring it out.")
+                    Explained(title: "Hide in full screen", detail: "Point at the notch to bring it out. Off keeps it small, beside the camera. Screens without a notch always hide it: push the pointer against the middle of the top edge, or drag a file there.")
                 }
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Which tabs the open notch has, and their order.
+private struct TabSettings: View {
+    @Bindable var preferences: IslandPreferences
+    let content: IslandContent
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(Array(content.pages.enumerated()), id: \.element.id) { i, page in
+                    HStack(spacing: 10) {
+                        Image(systemName: page.symbol).foregroundStyle(.secondary).frame(width: 22)
+                        Text(page.title)
+                        Spacer()
+                        Button { move(i, by: -1) } label: { Image(systemName: "chevron.up") }
+                            .disabled(i == 0).help("Move left").accessibilityLabel("Move \(page.title) left")
+                        Button { move(i, by: 1) } label: { Image(systemName: "chevron.down") }
+                            .disabled(i == content.pages.count - 1).help("Move right").accessibilityLabel("Move \(page.title) right")
+                        Toggle(page.title, isOn: shows(page)).labelsHidden()
+                            // One has to stay, or there'd be nothing to click.
+                            .disabled(!page.isHidden && content.tabs.count == 1)
+                    }
+                    .buttonStyle(.borderless)
+                }
+            } header: {
+                Text("Tabs, from left to right")
+            } footer: {
+                Text("Switching one off here only takes its tab away. The feature keeps working, and opens from the command palette. Features switched on under Features show up here.")
+                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Section {
+                Picker(selection: $preferences.opensOnLastPage) {
+                    Text("The first tab").tag(false)
+                    Text("Where I left it").tag(true)
+                } label: { Explained(title: "Opens on", detail: Edition.isAppStore ? "Each time you open the notch." : "A question from Claude Code or Codex still comes first.") }
+                LabeledContent {
+                    Button("Reset") {
+                        preferences.hiddenTabs = []
+                        preferences.tabOrder = []
+                    }
+                    .disabled(preferences.hiddenTabs.isEmpty && preferences.tabOrder.isEmpty)
+                } label: { Explained(title: "Usual tabs", detail: "Shows them all, in the order they come in.") }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func move(_ i: Int, by step: Int) {
+        var ids = content.pages.map(\.id.rawValue)
+        ids.swapAt(i, i + step)
+        // Features that are off have no page now, but keep their place for when they're back.
+        let here = Set(ids)
+        var next = ids.makeIterator()
+        let all = preferences.tabOrder + ids.filter { !preferences.tabOrder.contains($0) }
+        preferences.tabOrder = all.compactMap { here.contains($0) ? next.next() : $0 }
+    }
+
+    private func shows(_ page: ModulePage) -> Binding<Bool> {
+        Binding(get: { !page.isHidden }, set: { on in
+            if on { preferences.hiddenTabs.remove(page.id.rawValue) } else { preferences.hiddenTabs.insert(page.id.rawValue) }
+        })
     }
 }
 

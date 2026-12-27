@@ -2,11 +2,11 @@ import NotchModuleKit
 import SwiftUI
 
 extension Tint {
-    var color: Color {
+    @MainActor var color: Color {
         switch self {
         case .primary: Color.white
         case .secondary: Color.white.opacity(0.6)
-        case .accent: Color.accentColor
+        case .accent: Color.islandAccent
         case .positive: Color.green
         case .warning: Color.orange
         case .critical: Color.red

@@ -12,16 +12,17 @@ public final class HUDModule: NotchModule {
         name: "Volume & Brightness",
         summary: "Shows volume and brightness beside the notch instead of the macOS pop-up.",
         symbolName: "speaker.wave.2.fill",
-        surfaces: [.compact],
         permissions: [PermissionRequirement(.accessibility, reason: "Needed to catch the volume and brightness keys before macOS does.")],
         services: [HUDService.key.name],
-        defaultPriority: .high,
-        usesPrivateAPI: true
+        defaultPriority: .high
     )
 
     public static var registration: ModuleRegistration {
         ModuleRegistration(descriptor: descriptor) { HUDModule() }
     }
+
+    /// In tenths of a second.
+    static let shownFor = NumberSetting("hud.shownFor", 14)
 
     public struct NeedsAccessibility: Error {}
 
@@ -61,7 +62,7 @@ public final class HUDModule: NotchModule {
         context?.publish(
             key: "level",
             content: ActivityContent(leading: .symbol(symbol), trailing: .level(level), accessibilityLabel: "\(name) \(Int((level * 100).rounded())) percent"),
-            lifetime: .transient(seconds: 1.4)
+            lifetime: .transient(seconds: Double(Self.shownFor.value) / 10)
         )
     }
 }

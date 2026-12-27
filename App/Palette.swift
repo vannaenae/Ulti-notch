@@ -12,7 +12,8 @@ extension AppModel {
         guard !Edition.isAppStore else { return }
         Task {
             let servers = await LocalServers.list()
-            content.palette += servers.flatMap(items)
+            // Not added to what's there: opening twice quickly would list them twice.
+            content.palette = paletteItems() + servers.flatMap(items)
         }
     }
 
@@ -32,8 +33,10 @@ extension AppModel {
             })
         }
         let commands = descriptors.flatMap { descriptor in
-            descriptor.commands.map { command in
-                PaletteItem(id: "\(descriptor.id).\(command.id)", title: command.title, detail: isOn(descriptor.id) ? "" : "Turns on \(descriptor.name)",
+            descriptor.commands.map { command -> PaletteItem in
+                let minutes = descriptor.id == TimerModule.descriptor.id ? TimerModule.minutes(for: command.id) : nil
+                let detail = isOn(descriptor.id) ? minutes.map { "\($0) min" } ?? "" : "Turns on \(descriptor.name)"
+                return PaletteItem(id: "\(descriptor.id).\(command.id)", title: command.title, detail: detail,
                             keywords: command.keywords + [descriptor.name], symbol: command.symbolName) { [weak self] in
                     Task { await self?.run(command.id, of: descriptor.id) }
                 }
@@ -60,7 +63,7 @@ extension AppModel {
     func run(_ command: String, of id: ModuleID) async {
         if !isOn(id) { await setEnabled(true, id) }
         // Still no permission: show where to give it, rather than nothing.
-        if waiting.contains(id) { return showPermission(for: id) }
+        if waiting.contains(id) { return showSettings(for: id) }
         await (host.instance(of: id) as? any NotchModule)?.perform(command: command)
     }
 
@@ -70,6 +73,7 @@ extension AppModel {
         case .clipboard:
             (host.instance(of: ClipboardModule.descriptor.id) as? ClipboardModule)?.startsInSearch = true
             displays?.toggle(page: ClipboardModule.descriptor.id)
+        case .note: Task { await run("open", of: NoteModule.descriptor.id) }
         case .mute: Task { await run("mute", of: MicModule.descriptor.id) }
         case .snapLeft: Task { await run("left", of: WindowSnapModule.descriptor.id) }
         case .snapRight: Task { await run("right", of: WindowSnapModule.descriptor.id) }
@@ -82,6 +86,7 @@ extension AppModel {
         switch action {
         case .palette: true
         case .clipboard: enabled.contains(ClipboardModule.descriptor.id)
+        case .note: enabled.contains(NoteModule.descriptor.id)
         case .mute: enabled.contains(MicModule.descriptor.id)
         case .snapLeft, .snapRight, .snapFull: isOn(WindowSnapModule.descriptor.id)
         }

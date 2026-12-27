@@ -17,7 +17,10 @@ final class AppModel {
         ClipboardModule.registration,
         AgentsModule.registration,
         GranolaModule.registration,
+        NoteModule.registration,
+        RemindersModule.registration,
         TimerModule.registration,
+        ControlsModule.registration,
         MirrorModule.registration,
         HUDModule.registration,
         WindowSnapModule.registration,
@@ -66,6 +69,7 @@ final class AppModel {
         services.register(ShelfStore.key) { ShelfStore() }
         services.register(ClipboardService.key) { ClipboardService() }
         services.register(CalendarService.key) { CalendarService() }
+        services.register(RemindersService.key) { RemindersService() }
         services.register(HUDService.key) { HUDService() }
         services.register(WindowService.key) { WindowService() }
         services.register(HeadphonesService.key) { HeadphonesService() }
@@ -89,9 +93,10 @@ final class AppModel {
         shortcuts.perform = { [weak self] in self?.perform($0) }
         shortcuts.isAvailable = { [weak self] in self?.isAvailable($0) ?? false }
         shortcuts.openPage = { [weak self] index in
-            guard let self, content.pages.indices.contains(index) else { return }
-            displays?.toggle(page: content.pages[index].id)
+            guard let self, content.tabs.indices.contains(index) else { return }
+            displays?.toggle(page: content.tabs[index].id)
         }
+        preferences.onTabsChange = { [weak self] in self?.rebuildPages() }
         preferences.onChange = { [weak self] in self?.displays?.preferencesChanged() }
     }
 
@@ -177,8 +182,10 @@ final class AppModel {
         let media = module(MediaModule.self, MediaModule.descriptor.id)
         let calendar = module(CalendarModule.self, CalendarModule.descriptor.id)
         media?.openSettings = { [weak self] in
-            self?.settingsPage = MediaModule.descriptor.id.rawValue
-            self?.windows.showSettings()
+            self?.showSettings(for: MediaModule.descriptor.id)
+        }
+        module(ControlsModule.self, ControlsModule.descriptor.id)?.openSettings = { [weak self] in
+            self?.showSettings(for: ControlsModule.descriptor.id)
         }
         if media != nil || calendar != nil {
             pages.append(ModulePage(id: "app.ultinotch.home", title: "Home", symbol: "house.fill",
@@ -187,9 +194,19 @@ final class AppModel {
         for descriptor in descriptors {
             guard let module = host.instance(of: descriptor.id) as? any NotchModule, let view = module.expandedView() else { continue }
             pages.append(ModulePage(id: descriptor.id, title: descriptor.name, symbol: descriptor.symbolName, view: view,
-                                    scrollsSideways: [ShelfModule.descriptor.id, ClipboardModule.descriptor.id].contains(descriptor.id)))
+                                    scrollsSideways: [ShelfModule.descriptor.id, ClipboardModule.descriptor.id, ControlsModule.descriptor.id].contains(descriptor.id)))
         }
-        content.pages = pages
+        // One page for both, and last, so ⌃⌥1 to ⌃⌥5 open what they did before.
+        let note = module(NoteModule.self, NoteModule.descriptor.id)
+        let reminders = module(RemindersModule.self, RemindersModule.descriptor.id)
+        note?.openPage = { [weak self] in self?.displays?.toggle(page: NoteModule.descriptor.id) }
+        if note != nil || reminders != nil {
+            let named = note == nil ? RemindersModule.descriptor : NoteModule.descriptor
+            let hasBoth = note != nil && reminders != nil
+            pages.append(ModulePage(id: NoteModule.descriptor.id, title: hasBoth ? "Notes & Reminders" : named.name,
+                                    symbol: named.symbolName, view: AnyView(NotesView(note: note, reminders: reminders))))
+        }
+        content.pages = preferences.arranged(pages)
         let mic = module(MicModule.self, MicModule.descriptor.id)?.headerView()
         let battery = module(BatteryModule.self, BatteryModule.descriptor.id)?.headerView()
         content.status = AnyView(HStack(spacing: 2) { mic; battery })
@@ -220,7 +237,7 @@ final class AppModel {
         NSApp.terminate(nil)
     }
 
-    func showPermission(for id: ModuleID) {
+    func showSettings(for id: ModuleID) {
         settingsPage = id.rawValue
         windows.showSettings()
     }
@@ -235,7 +252,7 @@ final class AppModel {
             // anyway and lead to the permission, rather than do nothing.
             content.isDraggingWindow = { [dragWatcher] in dragWatcher.isDraggingWindow() }
             content.windowDragWillStart = { [dragWatcher] in dragWatcher.reset() }
-            content.snapWindow = { [weak self] _ in self?.showPermission(for: WindowSnapModule.descriptor.id) }
+            content.snapWindow = { [weak self] _ in self?.showSettings(for: WindowSnapModule.descriptor.id) }
         } else {
             content.isDraggingWindow = nil
             content.windowDragWillStart = nil

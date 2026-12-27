@@ -12,7 +12,6 @@ public final class ShelfModule: NotchModule {
         name: "File Tray",
         summary: "Drop files on the notch to hold them. Drag them out when you need them.",
         symbolName: "tray.full",
-        surfaces: [.compact, .expanded],
         commands: [
             CommandDescriptor(id: "clear", title: "Clear file tray", keywords: ["shelf", "files", "empty"], symbolName: "trash"),
         ],
@@ -91,7 +90,17 @@ public final class ShelfModule: NotchModule {
         pendingConversion = status == nil ? urls : []
     }
 
-    public func compressAll(_ urls: [URL]) { Task { for url in urls { await compress(url) } } }
+    public func compressAll(_ urls: [URL]) {
+        Task {
+            // Each file that works clears the message, so keep the one about a file that didn't.
+            var failure: String?
+            for url in urls {
+                await compress(url)
+                failure = status ?? failure
+            }
+            status = failure
+        }
+    }
 
     func cancelConversion() { pendingConversion = [] }
 
@@ -159,7 +168,7 @@ struct ShelfView: View {
         HStack(spacing: 6) {
             Text("Convert to").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
             ForEach(ConversionFormat.common(to: module.pendingConversion)) { format in
-                Button(format.label) { Task { await module.convert(module.pendingConversion, to: format) } }.buttonStyle(PillStyle(tint: .accentColor))
+                Button(format.label) { Task { await module.convert(module.pendingConversion, to: format) } }.buttonStyle(PillStyle(tint: .islandAccent))
             }
             Spacer()
             Button("Not now") { module.cancelConversion() }.buttonStyle(PillStyle())
@@ -169,12 +178,29 @@ struct ShelfView: View {
     private var footer: some View {
             HStack(spacing: 8) {
                 Text(module.status ?? "\(module.items.count) \(module.items.count == 1 ? "file" : "files")")
-                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).lineLimit(2)
                 Spacer()
                 if module.canUndo { Button("Undo") { module.undo() }.buttonStyle(PillStyle()) }
+                if module.items.count > 1 {
+                    Button("Drag all") {}.buttonStyle(PillStyle())
+                        .help("Press and drag to take every file out")
+                        .overlay { FilesDragArea(files: module.items) }
+                }
                 Button("AirDrop all") { FileActions.airDrop(module.items) }.buttonStyle(PillStyle())
                 Button("Clear") { module.clear() }.buttonStyle(PillStyle())
             }
+    }
+}
+
+/// A plain sheet of paper until the real icon is there.
+struct FileIcon: View {
+    let id: String
+    let load: @Sendable () async -> Image?
+    @State private var icon: Image?
+
+    var body: some View {
+        (icon ?? Image(systemName: "doc.fill")).resizable().scaledToFit().foregroundStyle(.white.opacity(0.3))
+            .task(id: id) { icon = await load() }
     }
 }
 
@@ -185,7 +211,7 @@ struct ShelfItemView: View {
 
     var body: some View {
         VStack(spacing: 3) {
-            Image(nsImage: FileActions.icon(for: url)).resizable().frame(width: 32, height: 32)
+            FileIcon(id: url.path) { await FileActions.icon(for: url) }.frame(width: 32, height: 32)
             Text(url.lastPathComponent).font(.system(size: 9.5)).lineLimit(1).truncationMode(.middle)
         }
         .padding(6)

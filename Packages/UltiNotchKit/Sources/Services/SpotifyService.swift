@@ -22,6 +22,7 @@ public final class SpotifyService: ServiceLifecycle {
 
     private var account: Account?
     private var callback: SignInCallback?
+    private var refreshing: Task<Void, any Error>?
 
     public init() {}
 
@@ -35,6 +36,7 @@ public final class SpotifyService: ServiceLifecycle {
     public var isConnected: Bool { account != nil }
 
     public func disconnect() {
+        refreshing?.cancel()
         TokenStore.spotify.save(nil)
         account = nil
     }
@@ -59,7 +61,15 @@ public final class SpotifyService: ServiceLifecycle {
     private func send(_ request: URLRequest, isRetry: Bool = false) async throws -> Data {
         guard let account else { throw Failure.signedOut }
         if isRetry || account.expires < Date().addingTimeInterval(30) {
-            try await requestToken(["grant_type": "refresh_token", "refresh_token": account.refresh], clientID: account.clientID, oldRefresh: account.refresh)
+            // Each refresh token works once. So requests share one task, which goes on if the song
+            // changes: a new token that never arrived would mean connecting again.
+            if refreshing == nil {
+                refreshing = Task {
+                    defer { refreshing = nil }
+                    try await requestToken(["grant_type": "refresh_token", "refresh_token": account.refresh], clientID: account.clientID, oldRefresh: account.refresh)
+                }
+            }
+            try await refreshing?.value
         }
         var signed = request
         signed.setValue("Bearer \(self.account?.access ?? "")", forHTTPHeaderField: "Authorization")

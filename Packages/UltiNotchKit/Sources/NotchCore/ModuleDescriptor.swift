@@ -26,27 +26,7 @@ public struct ModuleID: RawRepresentable, Hashable, Sendable, Codable, Comparabl
     }
 }
 
-/// The UI surfaces a module can provide. The host only asks a module for a view
-/// on a surface the module declared.
-public struct ModuleSurfaces: OptionSet, Hashable, Sendable, Codable {
-    public let rawValue: Int
-    public init(rawValue: Int) { self.rawValue = rawValue }
-
-    /// Leading/trailing content around the notch while a live activity runs.
-    public static let compact = ModuleSurfaces(rawValue: 1 << 0)
-    /// A page or tile inside the expanded island.
-    public static let expanded = ModuleSurfaces(rawValue: 1 << 1)
-    /// Content for the full panel state.
-    public static let panel = ModuleSurfaces(rawValue: 1 << 2)
-    /// Lock screen widget (Phase 3).
-    public static let lockScreen = ModuleSurfaces(rawValue: 1 << 3)
-    /// A section in the Settings window.
-    public static let settings = ModuleSurfaces(rawValue: 1 << 4)
-    /// A small reorderable widget in the full shelf (Pomodoro, weather, CPU graph).
-    public static let shelfWidget = ModuleSurfaces(rawValue: 1 << 5)
-}
-
-/// An action the command palette can find and run, e.g. "Start 25-minute focus".
+/// An action the command palette can find and run, e.g. "Start focus timer".
 ///
 /// Declared on the descriptor, not the instance, so the palette can list a disabled
 /// module's commands and offer to switch it on: the feature is discoverable by typing
@@ -78,7 +58,6 @@ public struct ModuleDescriptor: Hashable, Sendable, Codable, Identifiable {
     public var summary: String
     /// SF Symbol name used in Settings and onboarding.
     public var symbolName: String
-    public var surfaces: ModuleSurfaces
     public var commands: [CommandDescriptor]
     public var permissions: [PermissionRequirement]
     /// Services the module will acquire. Lets Settings explain resource use and lets
@@ -90,36 +69,29 @@ public struct ModuleDescriptor: Hashable, Sendable, Codable, Identifiable {
     /// True if any part of the module talks to the network. Network modules are
     /// always opt-in (see `validationIssues`).
     public var usesNetwork: Bool
-    /// True if the module depends on a private framework or another unsupported path.
-    /// Surfaced in Settings so users can see what is experimental.
-    public var usesPrivateAPI: Bool
 
     public init(
         id: ModuleID,
         name: String,
         summary: String,
         symbolName: String,
-        surfaces: ModuleSurfaces,
         commands: [CommandDescriptor] = [],
         permissions: [PermissionRequirement] = [],
         services: [String] = [],
         defaultPriority: ActivityPriority = .normal,
         enabledByDefault: Bool = false,
-        usesNetwork: Bool = false,
-        usesPrivateAPI: Bool = false
+        usesNetwork: Bool = false
     ) {
         self.id = id
         self.name = name
         self.summary = summary
         self.symbolName = symbolName
-        self.surfaces = surfaces
         self.commands = commands
         self.permissions = permissions
         self.services = services
         self.defaultPriority = defaultPriority
         self.enabledByDefault = enabledByDefault
         self.usesNetwork = usesNetwork
-        self.usesPrivateAPI = usesPrivateAPI
     }
 
     /// Product rules that every descriptor must satisfy. Checked in unit tests for
@@ -128,7 +100,6 @@ public struct ModuleDescriptor: Hashable, Sendable, Codable, Identifiable {
         var issues: [ModuleValidationIssue] = []
         if !id.isWellFormed { issues.append(.malformedID) }
         if name.trimmingCharacters(in: .whitespaces).isEmpty { issues.append(.missingName) }
-        if surfaces.isEmpty { issues.append(.noSurfaces) }
         if Set(commands.map(\.id)).count != commands.count { issues.append(.duplicateCommandID) }
         // First launch must need zero permissions.
         if enabledByDefault && permissions.contains(where: \.isRequired) {
@@ -146,7 +117,6 @@ public struct ModuleDescriptor: Hashable, Sendable, Codable, Identifiable {
 public enum ModuleValidationIssue: String, Hashable, Sendable, Codable {
     case malformedID
     case missingName
-    case noSurfaces
     case enabledByDefaultButNeedsPermission
     case enabledByDefaultButUsesNetwork
     case permissionWithoutReason

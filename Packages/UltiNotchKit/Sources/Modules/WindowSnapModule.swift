@@ -10,7 +10,6 @@ public final class WindowSnapModule: NotchModule {
         name: "Window Snap",
         summary: "Drag a window to the notch and drop it on a layout: halves, thirds, quarters or full. Shortcuts work in full screen too.",
         symbolName: "rectangle.split.2x1",
-        surfaces: [.expanded],
         commands: [
             CommandDescriptor(id: "left", title: "Move window to the left half", keywords: ["snap", "tile"], symbolName: "rectangle.lefthalf.filled"),
             CommandDescriptor(id: "right", title: "Move window to the right half", keywords: ["snap", "tile"], symbolName: "rectangle.righthalf.filled"),

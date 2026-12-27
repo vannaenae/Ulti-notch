@@ -4,8 +4,58 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.3.0-preview.12] - 2026-12-27
+
 ### Fixed
 - Dropping a file did nothing while UltiNotch was hidden for a full-screen app, which on a screen without a notch is always. Now it comes out when you drag a file to the top middle of the screen, and hides again afterwards.
+
+## [0.3.0-preview.11] - 2026-12-27
+
+### Added
+- File tray: with two or more files, press "Drag all" and drag to take every file out at once.
+- Settings → Calendar: choose which calendars show. Meetings you declined no longer show or count down.
+- Command palette: "Join next meeting" opens the link of the meeting that's on, or of the next one in the coming 12 hours.
+- Command palette: the timer commands use the lengths you set in Settings, and there's one for each timer button.
+- Claude Code's questions show their choices in the notch. Click one to answer, or tick several and send. To type your own answer, go to its window as before.
+- AI Coding shows how much of your Codex plan is used, beside Claude's. It comes from what Codex keeps on this Mac.
+- Reminders: see what's due in Apple Reminders, tick it off, and add one in plain words, like "call dentist fri 3pm". It shares a new tab with the note.
+- Quick note: one note that's always there, saved as you type. ⌃⌥N opens it ready to type.
+
+### Changed
+- The notch stays open while you're typing in it, wherever the pointer goes. Escape, or a click elsewhere, closes it.
+
+### Fixed
+- When Claude Code or Codex asks for approval, anything unusual in the request is shown too, such as running outside the sandbox. Before, you saw only the command, address or file.
+- Undo in the file tray and the clipboard keeps what you added since. Pressing Clear twice no longer loses the first lot.
+- Clipboard: a long run of copied pictures no longer fills the memory. The oldest go once they pass 100 MB together. Pinned ones stay.
+- Open at login says why when macOS refuses, and opens the right page when macOS wants your approval.
+- Shuffle and Like open the page where you can allow them if macOS refused before, instead of doing nothing.
+- Closing the notch or skipping a song at the wrong moment no longer signs you out of Granola or Spotify.
+- Granola: closing the page while it loads no longer shows "Couldn't reach Granola", and the first look after a while away works.
+- Compressing several files tells you if one of them failed, and leaves no half-made zip behind.
+- Calendar no longer works the Mac hard for an hour on the night the clocks go back.
+- Command palette: opening it twice quickly no longer lists each local server twice.
+- The copy of a coding tool's settings, made before UltiNotch first changes them, is as private as the original and is never replaced.
+- VoiceOver reads clipboard cards and can pin them. It reads the song's position and can move it.
+- Less work in the background: during downloads, and while you drag anything anywhere.
+
+## [0.3.0-preview.10] - 2026-12-27
+
+### Added
+- Controls: a tab of buttons to keep the Mac awake, switch dark mode, mute the microphone at any time, lock the screen, take a screenshot or recording, and copy a colour from anywhere on screen.
+- Controls also runs your own shortcuts from Apple's Shortcuts app. Choose them, and which buttons show, in Settings → Controls.
+- AI Coding calls each conversation by its name, in Claude Code and Codex, instead of only its folder.
+- Click today's tokens to see each conversation's tokens and cost. Claude's cost is Claude Code's own figure, Codex's is worked out from OpenAI's API prices. A subscription doesn't charge you either.
+- Downloads has a tab that lists what has finished. Click one to open it, or show it in Finder.
+- Settings → Tabs: choose which tabs the notch has, their order, and whether it opens where you left it.
+- More to choose in Settings: the notch's colour, how long it stays open, how long names show under it, swipe gestures, how long volume and brightness show, and what AI Coding and Downloads show.
+
+### Fixed
+- Full screen on a display without a notch: UltiNotch hid and pointing couldn't bring it back. Push the pointer against the middle of the top edge and it opens.
+- Dropping a kind of file for the first time could freeze the notch while macOS looked up its icon.
+
+### Changed
+- Clipboard and file tray: scroll up and down, or turn a mouse wheel, to move along the cards. Swiping sideways still works.
 
 ## [0.3.0-preview.9] - 2026-12-27
 

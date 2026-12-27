@@ -43,21 +43,6 @@ public struct DisplayGeometry: Equatable, Sendable {
     }
 }
 
-/// Per-display user adjustments from Settings. Keyed by the display's UUID.
-public struct NotchTuning: Hashable, Sendable, Codable {
-    public var widthAdjustment: Double
-    public var heightAdjustment: Double
-    public var horizontalOffset: Double
-
-    public init(widthAdjustment: Double = 0, heightAdjustment: Double = 0, horizontalOffset: Double = 0) {
-        self.widthAdjustment = widthAdjustment
-        self.heightAdjustment = heightAdjustment
-        self.horizontalOffset = horizontalOffset
-    }
-
-    public static let none = NotchTuning()
-}
-
 /// Sizes for each state. Defaults are starting points to tune on real hardware,
 /// not measured values.
 public struct IslandLayout: Hashable, Sendable, Codable {
@@ -129,10 +114,9 @@ public struct NotchShape: Equatable, Sendable {
 
 public enum NotchGeometry {
     /// Detects the hardware notch from safe-area and auxiliary-area metrics, or
-    /// falls back to a virtual island. Tuning applies to both.
+    /// falls back to a virtual island.
     public static func notch(
         on display: DisplayGeometry,
-        tuning: NotchTuning = .none,
         layout: IslandLayout = IslandLayout()
     ) -> NotchShape {
         let frame = display.frame
@@ -149,7 +133,7 @@ public enum NotchGeometry {
                     width: width,
                     height: display.safeAreaTop
                 )
-                return NotchShape(kind: .hardware, rect: apply(tuning, to: rect, within: frame, topAnchoredAt: frame.maxY))
+                return NotchShape(kind: .hardware, rect: clampHorizontally(rect, within: frame))
             }
         }
 
@@ -159,7 +143,7 @@ public enum NotchGeometry {
             ?? (display.menuBarHeight > 0 ? display.menuBarHeight : CGFloat(layout.virtualNotchHeight))
         let top = frame.maxY - CGFloat(layout.virtualTopMargin)
         let rect = CGRect(x: frame.midX - width / 2, y: top - height, width: width, height: height)
-        return NotchShape(kind: .virtual, rect: apply(tuning, to: rect, within: frame, topAnchoredAt: top))
+        return NotchShape(kind: .virtual, rect: clampHorizontally(rect, within: frame))
     }
 
     /// The island's rect for a state. Top edge stays pinned to the notch, the shape
@@ -167,12 +151,11 @@ public enum NotchGeometry {
     public static func islandFrame(
         for state: IslandState,
         on display: DisplayGeometry,
-        tuning: NotchTuning = .none,
         layout: IslandLayout = IslandLayout(),
         wingWidth: Double? = nil,
         showsHeadline: Bool = false
     ) -> CGRect {
-        let shape = notch(on: display, tuning: tuning, layout: layout)
+        let shape = notch(on: display, layout: layout)
         let base = shape.rect
         let size: CGSize
         switch state {
@@ -206,25 +189,16 @@ public enum NotchGeometry {
     /// SwiftUI animates the shape inside it and hit-testing ignores the empty area.
     public static func windowFrame(
         on display: DisplayGeometry,
-        tuning: NotchTuning = .none,
         layout: IslandLayout = IslandLayout()
     ) -> CGRect {
         IslandState.allCases
-            .map { islandFrame(for: $0, on: display, tuning: tuning, layout: layout) }
+            .map { islandFrame(for: $0, on: display, layout: layout) }
             .reduce(CGRect.null) { $0.union($1) }
             .insetBy(dx: -CGFloat(layout.shadowPadding), dy: -CGFloat(layout.shadowPadding))
             .intersection(display.frame)
     }
 
     // MARK: - Helpers
-
-    private static func apply(_ tuning: NotchTuning, to rect: CGRect, within frame: CGRect, topAnchoredAt top: CGFloat) -> CGRect {
-        let width = max(1, rect.width + CGFloat(tuning.widthAdjustment))
-        let height = max(1, rect.height + CGFloat(tuning.heightAdjustment))
-        let midX = rect.midX + CGFloat(tuning.horizontalOffset)
-        let adjusted = CGRect(x: midX - width / 2, y: top - height, width: width, height: height)
-        return clampHorizontally(adjusted, within: frame)
-    }
 
     private static func clampHorizontally(_ rect: CGRect, within frame: CGRect) -> CGRect {
         var result = rect

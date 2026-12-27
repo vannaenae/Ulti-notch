@@ -21,6 +21,22 @@ public struct AgendaEvent: Identifiable, Hashable, Sendable {
     }
 }
 
+/// One of the Mac's calendars, for choosing which count.
+public struct AgendaCalendar: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var name: String
+    /// Where it comes from, such as iCloud. Two accounts often both have a "Work".
+    public var account: String
+    public var isShown: Bool
+
+    public init(id: String, name: String, account: String, isShown: Bool) {
+        self.id = id
+        self.name = name
+        self.account = account
+        self.isShown = isShown
+    }
+}
+
 public enum Agenda {
     /// `lead` is how long before a meeting the island starts counting down.
     public static func startingSoon(_ events: [AgendaEvent], now: Date, lead: TimeInterval = 600) -> AgendaEvent? {
@@ -34,6 +50,19 @@ public enum Agenda {
             .flatMap { [$0.start.addingTimeInterval(-lead), $0.start, $0.end] }
             .filter { $0 > now }
             .min()
+    }
+
+    /// A minute into tomorrow. Asked of the calendar, because a day isn't always 24 hours.
+    public static func nextDay(after now: Date, in calendar: Calendar = .current) -> Date {
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
+        return (tomorrow ?? now.addingTimeInterval(86_400)).addingTimeInterval(60)
+    }
+
+    /// The meeting to join now, of those with a link in the next 12 hours: the one that's on,
+    /// unless the next starts within ten minutes. With neither, the next one.
+    public static func toJoin(_ events: [AgendaEvent], now: Date) -> AgendaEvent? {
+        let ahead = events.filter { $0.joinURL != nil && !$0.isAllDay && $0.end > now && $0.start.timeIntervalSince(now) < 12 * 3600 }
+        return ahead.filter { $0.start.timeIntervalSince(now) < 600 }.max { $0.start < $1.start } ?? ahead.min { $0.start < $1.start }
     }
 
     /// First Zoom, Meet, Teams or Webex link in an event's fields.

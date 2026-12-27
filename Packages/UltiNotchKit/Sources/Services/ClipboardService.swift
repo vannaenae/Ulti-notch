@@ -96,6 +96,8 @@ public final class ClipboardService: ServiceLifecycle {
 
     /// Clears everything except pinned items. Undoable once.
     public func clear() {
+        // A second press mustn't forget what the first one cleared.
+        guard items.contains(where: { !$0.isPinned }) else { return }
         beforeLastClear = items
         items = items.filter(\.isPinned)
         changes.send(items)
@@ -106,7 +108,11 @@ public final class ClipboardService: ServiceLifecycle {
     public func undo() {
         guard let previous = beforeLastClear else { return }
         beforeLastClear = nil
-        items = previous
+        // What was copied since stays, on top.
+        let since = items.filter { item in
+            !previous.contains { $0.id == item.id || ($0.text != nil && $0.text == item.text) }
+        }
+        items = since + previous
         changes.send(items)
     }
 
@@ -146,9 +152,16 @@ public final class ClipboardService: ServiceLifecycle {
             items.insert(item, at: 0)
         }
         // Keep every pinned item plus the newest unpinned ones up to the limit.
-        var unpinned = 0
+        var kept = 0, imageBytes = 0
         let limit = Self.limit.value
-        items = items.filter { $0.isPinned || { unpinned += 1; return unpinned <= limit }() }
+        items = items.filter { item in
+            if item.isPinned { return true }
+            imageBytes += item.imageData?.count ?? 0
+            // Pictures are big, so the oldest go once they pass 100 MB together. Text stays.
+            guard kept < limit, item.imageData == nil || imageBytes <= 100_000_000 else { return false }
+            kept += 1
+            return true
+        }
         changes.send(items)
     }
 
