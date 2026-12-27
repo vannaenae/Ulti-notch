@@ -68,26 +68,37 @@ jobs:
         run: |
           xcodebuild -project UltiNotch.xcodeproj -scheme UltiNotch -configuration Release \
             -derivedDataPath build -destination 'platform=macOS' -quiet build
+      # Zipped, or the signature is lost on the way.
+      - name: Keep the app for the reliability check
+        run: ditto -c -k --keepParent build/Build/Products/Release/UltiNotch.app UltiNotch.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: UltiNotch.zip
+          retention-days: 3
+          overwrite: true
       - name: Launch check
         run: scripts/ci/launch-check.sh "build/Build/Products/Release/UltiNotch.app"
       - name: Update check
         if: always()
         run: scripts/ci/update-check.sh "build/Build/Products/Release/UltiNotch.app"
 
+  # After the app build, to use the same copy and to ask GitHub for one Mac fewer at a time.
   reliability:
     name: Reliability
+    needs: app
+    if: ${{ !cancelled() }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Generate project
-        run: brew install xcodegen && xcodegen generate
-      - name: Build
-        run: |
-          xcodebuild -project UltiNotch.xcodeproj -scheme UltiNotch -configuration Release \
-            -derivedDataPath build -destination 'platform=macOS' -quiet build
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
       - name: Reliability check
-        run: scripts/ci/reliability-check.sh "build/Build/Products/Release/UltiNotch.app"
+        run: |
+          ditto -x -k UltiNotch.zip build
+          scripts/ci/reliability-check.sh "build/UltiNotch.app"
 
   store:
     name: App Store edition
