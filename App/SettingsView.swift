@@ -135,7 +135,7 @@ private struct AppearanceSettings: View {
                     Text("MacBook only").tag(IslandPreferences.Displays.builtIn)
                 } label: { Explained(title: "Show on", detail: "Screens without a notch get a matching island.") }
                 Toggle(isOn: $preferences.hidesInFullScreen) {
-                    Explained(title: "Hide in full screen", detail: "Click the notch to bring it out. Off keeps it small, beside the camera. Screens without a notch always hide it.")
+                    Explained(title: "Hide in full screen", detail: "Point at the notch or click it to bring it out. Off keeps it small, beside the camera. Screens without a notch always hide it.")
                 }
             }
         }
