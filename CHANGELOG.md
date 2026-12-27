@@ -4,10 +4,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
-## [0.3.0-preview.8] - 2026-12-27
+## [0.3.0-preview.9] - 2026-12-27
 
 ### Added
 - With "Hide in full screen" on, pointing at the notch brings UltiNotch out, as it does everywhere else. A click still works, and is the way if "Open on hover" is off.
+
+## [0.3.0-preview.8] - 2026-12-26
+
+### Changed
+- Signed and notarised by Apple, so macOS opens it without the trip to Privacy & Security.
 
 ## [0.3.0-preview.7] - 2026-12-25
 
