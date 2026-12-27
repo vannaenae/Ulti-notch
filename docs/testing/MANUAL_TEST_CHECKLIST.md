@@ -32,7 +32,7 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Leaving collapses after the grace period; re-entering cancels it
 - [ ] Click expands; click outside and Escape close
 - [ ] Two-finger swipe down/up walks collapsed → expanded → panel and back
-- [ ] Keyboard shortcuts toggle expanded and panel
+- [ ] Keyboard shortcuts open and close the island
 - [ ] Clicks on transparent window areas reach the menu bar and apps below
 - [ ] Frontmost app keeps focus when the island is clicked
 - [ ] Drag a file onto the island: opens shelf; stays open until drop
