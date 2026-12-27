@@ -43,7 +43,7 @@ struct SnapshotTests {
 
     private func snapshot(_ name: String, state: IslandState, activity: ActivityContent? = nil, page: ModulePage? = nil,
                           attention: Bool = false, overlay: IslandModel.Overlay = .none, showsLyrics: Bool = false, compact: MediaModule? = nil, style: IslandPreferences.Style = .black,
-                          on other: DisplayGeometry? = nil, isSlim: Bool = false, size: Double = 1) async throws {
+                          on other: DisplayGeometry? = nil, isSlim: Bool = false, size: Double = 1, moreTabs: [String] = []) async throws {
         let content = IslandContent()
         content.dropActions = [("Tray", "tray.and.arrow.down.fill"), ("AirDrop", "airplayaudio"), ("Convert", "arrow.triangle.2.circlepath"), ("Compress", "doc.zipper")]
             .map { DropAction(id: $0.0, title: $0.0, symbol: $0.1) { _ in } }
@@ -64,6 +64,7 @@ struct SnapshotTests {
             ModulePage(id: ClipboardModule.descriptor.id, title: "Clipboard", symbol: "doc.on.clipboard", view: AnyView(EmptyView())),
             ModulePage(id: TimerModule.descriptor.id, title: "Timer", symbol: "timer", view: AnyView(TimerView(module: TimerModule()))),
             ModulePage(id: MirrorModule.descriptor.id, title: "Mirror", symbol: "camera.fill", view: AnyView(EmptyView()))]
+        content.pages += moreTabs.map { ModulePage(id: ModuleID(rawValue: "a.b.\($0)"), title: $0, symbol: $0, view: AnyView(EmptyView())) }
         if let page { #expect(content.pages.contains { $0.id == page.id }, "This page would not be shown") }
         if let page { content.pages = content.pages.map { $0.id == page.id ? page : $0 } }
         if let activity {
@@ -157,6 +158,7 @@ struct SnapshotTests {
         let sizes = IslandPreferences.sizes
         let plain = DisplayGeometry(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), menuBarHeight: 24)
         try await snapshot("S-smallest", state: .expanded, size: sizes.lowerBound)
+        try await snapshot("S-smallest-all-tabs", state: .expanded, size: sizes.lowerBound, moreTabs: ["switch.2", "terminal.fill", "note.text"])
         try await snapshot("S-biggest", state: .expanded, size: sizes.upperBound)
         try await snapshot("S-biggest-panel", state: .panel, size: sizes.upperBound)
         try await snapshot("S-biggest-no-notch", state: .expanded, on: plain, size: sizes.upperBound)

@@ -114,6 +114,7 @@ public final class ControlsModule: NotchModule {
 
     public func deactivate() async {
         if let subscription { mic?.changes.unsubscribe(subscription) }
+        mic?.endLastingMute()
         if let appearance { DistributedNotificationCenter.default().removeObserver(appearance) }
         if isAwake { toggleAwake() }
         noticeTask?.cancel()
@@ -153,7 +154,9 @@ public final class ControlsModule: NotchModule {
         case .dark:
             if await !MacControls.toggleDark() { say("macOS said no. Allow UltiNotch under Privacy & Security, Automation") }
         case .mute:
+            let wasMuted = isMuted
             mic?.toggleMute()
+            if !wasMuted, !isMuted { say("This microphone can't be muted from here") }
         case .lock:
             if MacControls.canLock { MacControls.lock() } else { say("This version of macOS won't let UltiNotch lock the screen") }
         case .capture:

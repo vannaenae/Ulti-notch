@@ -1,18 +1,21 @@
 import AppKit
-import NotchCore
 
 /// Things the Mac can already do, a click away in the notch.
 public enum MacControls {
     // MARK: Lock and capture
 
     /// What the Lock Screen menu item calls. Private, so it's looked up and may be missing.
+    #if APP_STORE
+    private static let lockFunction: (@convention(c) () -> Int32)? = nil
+    #else
     private static let lockFunction: (@convention(c) () -> Int32)? = {
         guard let library = dlopen("/System/Library/PrivateFrameworks/login.framework/Versions/Current/login", RTLD_LAZY),
               let symbol = dlsym(library, "SACLockScreenImmediate") else { return nil }
         return unsafeBitCast(symbol, to: (@convention(c) () -> Int32).self)
     }()
+    #endif
 
-    public static var canLock: Bool { !Edition.isAppStore && lockFunction != nil }
+    public static var canLock: Bool { lockFunction != nil }
     public static func lock() { _ = lockFunction?() }
 
     /// Apple's own bar for pictures and recordings, so UltiNotch never needs to see the screen.

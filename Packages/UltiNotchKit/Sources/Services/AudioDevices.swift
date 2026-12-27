@@ -192,6 +192,8 @@ public final class MicService: ServiceLifecycle {
     private var muted: (device: AudioObjectID, volume: Float32?)?
     /// Muted during a call, so it ends with the call. Muted outside one, it stays until unmuted.
     private var endsWithCall = false
+    /// The microphone has reported our mute, so a later "not muted" is someone else's doing.
+    private var sawMuted = false
 
     public init() {}
 
@@ -226,8 +228,16 @@ public final class MicService: ServiceLifecycle {
         refresh()
     }
 
+    /// Controls was switched off, and with it the only sign of a mute made outside a call.
+    public func endLastingMute() {
+        guard muted != nil, !endsWithCall else { return }
+        unmute()
+        refresh()
+    }
+
     private func mute() {
         guard device != 0 else { return }
+        sawMuted = false
         let input = kAudioObjectPropertyScopeInput
         if CoreAudio.write(device, kAudioDevicePropertyMute, scope: input, UInt32(1)) {
             muted = (device, nil)
@@ -279,6 +289,7 @@ public final class MicService: ServiceLifecycle {
         // The call ended: hand the microphone back working.
         if !isLive, endsWithCall, muted != nil { unmute() }
         let switchedOff = device != 0 && CoreAudio.read(device, kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeInput, default: UInt32(0)) != 0
+        if switchedOff { sawMuted = true } else if sawMuted, let ours = muted, ours.device == device, ours.volume == nil { muted = nil }
         let next = State(isLive: isLive, isMuted: switchedOff || muted != nil)
         guard next != state else { return }
         state = next

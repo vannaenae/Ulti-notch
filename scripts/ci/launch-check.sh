@@ -157,12 +157,15 @@ scroll_clipboard() { # <size> <x of the last card from the middle> <x of the fir
 scroll_clipboard 1 180 -50 100
 scroll_clipboard 1.5 270 -75 135
 
-echo "== controls: keep awake, capture, and a click on each edge of the page"
+echo "== controls: keep awake, capture, and the way to add a shortcut"
 awake() { pmset -g assertions | grep -c "Keep awake is on in UltiNotch"; }
 run -onboarded YES; ./drag press 49 option; sleep 1; ./drag type "controls"; sleep 0.5; ./drag press 36 none; sleep 0.8; ./drag move $C 100; sleep 0.5; shot controls
 before=$(awake); ./drag click $((C-160)) 70; sleep 1; during=$(awake); shot controls-awake; ./drag click $((C-160)) 70; sleep 1; after=$(awake)
 echo "keep awake: before $before, on $during, off $after"
 [ "$before" = 0 ] && [ "$during" -gt 0 ] && [ "$after" = 0 ] && echo "PASS keep awake" || bad="$bad keep-awake"
+./drag click $((C+163)) 70; sleep 2; shot controls-add
+osascript -e 'tell application "System Events" to tell process "UltiNotch" to get name of windows' | grep -q "UltiNotch Settings" && echo "PASS add a shortcut" || bad="$bad add-shortcut"
+stop; run -onboarded YES
 ./drag press 53 none; ./drag move $C 600; sleep 1
 ./drag press 49 option; sleep 1; ./drag type "screenshot"; sleep 0.5; ./drag press 36 none; sleep 4; shot controls-capture
 pgrep -fl "screencaptureui|Screenshot.app" && echo "PASS capture opens" || bad="$bad capture"
