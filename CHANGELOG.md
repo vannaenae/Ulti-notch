@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+- Keep awake: choose 30 min, 1, 2 or 5 hours, or until you stop it. The button shows the time left, and the notch says when your Mac can sleep again.
+- Keep awake stops when the battery is low and the Mac isn't plugged in. You can switch this off in Settings → Controls.
+- Command palette: "Keep awake for 1 hour" and "Keep awake for 2 hours".
+
 ## [0.3.0-preview.11] - 2026-12-27
 
 ### Added

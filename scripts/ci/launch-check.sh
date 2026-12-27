@@ -175,9 +175,11 @@ cat "$note"; echo; grep -q "Buy oat milk" "$note" && echo "PASS note kept" || ba
 echo "== controls: keep awake, capture, and the way to add a shortcut"
 awake() { pmset -g assertions | grep -c "Keep awake is on in UltiNotch"; }
 run -onboarded YES; ./drag press 49 option; sleep 1; ./drag type "controls"; sleep 0.5; ./drag press 36 none; sleep 0.8; ./drag move $C 100; sleep 0.5; shot controls
-before=$(awake); ./drag click $((C-160)) 70; sleep 1; during=$(awake); shot controls-awake; ./drag click $((C-160)) 70; sleep 1; after=$(awake)
-echo "keep awake: before $before, on $during, off $after"
-[ "$before" = 0 ] && [ "$during" -gt 0 ] && [ "$after" = 0 ] && echo "PASS keep awake" || bad="$bad keep-awake"
+# The first click shows how long: Back is where the button was, and "1 hour" starts the next column, 109 to the right.
+before=$(awake); ./drag click $((C-160)) 70; sleep 1; choosing=$(awake); shot controls-awake-choices
+./drag click $((C-54)) 70; sleep 1; during=$(awake); shot controls-awake; ./drag click $((C-160)) 70; sleep 1; after=$(awake)
+echo "keep awake: before $before, choosing $choosing, on $during, off $after"
+[ "$before" = 0 ] && [ "$choosing" = 0 ] && [ "$during" -gt 0 ] && [ "$after" = 0 ] && echo "PASS keep awake" || bad="$bad keep-awake"
 ./drag click $((C+163)) 70; sleep 2; shot controls-add
 osascript -e 'tell application "System Events" to tell process "UltiNotch" to get name of windows' | grep -q "UltiNotch Settings" && echo "PASS add a shortcut" || bad="$bad add-shortcut"
 stop; run -onboarded YES

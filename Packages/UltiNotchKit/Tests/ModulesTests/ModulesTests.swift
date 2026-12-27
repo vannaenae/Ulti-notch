@@ -55,6 +55,22 @@ struct ModulesTests {
         #expect(module.end == nil)
     }
 
+    @Test func keepAwakeCommands() async {
+        #expect(ControlsModule.descriptor.commands.map(\.id).filter { $0.hasPrefix("awake") } == ["awake", "awake.60", "awake.120"])
+        let module = ControlsModule()
+        await module.perform(command: "awake")
+        #expect(module.isAwake && module.keepAwake.end == nil && module.activity != nil)
+        await module.perform(command: "awake")
+        #expect(!module.isAwake && module.activity == nil)
+        await module.perform(command: "awake.60")
+        #expect(module.keepAwake.shortTimeLeft(at: Date()) == "1h")
+        await module.perform(command: "awake.120")
+        #expect(module.keepAwake.shortTimeLeft(at: Date()) == "2h")
+        // Switching the feature off lets the Mac sleep.
+        await module.deactivate()
+        #expect(!module.isAwake && module.activity == nil)
+    }
+
     @Test func noteIsSavedClearedAndBroughtBack() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("note-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -111,6 +111,19 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Timer pauses, resumes, cancels, and chimes at the end
 - [ ] Mirror: the camera light is on only while the page is open
 
+## Keep awake
+- [ ] Click Keep awake: the times show, and Back returns to the buttons. Nothing is kept awake yet
+- [ ] Choose 30 min: the button lights up with the time left, going down by the minute. `pmset -g assertions` lists "Keep awake is on in UltiNotch". Click it: off, and gone from the list
+- [ ] Until I stop it: lit, without a time
+- [ ] Let 30 min run out: "Your Mac can sleep again", and the screen turns off as usual after that
+- [ ] Choose 30 min, close the lid, and open it after more than 30 min: it ends within a few seconds
+- [ ] On battery, dropping to the level under Settings → Battery (20% at first): "Battery is low, so your Mac can sleep again". Not when the setting under Controls is off
+- [ ] Start it while already that low: it stays on. Plug in, unplug, and get low again: it stops
+- [ ] Desktop Mac (no battery): it never stops because of the battery
+- [ ] ⌥Space, "keep awake": 1 hour and 2 hours start at once; "Keep the Mac awake, or let it sleep" switches it on and off
+- [ ] Switch Controls off in Settings, or quit, while it's on: gone from `pmset -g assertions`
+- [ ] App Store edition: the same
+
 ## Shell v2
 - [ ] Closed island is invisible against the notch
 - [ ] Full-screen video hides it; leaving full screen brings it back

@@ -399,10 +399,18 @@ struct SnapshotTests {
         let page = { (m: ControlsModule) in ModulePage(id: TimerModule.descriptor.id, title: "Controls", symbol: "switch.2", view: AnyView(ControlsView(module: m))) }
         try await snapshot("N-controls", state: .expanded, page: page(ControlsModule()))
         let busy = ControlsModule()
-        busy.isAwake = true
+        busy.keepAwake.start(minutes: nil, now: Date())
         busy.shortcuts = ["Connect VPN", "Start my working day with music"]
         busy.notice = "“Connect VPN” didn't finish. Try it in the Shortcuts app"
         try await snapshot("N-controls-busy", state: .expanded, page: page(busy))
+
+        let choices = ModulePage(id: TimerModule.descriptor.id, title: "Controls", symbol: "switch.2", view: AnyView(ControlsView(module: ControlsModule(), isChoosing: true)))
+        try await snapshot("N-controls-awake-choices", state: .expanded, page: choices)
+        try await snapshot("N-controls-awake-choices-large", state: .expanded, page: choices, size: 1.5)
+        let awake = ControlsModule()
+        awake.keepAwake.start(minutes: 72, now: Date())
+        try await snapshot("N-controls-awake", state: .expanded, page: page(awake))
+        try await snapshot("N-controls-awake-small", state: .expanded, page: page(awake), size: 0.85)
     }
 
     @Test func timer() async throws {
