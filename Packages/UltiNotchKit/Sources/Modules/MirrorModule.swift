@@ -12,7 +12,6 @@ public final class MirrorModule: NotchModule {
         name: "Mirror",
         summary: "Check yourself before a call. The camera runs only while the page is open.",
         symbolName: "camera.fill",
-        surfaces: [.expanded],
         permissions: [PermissionRequirement(.camera, reason: "Show your camera in the notch. Nothing is recorded.", isRequired: false)],
         enabledByDefault: true
     )

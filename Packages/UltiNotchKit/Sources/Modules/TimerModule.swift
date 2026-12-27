@@ -12,7 +12,6 @@ public final class TimerModule: NotchModule {
         name: "Timer",
         summary: "Focus and break timers that count down beside the notch.",
         symbolName: "timer",
-        surfaces: [.compact, .expanded],
         // No minutes in the titles: people change them in Settings.
         commands: presets.map { CommandDescriptor(id: $0.id, title: "Start \($0.name.lowercased()) timer", keywords: ["pomodoro", "countdown"], symbolName: $0.symbol) }
             + [CommandDescriptor(id: "cancel", title: "Stop the timer", keywords: ["cancel", "end"], symbolName: "stop.fill")],

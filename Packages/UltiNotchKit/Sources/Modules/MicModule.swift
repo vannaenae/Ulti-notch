@@ -12,7 +12,6 @@ public final class MicModule: NotchModule {
         name: "Meeting Mute",
         summary: "A mute button while you're in a meeting. Works in Zoom, Teams, FaceTime, Slack and browser calls.",
         symbolName: "mic.fill",
-        surfaces: [.compact],
         commands: [CommandDescriptor(id: "mute", title: "Mute or unmute the microphone", keywords: ["call", "meeting", "silence"], symbolName: "mic.slash.fill")],
         services: [MicService.key.name],
         defaultPriority: .high,

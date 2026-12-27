@@ -13,7 +13,6 @@ public final class AgentsModule: NotchModule {
         name: "AI Coding",
         summary: "Shows when Claude Code or Codex is working, done, or waiting for you, with each conversation's name, tokens and cost.",
         symbolName: "terminal.fill",
-        surfaces: [.compact, .expanded],
         services: [AgentService.key.name]
     )
 

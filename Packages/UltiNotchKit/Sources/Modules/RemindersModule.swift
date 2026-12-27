@@ -13,7 +13,6 @@ public final class RemindersModule: NotchModule {
         name: "Reminders",
         summary: "What's due in Apple Reminders. Tick it off, or add one in plain words.",
         symbolName: "checklist",
-        surfaces: [.shelfWidget],
         permissions: [PermissionRequirement(.reminders, reason: "Show your reminders, tick them off and add new ones.", isRequired: false)],
         services: [RemindersService.key.name],
         enabledByDefault: true
@@ -99,8 +98,6 @@ public final class RemindersModule: NotchModule {
         hasAccess = service?.hasAccess ?? false
         wasDenied = service?.wasDenied ?? false
     }
-
-    public func shelfWidgetView() -> AnyView? { AnyView(RemindersView(module: self)) }
 }
 
 struct RemindersView: View {

@@ -13,7 +13,6 @@ public final class BatteryModule: NotchModule {
         name: "Battery",
         summary: "Shows charging and low battery around the notch.",
         symbolName: "battery.100percent.bolt",
-        surfaces: [.compact],
         services: [PowerService.key.name],
         defaultPriority: .low,
         enabledByDefault: true

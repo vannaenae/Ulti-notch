@@ -13,7 +13,6 @@ public final class CalendarModule: NotchModule {
         name: "Calendar",
         summary: "Your day at a glance, and a countdown before each meeting.",
         symbolName: "calendar",
-        surfaces: [.compact, .shelfWidget],
         commands: [CommandDescriptor(id: "join", title: "Join next meeting", keywords: ["call", "video", "link"], symbolName: "video.fill")],
         permissions: [PermissionRequirement(.calendars, reason: "Show your events and count down to meetings.", isRequired: false)],
         services: [CalendarService.key.name],
@@ -126,8 +125,6 @@ public final class CalendarModule: NotchModule {
             refreshCountdown()
         }
     }
-
-    public func shelfWidgetView() -> AnyView? { AnyView(CalendarView(module: self)) }
 }
 
 struct CalendarView: View {

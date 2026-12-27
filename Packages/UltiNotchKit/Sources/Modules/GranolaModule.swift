@@ -12,7 +12,6 @@ public final class GranolaModule: NotchModule {
         name: "Granola Notes",
         summary: "Read your Granola meeting notes in the notch, and start a new one. Connects to your Granola account.",
         symbolName: "note.text",
-        surfaces: [.expanded],
         services: [GranolaService.key.name],
         usesNetwork: true
     )

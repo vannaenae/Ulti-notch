@@ -9,9 +9,7 @@ public final class LockScreenModule: NotchModule {
         id: "app.ultinotch.lockscreen",
         name: "Lock Screen Player",
         summary: "Experimental. Shows what's playing on the lock screen. Uses an unofficial method that a macOS update could break.",
-        symbolName: "lock.fill",
-        surfaces: [.lockScreen],
-        usesPrivateAPI: true
+        symbolName: "lock.fill"
     )
 
     public static var registration: ModuleRegistration {
