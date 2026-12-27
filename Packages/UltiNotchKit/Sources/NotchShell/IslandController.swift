@@ -136,7 +136,7 @@ final class IslandController {
     }
 
     /// Beside a camera there's a black strip to stay in, so the island shrinks into it.
-    /// Without one it would cover the film, so it goes away.
+    /// Without one it would cover the film, so it goes away until the top edge is touched.
     func setFullScreen(_ isFullScreen: Bool) {
         // Opened by the user over a full-screen app: leave it. It's hidden once closed, when this is checked again.
         let isLeftOpen = wasFullScreen && machine.state.isOpen
@@ -315,14 +315,18 @@ final class IslandController {
         }
     }
 
-    /// Without a camera there's nothing to aim at, only the film.
+    /// Without a camera only the very edge of the screen counts: the rest is the film.
     private var isOnCamera: Bool {
         var notch = model.notch.rect
+        if model.notch.kind != .hardware {
+            notch.origin.y = notch.maxY - 2
+            notch.size.height = 2
+        }
         notch.size.height += 10
-        return model.notch.kind == .hardware && notch.contains(NSEvent.mouseLocation)
+        return notch.contains(NSEvent.mouseLocation)
     }
 
-    /// Hidden for a full-screen app, but the camera is still there to point at or click.
+    /// Hidden for a full-screen app, but the camera, or the top edge, is still there to point at or click.
     /// It comes out, and hides again once closed.
     private func bringOut() {
         guard machine.isSuppressed, isOnCamera else { return }
@@ -337,7 +341,9 @@ final class IslandController {
         isInside = inside
         hiddenHover?.cancel()
         guard inside, preferences.expandsOnHover else { return }
-        hiddenHover = Task { [weak self, delay = preferences.hoverDelay] in
+        // Browser tabs reach the edge of a screen without a camera, so be surer there.
+        let delay = model.notch.kind == .hardware ? preferences.hoverDelay : max(preferences.hoverDelay, 0.3)
+        hiddenHover = Task { [weak self] in
             try? await Task.sleep(for: .seconds(delay))
             if !Task.isCancelled { self?.bringOut() }
         }

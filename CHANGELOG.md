@@ -8,6 +8,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Controls: a tab of buttons to keep the Mac awake, switch dark mode, mute the microphone at any time, lock the screen, take a screenshot or recording, and copy a colour from anywhere on screen.
 - Controls also runs your own shortcuts from Apple's Shortcuts app. Choose them, and which buttons show, in Settings → Controls.
 
+### Fixed
+- Full screen on a display without a notch: UltiNotch hid and pointing couldn't bring it back. Push the pointer against the middle of the top edge and it opens.
+
 ### Changed
 - Clipboard and file tray: scroll up and down, or turn a mouse wheel, to move along the cards. Swiping sideways still works.
 

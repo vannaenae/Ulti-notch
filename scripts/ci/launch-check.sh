@@ -176,8 +176,8 @@ echo "== full screen: point at the notch, or click it"
 from_full_screen() { # <name> <move|click> <hidden|small> <settings...>
   local name=$1 how=$2 resting=$3 full rest out again before after; shift 3
   looks() { [ "${1%% *}" -gt 150 ] && echo hidden || echo small; } # the notch itself: orange window or black island
-  run -onboarded YES -demoNotch YES "$@"; ./drag full > full.log & full=$!; sleep 5; ./drag move $C 600; sleep 1
-  before=$(looks "$(./drag pixel $C 12)"); rest=$(./drag pixel $((C-190)) 100); ./drag $how $C 12; sleep 1.5; shot "fullscreen-$name"; out=$(./drag pixel $((C-190)) 100)
+  run -onboarded YES -demoNotch "${NOTCH:-YES}" "$@"; ./drag full > full.log & full=$!; sleep 5; ./drag move $C 600; sleep 1
+  before=$(looks "$(./drag pixel $C 12)"); rest=$(./drag pixel $((C-190)) 100); ./drag $how $C "${TOP:-12}"; sleep 1.5; shot "fullscreen-$name"; out=$(./drag pixel $((C-190)) 100)
   ./drag move $C 600; sleep 2.5; again=$(./drag pixel $((C-190)) 100); after=$(looks "$(./drag pixel $C 12)"); shot "fullscreen-$name-away"
   echo "beside the camera: at rest $rest ($before), $name $out, away $again ($after), expected $resting"
   [ "$before$after" = "$resting$resting" ] && [ "${rest%% *}" -gt 150 ] && [ "${out%% *}" -lt 60 ] && [ "${again%% *}" -gt 150 ] && echo "PASS full screen $name" || bad="$bad full-screen-$name"
@@ -186,6 +186,8 @@ from_full_screen() { # <name> <move|click> <hidden|small> <settings...>
 from_full_screen click click hidden -island.hidesInFullScreen YES -island.expandsOnHover NO
 from_full_screen point move hidden -island.hidesInFullScreen YES
 from_full_screen point-small move small -island.hidesInFullScreen NO
+# A screen without a camera: only its top edge counts.
+NOTCH=NO TOP=0 from_full_screen point-edge move hidden
 
 echo "== the menu bar icon can go, and the app stays"
 press_in_settings() { # <dx> <dy> from the window's corner
