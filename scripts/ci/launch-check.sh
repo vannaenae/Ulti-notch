@@ -205,6 +205,8 @@ edges() { # <name>: how far the right edge of the island travels
   local n all; rm -f edge-*.png
   for n in 1 2 3 4 5 6; do screencapture -x -m "edge-$n.png"; sleep 0.13; done
   all=$(./drag edge 12 edge-*.png | sort -n | tr '\n' ' '); echo "$1: right edge at $all"; read -r low _ <<<"$all"; high=${all% }; high=${high##* }; }
+# GitHub's Macs come with Reduce Motion on, and then the notch rightly stays still.
+defaults write com.apple.universalaccess reduceMotion -bool false; echo "reduce motion: $(defaults read com.apple.universalaccess reduceMotion)"
 run -onboarded YES -timer.quick 0; ./drag move $C 600; ring; shot timer-done; edges ringing
 [ "$low" -gt 0 ] && [ $((high - low)) -ge 8 ] && echo "PASS the notch moves" || bad="$bad timer-moves"
 ring; rung=$SECONDS; edges "again"; again=$((high - low)); ./drag move $C 6; sleep 0.6; ./drag move $C 600; sleep 1.2; edges answered; took=$((SECONDS - rung)); shot timer-answered
@@ -215,6 +217,7 @@ before=$(./drag pixel $C 6); ring; shot fullscreen-timer-done; during=$(./drag p
 echo "top of the screen: before $before, ringing $during, after $after"
 [ "${before%% *}" -gt 150 ] && [ "${during%% *}" -lt 60 ] && [ "${after%% *}" -gt 150 ] && echo "PASS comes out over a full-screen app" || bad="$bad timer-full-screen"
 kill $full; wait $full 2>/dev/null; sleep 2; stop
+defaults write com.apple.universalaccess reduceMotion -bool true
 
 echo "== full screen: point at the notch, or click it"
 from_full_screen() { # <name> <move|click> <hidden|small> <settings...>
