@@ -29,6 +29,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - AI Coding: sessions that were closed without a goodbye no longer show as working the next day.
 - Less work in the background: the clipboard and the lock screen's lyrics rest while the screens are off, and the moving sound bars take less power.
 
+## [0.3.0-preview.12] - 2026-12-27
+
+### Fixed
+- Dropping a file did nothing while UltiNotch was hidden for a full-screen app, which on a screen without a notch is always. Now it comes out when you drag a file to the top middle of the screen, and hides again afterwards.
+
 ## [0.3.0-preview.11] - 2026-12-27
 
 ### Added
