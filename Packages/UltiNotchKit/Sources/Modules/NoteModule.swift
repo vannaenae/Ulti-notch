@@ -103,6 +103,7 @@ struct NoteView: View {
             TextEditor(text: $module.text)
                 .font(.system(size: 12))
                 .scrollContentBackground(.hidden)
+                .scrollIndicators(.never)
                 .focused($isWriting)
                 .accessibilityLabel("Quick note")
                 .overlay(alignment: .topLeading) {

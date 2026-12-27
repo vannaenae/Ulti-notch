@@ -616,7 +616,7 @@ private struct QuestionCard: View {
             .lineLimit(1)
             .frame(height: 23)
             // Nothing is shortened: a long one scrolls.
-            ScrollView {
+            ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(question.text).font(.system(size: 12, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 5, alignment: .top), GridItem(.flexible(), alignment: .top)], alignment: .leading, spacing: 5) {

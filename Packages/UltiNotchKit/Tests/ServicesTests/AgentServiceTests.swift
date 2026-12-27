@@ -51,23 +51,21 @@ struct AgentServiceTests {
         // App not running: silent, quick, and never an error.
         #expect(await run(ask, json("PermissionRequest")) == ("", 0))
 
-        var heard: [AgentEvent] = []
-        var answer = AgentAnswer.allow
-        service.messages.subscribe { message in
-            guard case .event(let event, let request) = message else { return }
-            heard.append(event)
-            if let request { service.answer(request, answer) }
-        }
-        service.start()
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(await run(ask, json("PermissionRequest")) == (AgentAnswer.allow.reply, 0))
-        answer = .deny
-        #expect(await run(ask, json("PermissionRequest")) == (AgentAnswer.deny.reply, 0))
         // A question, answered with its second choice.
         let question = #"{"session_id":"s","hook_event_name":"PermissionRequest","cwd":"/x/my-app","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which colour?","header":"Colour","options":[{"label":"Red","description":"Warm"},{"label":"It's blue 💙","description":"Cool"}],"multiSelect":false}]}}"#
         let questions = try #require(AgentEvent(tool: .claude, app: nil, json: Data(question.utf8))?.questions)
         let blue = AgentAnswer.choices(questions, [[1]])
-        answer = blue
+        let answers = [AgentAnswer.allow, .deny, blue]
+        var heard: [AgentEvent] = []
+        service.messages.subscribe { message in
+            guard case .event(let event, let request) = message else { return }
+            heard.append(event)
+            if let request { service.answer(request, answers[heard.count - 1]) }
+        }
+        service.start()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(await run(ask, json("PermissionRequest")) == (AgentAnswer.allow.reply, 0))
+        #expect(await run(ask, json("PermissionRequest")) == (AgentAnswer.deny.reply, 0))
         #expect(await run(ask, question) == (blue.reply, 0))
         #expect(blue.reply.contains(#""answers":{"Which colour?":"It's blue 💙"}"#))
         #expect(await run(stop, json("Stop", padding: 3_000_000)) == ("", 0))
