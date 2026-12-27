@@ -83,7 +83,7 @@ public final class MicModule: NotchModule {
     public func perform(command id: String) async {
         guard id == "mute" else { return }
         let text: String
-        if state.isLive {
+        if state.isLive || state.isMuted {
             toggleMute()
             text = state.isMuted ? "Microphone muted" : "Microphone on"
         } else {

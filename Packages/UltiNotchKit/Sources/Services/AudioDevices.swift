@@ -190,6 +190,8 @@ public final class MicService: ServiceLifecycle {
     private var quitObserver: (any NSObjectProtocol)?
     /// Set while our mute is on. `volume` is what to go back to on microphones without a mute switch.
     private var muted: (device: AudioObjectID, volume: Float32?)?
+    /// Muted during a call, so it ends with the call. Muted outside one, it stays until unmuted.
+    private var endsWithCall = false
 
     public init() {}
 
@@ -219,6 +221,7 @@ public final class MicService: ServiceLifecycle {
     }
 
     public func toggleMute() {
+        endsWithCall = state.isLive
         if state.isMuted { unmute() } else { mute() }
         refresh()
     }
@@ -274,7 +277,7 @@ public final class MicService: ServiceLifecycle {
 
         let isLive = isInMeeting() && device != 0
         // The call ended: hand the microphone back working.
-        if !isLive, muted != nil { unmute() }
+        if !isLive, endsWithCall, muted != nil { unmute() }
         let switchedOff = device != 0 && CoreAudio.read(device, kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeInput, default: UInt32(0)) != 0
         let next = State(isLive: isLive, isMuted: switchedOff || muted != nil)
         guard next != state else { return }

@@ -19,6 +19,7 @@ public struct FeatureOptions: View {
         case CalendarModule.descriptor.id: CalendarOptions(module: module as? CalendarModule)
         case ClipboardModule.descriptor.id: ClipboardOptions(module: module as? ClipboardModule)
         case TimerModule.descriptor.id: TimerOptions()
+        case ControlsModule.descriptor.id: ControlOptions()
         case BatteryModule.descriptor.id: BatteryOptions()
         case AgentsModule.descriptor.id: if let module = module as? AgentsModule { AgentOptions(module: module) }
         default: EmptyView()

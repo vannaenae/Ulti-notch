@@ -40,6 +40,7 @@ run -onboarded NO; shot welcome; stop
 run -onboarded NO -demoStep 1; shot connect; stop
 run -onboarded YES -demoSettings YES; shot settings; stop
 run -onboarded YES -demoSettings YES -demoTab app.ultinotch.timer -timer.focus 40; shot settings-timer; stop
+run -onboarded YES -demoSettings YES -demoTab app.ultinotch.controls; shot settings-controls; stop
 run -onboarded YES -demoSettings YES -demoTab app.ultinotch.calendar; shot settings-calendar; stop
 run -onboarded YES -demoSettings YES -demoTab app.ultinotch.media; shot settings-media; stop
 run -onboarded YES -module.app.ultinotch.lockscreen.enabled YES -demoLockScreen YES; sleep 1; shot lockcard; stop
@@ -155,6 +156,18 @@ scroll_clipboard() { # <size> <x of the last card from the middle> <x of the fir
 }
 scroll_clipboard 1 180 -50 100
 scroll_clipboard 1.5 270 -75 135
+
+echo "== controls: keep awake, capture, and a click on each edge of the page"
+awake() { pmset -g assertions | grep -c "Keep awake is on in UltiNotch"; }
+run -onboarded YES; ./drag press 49 option; sleep 1; ./drag type "controls"; sleep 0.5; ./drag press 36 none; sleep 0.8; ./drag move $C 100; sleep 0.5; shot controls
+before=$(awake); ./drag click $((C-160)) 70; sleep 1; during=$(awake); shot controls-awake; ./drag click $((C-160)) 70; sleep 1; after=$(awake)
+echo "keep awake: before $before, on $during, off $after"
+[ "$before" = 0 ] && [ "$during" -gt 0 ] && [ "$after" = 0 ] && echo "PASS keep awake" || bad="$bad keep-awake"
+./drag press 53 none; ./drag move $C 600; sleep 1
+./drag press 49 option; sleep 1; ./drag type "screenshot"; sleep 0.5; ./drag press 36 none; sleep 4; shot controls-capture
+pgrep -fl "screencaptureui|Screenshot.app" && echo "PASS capture opens" || bad="$bad capture"
+./drag press 53 none; sleep 1; stop
+echo "shortcuts on this Mac: $(shortcuts list 2>&1 | head -3)"
 
 echo "== full screen: point at the notch, or click it"
 from_full_screen() { # <name> <move|click> <hidden|small> <settings...>
