@@ -477,7 +477,7 @@ private struct SourceBadge: View {
     }
 
     private func picture(_ icon: NSImage) -> some View {
-        Image(nsImage: icon).resizable().scaledToFit().frame(width: 22, height: 22).shadow(color: .black.opacity(0.5), radius: 2)
+        Image(nsImage: icon).resizable().scaledToFit().frame(width: 28, height: 28).shadow(color: .black.opacity(0.5), radius: 2)
     }
 }
 

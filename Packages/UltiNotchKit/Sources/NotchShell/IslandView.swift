@@ -235,15 +235,16 @@ struct IslandView: View {
     /// Icons shrink when many features are on, so they never touch or slide under the camera.
     private var tabIconSize: CGFloat {
         let room = (CGFloat(model.layout.expandedWidth) - model.notch.rect.width) / 2 / model.scale - 10
-        return min(14, room / CGFloat(max(1, content.tabs.count)) * 0.75)
+        return min(18, tabHeight * 0.72, room / CGFloat(max(1, content.tabs.count)) * 0.72)
     }
+    private var tabHeight: CGFloat { min(28, model.headerHeight / model.scale) }
 
     /// Tabs left of the camera, status right of it. The gap in the middle is the notch.
     private var header: some View {
         HStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(content.tabs) { page in
-                    TabButton(page: page, size: tabIconSize, height: min(24, model.headerHeight / model.scale), isSelected: page.id == current?.id) { model.pageID = page.id }
+                    TabButton(page: page, size: tabIconSize, height: tabHeight, isSelected: page.id == current?.id) { model.pageID = page.id }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -254,7 +255,7 @@ struct IslandView: View {
                         .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.orange).lineLimit(1).truncationMode(.tail)
                         .accessibilityLabel(news.content.accessibilityLabel)
                 } else if let status = content.status { status }
-                IslandButton("gearshape.fill", label: "Settings", size: 14) { content.openSettings?() }
+                IslandButton("gearshape.fill", label: "Settings", size: 16) { content.openSettings?() }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -305,7 +306,7 @@ private struct TabButton: View {
             Image(systemName: page.symbol)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(.white.opacity(isSelected ? 1 : isHovering ? 0.8 : 0.45))
-                .frame(minWidth: 11, maxWidth: 30).frame(height: height)
+                .frame(minWidth: 11, maxWidth: 34).frame(height: height)
                 .background(Capsule().fill(.white.opacity(isSelected ? 0.16 : 0)))
                 .contentShape(Capsule())
         }

@@ -386,7 +386,7 @@ private struct ControlTile: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 8)
-            .frame(width: 111)
+            .frame(width: 131)
             .frame(maxHeight: .infinity)
             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(isHovering ? 0.14 : 0.07)))
             .contentShape(Rectangle())
