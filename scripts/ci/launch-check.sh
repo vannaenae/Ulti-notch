@@ -61,6 +61,14 @@ run -onboarded YES -module.app.ultinotch.snap.enabled YES -module.app.ultinotch.
 ./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log; cat window.log
 read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 
+types() { # <when>: the notch gets the keyboard while another app's window is in front
+  printf '{"b":1}' | pbcopy; ./drag press 49 option; sleep 1; ./drag type "tidy"; sleep 0.5; ./drag state; shot "types-$1"; ./drag press 36 none; sleep 1
+  if [ "$(pbpaste | wc -l | tr -d ' ')" -gt 0 ]; then echo "PASS types $1"; else bad="$bad types-$1"; ./drag click $((X+200)) $((Y+120)); fi
+  ./drag move $C 600; sleep 1
+}
+echo "== typing in the notch over another app, before and after something has read what's in it"
+types first; ./drag has drop.tray; types after-reading
+
 echo "== hover"; ./drag move $C 6; sleep 1; shot hover; ./drag move $C 600; sleep 1
 
 echo "== drop a file on Tray"
@@ -78,6 +86,7 @@ echo "== snap a window to the left half"
 grep '^frame' window.log | tail -2; shot snapped
 read -r _ X2 _ W2 _ < <(grep '^frame' window.log | tail -1)
 [ "$X2" -le 1 ] && [ $((W2 - C)) -le 2 ] && [ $((C - W2)) -le 2 ] && echo "PASS window snap" || bad="$bad snap"
+read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1); types after-snapping
 
 echo "== volume key"; ./drag key 0; sleep 0.5; shot volume
 
@@ -100,7 +109,7 @@ kill -0 $web 2>/dev/null && { bad="$bad stop-server"; kill $web; } || echo "PASS
 
 echo "== shortcuts"
 printf 'first copy' | pbcopy; sleep 1.2; printf 'second copy' | pbcopy; sleep 1.2
-./drag press 9 control-option; sleep 1; shot clipboard
+./drag press 9 control-option; sleep 1; ./drag state; shot clipboard
 ./drag click @clipboard.card.1; sleep 0.8; echo "clipboard after clicking the older copy: $(pbpaste)"
 [ "$(pbpaste)" = "first copy" ] && echo "PASS clipboard history" || bad="$bad clipboard"
 ./drag press 53 none; sleep 1; ./drag move $C 600; sleep 1; shot closed

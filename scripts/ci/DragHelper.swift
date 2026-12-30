@@ -6,14 +6,19 @@
 // "tap name": presses something of UltiNotch's by its accessibility identifier, whatever covers it.
 // "where name": its frame. "has name": whether it's there. Names work as mouse targets too, as one word
 // in place of x y: "click @tray.dragAll", or "@settings.size:0.25" for a quarter of the way along. The
-// mouse only goes there if UltiNotch is what's under it, so a check can't click another window by mistake.
+// mouse only presses there if UltiNotch is what's under it, so a check can't click another window by mistake.
+// "state": which app is in front, which one has the keyboard, and whether a mouse button is down.
 // Mouse coordinates have their origin at the top-left of the main screen.
 import AppKit
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let args = CommandLine.arguments
 
+/// Where the button went down, until it's let go.
+var heldAt: CGPoint?
+
 func post(_ type: CGEventType, _ p: CGPoint) {
+    if type == .leftMouseDown || type == .leftMouseDragged { heldAt = p } else if type == .leftMouseUp { heldAt = nil }
     let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)
     event?.flags = []
     event?.post(tap: .cghidEventTap)
@@ -24,6 +29,8 @@ func post(_ type: CGEventType, _ p: CGPoint) {
 
 func stopWith(_ reason: String) -> Never {
     print("NOT DONE \(reason)")
+    // A button that stays down spoils every check after this one.
+    if let heldAt { post(.leftMouseUp, heldAt) }
     exit(4)
 }
 
@@ -81,8 +88,16 @@ func frame(_ element: AXUIElement) -> CGRect {
     return frame
 }
 
-/// Where to point for "@name" or "@name:0.25".
-func point(_ target: String) -> CGPoint {
+func owner(at p: CGPoint) -> pid_t {
+    var under: AXUIElement?, owner: pid_t = 0
+    AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(p.x), Float(p.y), &under)
+    if let under { AXUIElementGetPid(under, &owner) }
+    return owner
+}
+
+/// Where to point for "@name" or "@name:0.25". Something that's pressed has to be UltiNotch's. Where a drag
+/// goes isn't checked: what's dragged is under the mouse there.
+func point(_ target: String, isPressed: Bool) -> CGPoint {
     let parts = target.dropFirst().split(separator: ":").map(String.init)
     let isMenu = parts[0] == "menu", along = isMenu ? 0.5 : parts.count > 1 ? Double(parts[1])! : 0.5
     let name = isMenu ? parts.joined(separator: ":") : parts[0]
@@ -96,11 +111,18 @@ func point(_ target: String) -> CGPoint {
     }
     let p = CGPoint(x: area.minX + area.width * along, y: area.midY)
     guard area.width > 0 else { stopWith("\(name) has no size, so there's nowhere to point") }
-    var under: AXUIElement?, owner: pid_t = 0
-    AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(p.x), Float(p.y), &under)
-    if let under { AXUIElementGetPid(under, &owner) }
-    guard apps().contains(owner) else {
-        stopWith("\(name) is at \(Int(p.x)) \(Int(p.y)), but \(NSRunningApplication(processIdentifier: owner)?.localizedName ?? "something else") is what's there")
+    if isPressed {
+        // The notch lets clicks through until the mouse is over it, so go there first, like a hand does.
+        for step in [3.0, 2, 1, 0] { post(.mouseMoved, CGPoint(x: p.x, y: p.y + step)) }
+        var there: pid_t = 0
+        for _ in 0..<10 {
+            usleep(100_000)
+            there = owner(at: p)
+            if apps().contains(there) { break }
+        }
+        guard apps().contains(there) else {
+            stopWith("\(name) is at \(Int(p.x)) \(Int(p.y)), but \(NSRunningApplication(processIdentifier: there)?.localizedName ?? "something else") is what's there")
+        }
     }
     print("\(name) is at \(Int(area.minX)) \(Int(area.minY)) \(Int(area.width)) \(Int(area.height))")
     return p
@@ -108,9 +130,9 @@ func point(_ target: String) -> CGPoint {
 
 /// Reads a place from the arguments: two numbers, or one name.
 var next = 2
-func place() -> CGPoint {
+func place(isPressed: Bool = true) -> CGPoint {
     defer { next += args[next].hasPrefix("@") ? 1 : 2 }
-    return args[next].hasPrefix("@") ? point(args[next]) : CGPoint(x: Double(args[next])!, y: Double(args[next + 1])!)
+    return args[next].hasPrefix("@") ? point(args[next], isPressed: isPressed) : CGPoint(x: Double(args[next])!, y: Double(args[next + 1])!)
 }
 
 final class DragView: NSView, NSDraggingSource {
@@ -175,11 +197,11 @@ case "full": // a window in full screen
     }
     app.run()
 case "drag":
-    let a = place(), via = place()
+    let a = place(), via = place(isPressed: false)
     // What's dropped on may not show before the drag has begun. If it does, it's looked up first: an
     // app can be slow to answer while the mouse is down.
     let isThere = !args[next].hasPrefix("@") || named(String(args[next].dropFirst().prefix { $0 != ":" }), seconds: 0) != nil
-    var b = isThere ? place() : .zero
+    var b = isThere ? place(isPressed: false) : .zero
     post(.mouseMoved, a)
     usleep(200_000)
     post(.leftMouseDown, a)
@@ -192,7 +214,7 @@ case "drag":
     }
     travel(a, via)
     usleep(500_000)
-    if !isThere { b = place() }
+    if !isThere { b = place(isPressed: false) }
     let hold = Double(args[next])!
     travel(via, b)
     // Keep nudging while held: real hands are never perfectly still.
@@ -220,6 +242,12 @@ case "tap":
 case "where":
     let area = frame(need(args[2]))
     print(Int(area.minX), Int(area.minY), Int(area.width), Int(area.height))
+case "state": // Asks macOS and not UltiNotch, so asking changes nothing in the app.
+    let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "none"
+    var keyboard: pid_t = 0
+    if let focused = value(AXUIElementCreateSystemWide(), kAXFocusedApplicationAttribute) { AXUIElementGetPid(focused as! AXUIElement, &keyboard) }
+    print("in front: \(front), keyboard: \(NSRunningApplication(processIdentifier: keyboard)?.localizedName ?? "none"),",
+          "button down: \(CGEventSource.buttonState(.combinedSessionState, button: .left)), modifiers: \(CGEventSource.flagsState(.combinedSessionState).rawValue)")
 case "has":
     print(named(args[2], seconds: 1) == nil ? "no" : "yes")
 case "click":

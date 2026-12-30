@@ -409,14 +409,16 @@ struct AgentsView: View {
                 ConversationList(conversations: module.conversations) { showsConversations = false }
             } else {
                 let codex = showsLimits ? module.codexUsage?.current() : nil
+                // Both plans and the tokens leave room for one more line. Settings has the buttons too.
+                let isFull = codex != nil && module.tools[.claude] != false && showsTokens && module.tokens != nil
+                let update = isFull ? nil : module.needsUpdate.first
                 VStack(spacing: 5) {
                     if showsLimits, module.tools[.claude] != false { ClaudeRow(module: module, isNamed: codex != nil) }
                     if let codex { UsageRow(usage: codex, tool: .codex, isNamed: true) }
                     if showsTokens, let tokens = module.tokens { TokensRow(tokens: tokens) { showsConversations = true } }
-                    if let tool = module.needsUpdate.first { UpdateRow(module: module, tool: tool) }
+                    if let update { UpdateRow(module: module, tool: update) }
                     if module.board.sessions.isEmpty {
-                        // Under both plans and the tokens there's only room for the words. Settings has the buttons too.
-                        connect(hasButtons: codex == nil || module.tools[.claude] == false || !showsTokens || module.tokens == nil)
+                        connect(hasButtons: !isFull && update == nil)
                     } else {
                         ScrollView(showsIndicators: false) {
                             VStack(spacing: 2) {

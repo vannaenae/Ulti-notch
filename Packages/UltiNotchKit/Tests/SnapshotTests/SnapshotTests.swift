@@ -320,6 +320,9 @@ struct SnapshotTests {
         quiet.usage = busy.usage
         quiet.tokens = AgentTokens(input: 11_478_000, output: 56_600, cached: 10_391_000)
         try await snapshot("I2-agents-usage", state: .expanded, page: page(quiet))
+        quiet.needsUpdate = [.claude]
+        try await snapshot("I11-agents-update", state: .expanded, page: page(quiet))
+        quiet.needsUpdate = []
         let signedOut = AgentsModule()
         signedOut.tools = [.claude: true]
         signedOut.plan = .noLimits

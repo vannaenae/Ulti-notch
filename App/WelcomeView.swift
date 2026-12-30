@@ -134,7 +134,7 @@ private struct ConnectStep: View {
                 }
                 HStack(spacing: 12) {
                     icon("power", .gray)
-                    LoginSwitch(detail: "Without it, open UltiNotch yourself after a restart.")
+                    LoginSwitch(detail: "Without it, open UltiNotch yourself after a restart.", isWide: true)
                 }
             }
             .toggleStyle(.switch)

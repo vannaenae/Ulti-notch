@@ -69,11 +69,14 @@ struct SettingsView: View {
 /// Shows what macOS says, not what was last pressed: it can be changed in System Settings too.
 struct LoginSwitch: View {
     var detail = "Start UltiNotch when you sign in."
+    /// Outside a form, a switch doesn't go to the end of its row by itself.
+    var isWide = false
     @State private var status = SMAppService.mainApp.status
 
     var body: some View {
         Toggle(isOn: Binding(get: { status == .enabled }, set: { change($0) })) {
             Explained(title: "Open at login", detail: status == .requiresApproval ? "Waiting for you to allow it in System Settings, under Login Items." : detail)
+                .frame(maxWidth: isWide ? .infinity : nil, alignment: .leading)
         }
         .onAppear { status = SMAppService.mainApp.status }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in status = SMAppService.mainApp.status }
