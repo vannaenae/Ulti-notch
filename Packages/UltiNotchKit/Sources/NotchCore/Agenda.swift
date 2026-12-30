@@ -23,9 +23,12 @@ public struct AgendaEvent: Identifiable, Hashable, Sendable {
 
 public enum Agenda {
     /// `lead` is how long before a meeting the island starts counting down.
+    /// The next start counts even while another meeting is on, so back-to-back ones each get their countdown.
+    /// All-day events have no start worth counting to.
     public static func startingSoon(_ events: [AgendaEvent], now: Date, lead: TimeInterval = 600) -> AgendaEvent? {
         events.filter { !$0.isAllDay && $0.start > now && $0.start.timeIntervalSince(now) <= lead }
-            .min { $0.start < $1.start }
+            // Two at once: the one that can be joined, then always the same one.
+            .min { ($0.start, $0.joinURL == nil ? 1 : 0, $0.id) < ($1.start, $1.joinURL == nil ? 1 : 0, $1.id) }
     }
 
     /// Next moment the answer above can change, so callers sleep instead of polling.

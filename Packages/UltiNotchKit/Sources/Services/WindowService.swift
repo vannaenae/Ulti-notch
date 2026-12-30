@@ -15,12 +15,13 @@ public final class WindowService: ServiceLifecycle {
     public func start() {}
     public func stop() {
         reset()
-        placing?.cancel()
     }
 
     /// Call when the mouse button goes down. Not when it comes up: every display's island hears
     /// that, and the first would forget the window before the one it was dropped on could move it.
     public func reset() {
+        // A window that's still being put in place is the user's again from this click on.
+        placing?.cancel()
         detector.reset()
         dragged = nil
         hasLooked = false
@@ -71,15 +72,14 @@ public final class WindowService: ServiceLifecycle {
         guard Self.value(window, "AXFullScreen") as? Bool != true else { return NSSound.beep() }
         placing = Task {
             Self.stopAnimating(window)
-            var settled: CGRect?
-            for (attempt, wait) in [delay, 0.1, 0.2, 0.3, 0.5].enumerated() {
+            var tries = SnapTries()
+            for (attempt, wait) in ([delay] + SnapTries.waits).enumerated() {
                 try? await Task.sleep(for: .seconds(wait))
                 // Picked up again: the user's hand wins.
                 guard !Task.isCancelled, attempt == 0 || NSEvent.pressedMouseButtons == 0 else { return }
                 // No answer means the app is hung or the window is gone.
                 guard let now = Self.frame(of: window), let (zone, usable) = target() else { return NSSound.beep() }
-                if Self.isClose(now, Self.flip(zone)) || (attempt > 2 && settled.map { Self.isClose(now, $0) } == true) { continue }
-                settled = Self.move(window, to: zone, usable: usable)
+                if tries.shouldMove(now: now, wanted: Self.flip(zone)) { tries.moved(to: Self.move(window, to: zone, usable: usable)) }
             }
         }
     }
@@ -129,12 +129,6 @@ public final class WindowService: ServiceLifecycle {
         CGRect(origin: flip(CGPoint(x: r.minX, y: r.maxY)), size: r.size)
     }
 
-    private static func isClose(_ a: CGRect, _ b: CGRect) -> Bool { distance(a, b) <= 3 }
-
-    private static func distance(_ a: CGRect, _ b: CGRect) -> CGFloat {
-        [a.minX - b.minX, a.minY - b.minY, a.width - b.width, a.height - b.height].map(abs).max() ?? 0
-    }
-
     /// The screen with most of this on it. `frame` in AppKit coordinates.
     private static func screen(showing frame: CGRect) -> NSScreen? {
         func area(_ screen: NSScreen) -> CGFloat {
@@ -165,7 +159,7 @@ public final class WindowService: ServiceLifecycle {
     /// The same window as Accessibility knows it: the one of this app in the same place.
     private static func element(_ id: CGWindowID, _ pid: pid_t) -> AXUIElement? {
         guard let place = info(.optionIncludingWindow, id).first?.frame else { return nil }
-        return windows(of: pid).compactMap { window in frame(of: window).map { (window, distance($0, place)) } }
+        return windows(of: pid).compactMap { window in frame(of: window).map { (window, SnapTries.distance($0, place)) } }
             .min { $0.1 < $1.1 }?.0
     }
 

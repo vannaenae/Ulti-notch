@@ -2,7 +2,7 @@ import Foundation
 import NotchCore
 
 /// Files held in the tray. Stores references (paths), never copies, so the tray costs
-/// no disk space. Survives relaunch. Removing or clearing can be undone once.
+/// no disk space and dragging out or clearing never touches the files. Survives relaunch. Removing or clearing can be undone once.
 @MainActor
 public final class ShelfStore: ServiceLifecycle {
     public static let key = ServiceKey<ShelfStore>("shelf")
@@ -19,17 +19,23 @@ public final class ShelfStore: ServiceLifecycle {
 
     public func start() {
         items = (Edition.isAppStore ? bookmarked() : (defaults.stringArray(forKey: defaultsKey) ?? []).map { URL(fileURLWithPath: $0) })
-            .filter { FileManager.default.fileExists(atPath: $0.path) }
         changes.send(items)
     }
 
     public func stop() {}
 
-    public func add(_ urls: [URL]) {
-        var seen = Set(items)
-        let new = urls.filter { $0.isFileURL && seen.insert($0).inserted }
-        guard !new.isEmpty else { return }
-        save(items + new)
+    /// How many didn't fit.
+    @discardableResult
+    public func add(_ urls: [URL]) -> Int {
+        let held = Set(items), new = TrayLimit.fitting(urls, into: items)
+        if !new.isEmpty { save(items + new) }
+        return Set(urls.filter { $0.isFileURL && !held.contains($0) }).count - new.count
+    }
+
+    /// Those that were deleted, renamed or moved, or are on a disk that isn't connected. Asked away
+    /// from the main thread: a sleeping network disk can take its time.
+    public nonisolated static func missing(of urls: [URL]) async -> Set<URL> {
+        Set(urls.filter { !FileManager.default.fileExists(atPath: $0.path) })
     }
 
     public func remove(_ url: URL) {
@@ -49,7 +55,7 @@ public final class ShelfStore: ServiceLifecycle {
         guard let previous = beforeLastRemoval else { return }
         beforeLastRemoval = nil
         // What was dropped since stays.
-        save(previous + items.filter { !previous.contains($0) })
+        save(previous + TrayLimit.fitting(items, into: previous))
     }
 
     private func save(_ new: [URL]) {

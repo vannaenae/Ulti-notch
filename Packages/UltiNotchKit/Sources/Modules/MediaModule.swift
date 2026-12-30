@@ -42,6 +42,8 @@ public final class MediaModule: NotchModule {
     /// The words alone, when nobody has timed them.
     public private(set) var plainLyrics: String?
     public private(set) var lyricsFailed = false
+    /// Known to have no words.
+    public private(set) var isInstrumental = false
     public private(set) var isLoadingLyrics = false
     public var showsLyrics = !Edition.isAppStore && UserDefaults.standard.bool(forKey: lyricsKey) {
         didSet {
@@ -55,6 +57,14 @@ public final class MediaModule: NotchModule {
     /// Nil until the player has been asked, which needs the user's permission.
     public internal(set) var isShuffling: Bool?
     public internal(set) var isLiked = false
+    /// Spotify's or Music's own volume. Nil while it isn't known, and always for other players: macOS has no way to ask them.
+    public internal(set) var volume: Int?
+    /// The volume takes the position bar's place.
+    var showsVolume = false
+    /// Spotify and Music, when both are open.
+    private(set) var otherPlayers: [PlayerScript.Player] = []
+    @ObservationIgnored private var volumeTask: Task<Void, Never>?
+    @ObservationIgnored private var wantedVolume: Int?
     public private(set) var isSpotifyConnected = false
     /// Why the last like or sign-in didn't work.
     public private(set) var spotifyProblem: String?
@@ -119,14 +129,18 @@ public final class MediaModule: NotchModule {
         let old = track
         track = new
         if new?.artwork != old?.artwork {
-            artwork = new?.artwork.flatMap(NSImage.init(data:))
+            artwork = new?.artwork.flatMap(ArtworkTools.cover)
             accent = artwork.flatMap(ArtworkTools.accent) ?? .white
         }
         if new?.isSameSong(as: old) != true {
             loadLyrics()
             isLiked = false
             spotifyTrack = nil
-            if new?.bundleID != old?.bundleID { isShuffling = nil }
+            if new?.bundleID != old?.bundleID {
+                isShuffling = nil
+                volume = nil
+                showsVolume = false
+            }
             refreshPlayer()
         }
         pauseTask?.cancel()
@@ -157,7 +171,10 @@ public final class MediaModule: NotchModule {
         // This runs each time the player is shown, and the connection may be back by now.
         if lyricsFailed { loadLyrics() }
         playerTask?.cancel()
-        guard context != nil, let player else { return }
+        guard context != nil else { return }
+        let running = PlayerScript.running
+        otherPlayers = running.count > 1 ? running.filter { $0 != player } : []
+        guard let player else { return }
         playerTask = Task { [weak self] in
             // Skipping through songs shouldn't ask about each one.
             try? await Task.sleep(for: .milliseconds(400))
@@ -169,6 +186,8 @@ public final class MediaModule: NotchModule {
     private func show(_ state: PlayerScript.State) async {
         isShuffling = state.isShuffling
         spotifyTrack = state.spotifyTrack
+        // While it's being changed, the slider knows best.
+        if volumeTask == nil { volume = state.volume }
         guard let id = state.spotifyTrack, let spotify, spotify.isConnected else { return }
         let liked = try? await spotify.isLiked(id)
         isSpotifyConnected = spotify.isConnected
@@ -180,6 +199,42 @@ public final class MediaModule: NotchModule {
         Task {
             if await PlayerScript.shared.wasRefused(player) { return openAutomationSettings() }
             if let state = await PlayerScript.shared.toggleShuffle(player) { isShuffling = state.isShuffling }
+        }
+    }
+
+    /// Opens the slider, or shows where to allow it.
+    func toggleVolume() {
+        guard let player else { return }
+        if showsVolume || volume != nil { return showsVolume.toggle() }
+        Task {
+            if await PlayerScript.shared.wasRefused(player) { return openAutomationSettings() }
+            guard let state = await PlayerScript.shared.state(of: player, askFirst: true), let now = state.volume, player == self.player else { return }
+            volume = now
+            showsVolume = true
+        }
+    }
+
+    /// A drag asks for many; the player gets the latest each time it's ready for one.
+    func setVolume(_ new: Int) {
+        guard let player else { return }
+        volume = new
+        wantedVolume = new
+        guard volumeTask == nil else { return }
+        volumeTask = Task {
+            while let next = wantedVolume {
+                wantedVolume = nil
+                guard await PlayerScript.shared.setVolume(next, of: player) else { break }
+            }
+            wantedVolume = nil
+            volumeTask = nil
+        }
+    }
+
+    /// Pauses this player and plays the other.
+    func switchTo(_ other: PlayerScript.Player) {
+        Task {
+            if await PlayerScript.shared.wasRefused(other) { return openAutomationSettings() }
+            _ = await PlayerScript.shared.play(other)
         }
     }
 
@@ -243,6 +298,7 @@ public final class MediaModule: NotchModule {
         lyrics = []
         plainLyrics = nil
         lyricsFailed = false
+        isInstrumental = false
         isLoadingLyrics = false
         guard showsLyrics, let track else { return }
         isLoadingLyrics = true
@@ -252,14 +308,15 @@ public final class MediaModule: NotchModule {
             guard !Task.isCancelled else { return }
             let found = await LyricsFetcher.fetch(track)
             guard !Task.isCancelled else { return }
-            self?.setLyrics(found?.lines ?? [], plain: found?.plain)
+            self?.setLyrics(found?.lines ?? [], plain: found?.plain, isInstrumental: found?.isInstrumental ?? false)
             self?.lyricsFailed = found == nil
         }
     }
 
-    func setLyrics(_ lines: [LyricLine], plain: String? = nil) {
+    func setLyrics(_ lines: [LyricLine], plain: String? = nil, isInstrumental: Bool = false) {
         lyrics = lines
         plainLyrics = plain
+        self.isInstrumental = isInstrumental
         isLoadingLyrics = false
     }
 
@@ -335,6 +392,7 @@ struct MediaView: View {
                 .buttonStyle(.plain)
                 .help("Open player")
                 .accessibilityLabel("Open player")
+                .overlay(alignment: .bottomTrailing) { SourceBadge(module: module, bundleID: track.bundleID).offset(x: 5, y: 5) }
 
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 4) {
@@ -351,7 +409,14 @@ struct MediaView: View {
                         }
                     }
                     Spacer(minLength: 2)
-                    ScrubBar(track: track, tint: module.accent) { module.send(.seek($0)) }
+                    if module.showsVolume, let volume = module.volume {
+                        VolumeBar(volume: volume, tint: module.accent) { module.setVolume($0) }
+                    } else if (track.duration ?? 0) > 0 {
+                        ScrubBar(track: track, tint: module.accent) { module.send(.seek($0)) }
+                    } else {
+                        // Radio and live streams have no end, so there's nothing to seek in.
+                        Text("Live").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.white.opacity(0.5)).frame(height: 22)
+                    }
                     HStack(spacing: 2) {
                         if module.player != nil {
                             IslandButton("shuffle", label: module.isShuffling == true ? "Turn shuffle off" : "Shuffle", size: 13) { module.toggleShuffle() }
@@ -364,6 +429,9 @@ struct MediaView: View {
                         IslandButton(track.isPlaying ? "pause.fill" : "play.fill", label: track.isPlaying ? "Pause" : "Play", size: 16) { module.send(.playPause) }
                         IslandButton("forward.fill", label: "Next", size: 13) { module.send(.next) }
                         Spacer(minLength: 0)
+                        if module.player != nil {
+                            IslandButton(module.showsVolume ? "speaker.wave.2.fill" : "speaker.wave.2", label: module.showsVolume ? "Show position" : "\(module.player?.name ?? "") volume", size: 13) { module.toggleVolume() }
+                        }
                         if Edition.isAppStore {
                             Color.clear.frame(width: 27, height: 1)
                         } else {
@@ -384,6 +452,65 @@ struct MediaView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+}
+
+/// Which app is playing. With Spotify and Music both open, it switches between them.
+private struct SourceBadge: View {
+    let module: MediaModule
+    let bundleID: String?
+
+    var body: some View {
+        // Without artwork the big picture is already the app's icon.
+        if module.artwork != nil, let icon = ArtworkTools.appIcon(bundleID: bundleID) {
+            let name = ArtworkTools.appName(bundleID: bundleID) ?? "this app"
+            if module.otherPlayers.isEmpty {
+                picture(icon).help("Playing in \(name)").accessibilityLabel("Playing in \(name)")
+            } else {
+                Menu {
+                    ForEach(module.otherPlayers, id: \.self) { other in Button("Play in \(other.name) instead") { module.switchTo(other) } }
+                } label: { picture(icon) }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                .help("Playing in \(name). Click to switch.").accessibilityLabel("Playing in \(name). Switch player")
+            }
+        }
+    }
+
+    private func picture(_ icon: NSImage) -> some View {
+        Image(nsImage: icon).resizable().scaledToFit().frame(width: 22, height: 22).shadow(color: .black.opacity(0.5), radius: 2)
+    }
+}
+
+/// As tall as the position bar, so nothing moves when they swap.
+private struct VolumeBar: View {
+    let volume: Int
+    let tint: Color
+    let set: (Int) -> Void
+
+    var body: some View {
+        VStack(spacing: 1) {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.18))
+                    Capsule().fill(tint).frame(width: max(0, geo.size.width * Double(volume) / 100))
+                }
+                .frame(height: 7)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { set(Int((min(1, max(0, $0.location.x / geo.size.width)) * 100).rounded())) })
+            }
+            .frame(height: 10)
+            HStack {
+                Text("Volume")
+                Spacer()
+                Text("\(volume)%")
+            }
+            .font(.system(size: 9, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.5))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Volume")
+        .accessibilityValue("\(volume) percent")
+        .accessibilityAdjustableAction { set(min(100, max(0, volume + ($0 == .increment ? 5 : -5)))) }
     }
 }
 

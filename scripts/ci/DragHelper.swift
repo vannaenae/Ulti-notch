@@ -3,6 +3,10 @@
 // the real mouse, by way of the notch. "move x y". "rclick x y". "key n": media key.
 // "edge y picture...": see below.
 // "press code modifiers": an ordinary key. "type text".
+// "tap name": presses something of UltiNotch's by its accessibility identifier, whatever covers it.
+// "where name": its frame. "has name": whether it's there. Names work as mouse targets too, as one word
+// in place of x y: "click @tray.dragAll", or "@settings.size:0.25" for a quarter of the way along. The
+// mouse only goes there if UltiNotch is what's under it, so a check can't click another window by mistake.
 // Mouse coordinates have their origin at the top-left of the main screen.
 import AppKit
 
@@ -14,6 +18,90 @@ func post(_ type: CGEventType, _ p: CGPoint) {
     event?.flags = []
     event?.post(tap: .cghidEventTap)
     usleep(15_000)
+}
+
+// MARK: Things by name
+
+func stopWith(_ reason: String) -> Never {
+    print("NOT DONE \(reason)")
+    exit(4)
+}
+
+/// Every running UltiNotch, by the name of its program: both editions, wherever they were built.
+func apps() -> [pid_t] {
+    NSWorkspace.shared.runningApplications.filter { $0.executableURL?.lastPathComponent == "UltiNotch" }.map(\.processIdentifier)
+}
+
+func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+    var value: CFTypeRef?
+    return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+}
+
+/// Its own identifier, or "menu:Title" for something in an open menu.
+func matches(_ element: AXUIElement, _ name: String) -> Bool {
+    if name.hasPrefix("menu:") { return value(element, kAXRoleAttribute) as? String == kAXMenuItemRole && value(element, kAXTitleAttribute) as? String == String(name.dropFirst(5)) }
+    return value(element, "AXIdentifier") as? String == name
+}
+
+var seen: [String] = []
+func find(_ name: String, in element: AXUIElement, depth: Int = 0) -> AXUIElement? {
+    if matches(element, name) { return element }
+    if let id = value(element, "AXIdentifier") as? String, id.contains(".") { seen.append(id) }
+    guard depth < 40 else { return nil }
+    var children = value(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+    // A panel without a title bar isn't always among the app's children.
+    if depth == 0 { children += value(element, kAXWindowsAttribute) as? [AXUIElement] ?? [] }
+    for child in children { if let found = find(name, in: child, depth: depth + 1) { return found } }
+    return nil
+}
+
+/// Waits a little: pages open with an animation.
+func named(_ name: String, seconds: Double = 5) -> AXUIElement? {
+    let end = Date().addingTimeInterval(seconds)
+    repeat {
+        seen = []
+        for pid in apps() { if let found = find(name, in: AXUIElementCreateApplication(pid)) { return found } }
+        usleep(150_000)
+    } while Date() < end
+    return nil
+}
+
+func need(_ name: String) -> AXUIElement {
+    guard AXIsProcessTrusted() else { stopWith("this program may not use Accessibility, so it can't find \(name)") }
+    guard let element = named(name) else { stopWith("UltiNotch shows nothing called \(name). It has: \(Set(seen).sorted().joined(separator: ", "))") }
+    return element
+}
+
+func frame(_ element: AXUIElement) -> CGRect {
+    var frame = CGRect.zero
+    if let origin = value(element, kAXPositionAttribute), let size = value(element, kAXSizeAttribute) {
+        AXValueGetValue(origin as! AXValue, .cgPoint, &frame.origin)
+        AXValueGetValue(size as! AXValue, .cgSize, &frame.size)
+    }
+    return frame
+}
+
+/// Where to point for "@name" or "@name:0.25".
+func point(_ target: String) -> CGPoint {
+    let parts = target.dropFirst().split(separator: ":").map(String.init)
+    let isMenu = parts[0] == "menu", along = isMenu ? 0.5 : parts.count > 1 ? Double(parts[1])! : 0.5
+    let name = isMenu ? parts.joined(separator: ":") : parts[0]
+    let area = frame(need(name)), p = CGPoint(x: area.minX + area.width * along, y: area.midY)
+    guard area.width > 0 else { stopWith("\(name) has no size, so there's nowhere to point") }
+    var under: AXUIElement?, owner: pid_t = 0
+    AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(p.x), Float(p.y), &under)
+    if let under { AXUIElementGetPid(under, &owner) }
+    guard apps().contains(owner) else {
+        stopWith("\(name) is at \(Int(p.x)) \(Int(p.y)), but \(NSRunningApplication(processIdentifier: owner)?.localizedName ?? "something else") is what's there")
+    }
+    return p
+}
+
+/// Reads a place from the arguments: two numbers, or one name.
+var next = 2
+func place() -> CGPoint {
+    defer { next += args[next].hasPrefix("@") ? 1 : 2 }
+    return args[next].hasPrefix("@") ? point(args[next]) : CGPoint(x: Double(args[next])!, y: Double(args[next + 1])!)
 }
 
 final class DragView: NSView, NSDraggingSource {
@@ -78,8 +166,11 @@ case "full": // a window in full screen
     }
     app.run()
 case "drag":
-    let n = args[2...8].map { Double($0)! }
-    let a = CGPoint(x: n[0], y: n[1]), via = CGPoint(x: n[2], y: n[3]), b = CGPoint(x: n[4], y: n[5])
+    let a = place(), via = place()
+    // What's dropped on may not show before the drag has begun. If it does, it's looked up first: an
+    // app can be slow to answer while the mouse is down.
+    let isThere = !args[next].hasPrefix("@") || named(String(args[next].dropFirst().prefix { $0 != ":" }), seconds: 0) != nil
+    var b = isThere ? place() : .zero
     post(.mouseMoved, a)
     usleep(200_000)
     post(.leftMouseDown, a)
@@ -92,21 +183,45 @@ case "drag":
     }
     travel(a, via)
     usleep(500_000)
+    if !isThere { b = place() }
+    let hold = Double(args[next])!
     travel(via, b)
     // Keep nudging while held: real hands are never perfectly still.
-    for i in 0..<Int(n[6] * 20) { post(.leftMouseDragged, CGPoint(x: b.x + Double(i % 2), y: b.y)); usleep(35_000) }
+    for i in 0..<Int(hold * 20) { post(.leftMouseDragged, CGPoint(x: b.x + Double(i % 2), y: b.y)); usleep(35_000) }
     post(.leftMouseUp, b)
 case "move":
     for i in 1...20 { post(.mouseMoved, CGPoint(x: Double(args[2])!, y: Double(args[3])! + Double(20 - i) * 8)) }
+case "tap":
+    var element = need(args[2])
+    // A switch can come wrapped in its row.
+    func canPress(_ e: AXUIElement) -> Bool {
+        var names: CFArray?
+        return AXUIElementCopyActionNames(e, &names) == .success && (names as? [String])?.contains(kAXPressAction) == true
+    }
+    func pressable(_ e: AXUIElement, _ depth: Int = 0) -> AXUIElement? {
+        if canPress(e) { return e }
+        guard depth < 6 else { return nil }
+        return (value(e, kAXChildrenAttribute) as? [AXUIElement] ?? []).lazy.compactMap { pressable($0, depth + 1) }.first
+    }
+    guard let button = pressable(element) else { stopWith("\(args[2]) can't be pressed") }
+    element = button
+    // Quitting never answers, so a time-out there is fine.
+    let result = AXUIElementPerformAction(element, kAXPressAction as CFString)
+    guard result == .success || result == .cannotComplete else { stopWith("\(args[2]) didn't take the press: \(result.rawValue)") }
+case "where":
+    let area = frame(need(args[2]))
+    print(Int(area.minX), Int(area.minY), Int(area.width), Int(area.height))
+case "has":
+    print(named(args[2], seconds: 1) == nil ? "no" : "yes")
 case "click":
-    let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!)
+    let p = place()
     post(.mouseMoved, p)
     usleep(150_000)
     post(.leftMouseDown, p)
     usleep(60_000)
     post(.leftMouseUp, p)
 case "rclick":
-    let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!)
+    let p = place()
     post(.mouseMoved, p)
     usleep(150_000)
     for type in [CGEventType.rightMouseDown, .rightMouseUp] {
@@ -114,7 +229,7 @@ case "rclick":
         usleep(60_000)
     }
 case "scroll": // scroll <x> <y> <lines>: turns a mouse wheel, one line at a time. Negative is down.
-    let p = CGPoint(x: Double(args[2])!, y: Double(args[3])!), lines = Int32(args[4])!
+    let p = place(), lines = Int32(args[next])!
     post(.mouseMoved, p)
     usleep(200_000)
     for _ in 0..<abs(lines) {

@@ -36,7 +36,9 @@ private struct DropTile: View {
             isTargeted = $0
             onTargetChanged($0)
         }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(action.title)
+        .accessibilityIdentifier("drop.\(action.id)")
     }
 }
 
@@ -51,12 +53,15 @@ struct SnapPickerView: View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(SnapLayout.all.enumerated()), id: \.element.id) { index, layout in
                 let tile = SnapPicker.tileFrame(index, in: area)
-                ForEach(Array(layout.zones.enumerated()), id: \.offset) { _, zone in
+                ForEach(Array(layout.zones.enumerated()), id: \.offset) { place, zone in
                     let frame = SnapPicker.zoneFrame(zone, in: tile).insetBy(dx: 1.5, dy: 1.5)
                     let isSelected = index == selectedTile && zone == selected
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
                         .fill(isSelected ? Color.islandAccent : .white.opacity(index == selectedTile ? 0.26 : 0.16))
                         .frame(width: frame.width, height: frame.height)
+                        .accessibilityElement()
+                        .accessibilityLabel("\(layout.id.capitalized), part \(place + 1) of \(layout.zones.count)")
+                        .accessibilityIdentifier("snap.\(layout.id).\(place)")
                         .offset(x: frame.minX, y: frame.minY)
                 }
             }

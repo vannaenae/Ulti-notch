@@ -26,7 +26,12 @@ public final class CalendarModule: NotchModule {
 
     /// Minutes of countdown before a meeting.
     static let lead = NumberSetting("calendar.leadMinutes", 10)
+    /// On unless the user says otherwise: the notch shows up in every screen share.
+    static let hidesNames = NumberSetting("calendar.hidesNames", 1)
+    /// The user asked to see the names, until the page closes.
+    var revealsNames = false
     @ObservationIgnored private var usedLead = 0
+    @ObservationIgnored private var hidNames = true
     @ObservationIgnored private var settings: SettingsObserver?
 
     public internal(set) var events: [AgendaEvent] = []
@@ -47,7 +52,7 @@ public final class CalendarModule: NotchModule {
         subscription = service.changes.subscribe { [weak self] in self?.update($0) }
         update(service.events)
         settings = SettingsObserver { [weak self] in
-            if let self, usedLead != Self.lead.value { refreshCountdown() }
+            if let self, usedLead != Self.lead.value || hidNames != (Self.hidesNames.value != 0) { refreshCountdown() }
         }
     }
 
@@ -96,6 +101,7 @@ public final class CalendarModule: NotchModule {
         guard let context else { return }
         let now = Date()
         usedLead = Self.lead.value
+        hidNames = Self.hidesNames.value != 0
         let lead = Double(usedLead) * 60
         if let next = Agenda.startingSoon(events, now: now, lead: lead) {
             context.publish(
@@ -103,8 +109,8 @@ public final class CalendarModule: NotchModule {
                 content: ActivityContent(
                     leading: .symbol(next.joinURL == nil ? "calendar" : "video.fill", tint: .positive),
                     trailing: .countdown(to: next.start, tint: .positive),
-                    accessibilityLabel: "\(next.title) starts soon",
-                    headline: next.title
+                    accessibilityLabel: "\(hidNames ? "Your next event" : next.title) starts soon",
+                    headline: hidNames ? "Your next event is soon" : next.title
                 ),
                 requestsPeek: true
             )
@@ -127,6 +133,7 @@ public final class CalendarModule: NotchModule {
 struct CalendarView: View {
     let module: CalendarModule
     @Environment(\.openURL) private var openURL
+    @AppStorage(CalendarModule.hidesNames.key) private var hidesNames = true
 
     private var week: [Date] {
         let today = Calendar.current.startOfDay(for: Date())
@@ -151,6 +158,15 @@ struct CalendarView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
                 }
+                if hidesNames, module.hasAccess {
+                    Button { module.revealsNames.toggle() } label: {
+                        Image(systemName: module.revealsNames ? "eye" : "eye.slash").font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.55))
+                            .frame(width: 16, height: 30).contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .help(module.revealsNames ? "Hide event names" : "Show event names until the notch closes")
+                    .accessibilityLabel(module.revealsNames ? "Hide event names" : "Show event names")
+                }
             }
             if !module.hasAccess {
                 Button(module.wasDenied ? "Allow in System Settings" : "Show my events") { module.requestAccess() }
@@ -170,15 +186,25 @@ struct CalendarView: View {
                 }
             }
         }
+        .onDisappear { module.revealsNames = false }
+    }
+
+    /// "10:30", and how long until then in the last hour.
+    static func time(_ event: AgendaEvent, now: Date) -> String {
+        if event.isAllDay { return "All day" }
+        let time = event.start.formatted(date: .omitted, time: .shortened), left = event.start.timeIntervalSince(now)
+        return left > 0 && left < 3600 ? "\(time), in \(ClaudeUsage.countdown(to: event.start, now: now))" : time
     }
 
     private func row(_ event: AgendaEvent) -> some View {
         HStack(spacing: 7) {
             Capsule().fill(Color(red: event.color[0], green: event.color[1], blue: event.color[2])).frame(width: 3, height: 22)
             VStack(alignment: .leading, spacing: 0) {
-                Text(event.title).font(.system(size: 11, weight: .medium)).lineLimit(1)
-                Text(event.isAllDay ? "All day" : event.start.formatted(date: .omitted, time: .shortened))
-                    .font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.5))
+                Text(hidesNames && !module.revealsNames ? "Busy" : event.title).font(.system(size: 11, weight: .medium)).lineLimit(1)
+                TimelineView(.everyMinute) { context in
+                    Text(Self.time(event, now: context.date)).lineLimit(1)
+                }
+                .font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.5))
             }
             Spacer(minLength: 2)
             if let url = event.joinURL, event.end > Date() {

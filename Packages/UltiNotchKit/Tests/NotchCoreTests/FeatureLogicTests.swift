@@ -121,6 +121,9 @@ struct FeatureLogicTests {
         #expect(Lyrics.pick(all, duration: 200).lines.map(\.text) == ["right"])
         #expect(Lyrics.pick(all, duration: 250) == FoundLyrics(plain: "words"))
         #expect(Lyrics.pick([], duration: 200) == FoundLyrics())
+        let wordless = LyricsEntry(duration: 200, instrumental: true)
+        #expect(Lyrics.pick([wordless], duration: 200).isInstrumental && !Lyrics.pick([wordless], duration: 250).isInstrumental)
+        #expect(!Lyrics.pick([wordless, entry(200, nil, "words")], duration: 200).isInstrumental)
     }
 
     @Test func findsMeetingLinks() {

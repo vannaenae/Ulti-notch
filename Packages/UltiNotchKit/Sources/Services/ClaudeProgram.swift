@@ -55,12 +55,22 @@ public struct ClaudeProgram: Sendable {
         copies().first.map { "'\($0.path.replacingOccurrences(of: "'", with: #"'\''"#))' auth login" }
     }
 
+    /// Whether every copy on this Mac knows the hooks about failures. One older copy might refuse the whole settings file.
+    public func tellsFailures() async -> Bool {
+        let all = copies()
+        for copy in all {
+            let version = await run(copy, ["--version"], input: "", seconds: 10).map { String(decoding: $0, as: UTF8.self) }
+            guard let version, AgentTool.tellsFailures(version: version) else { return false }
+        }
+        return !all.isEmpty
+    }
+
     /// What it printed, nil if it failed. Left to finish even when nobody waits any more: it may be
     /// renewing the user's login, and stopping it halfway would sign them out.
-    private func run(_ program: URL) async -> Data? {
+    private func run(_ program: URL, _ arguments: [String] = ClaudePlan.arguments, input question: String = ClaudePlan.question, seconds: Double = 60) async -> Data? {
         let process = Process(), output = Pipe(), input = Pipe()
         process.executableURL = program
-        process.arguments = ClaudePlan.arguments
+        process.arguments = arguments
         // An empty folder of ours, so it never looks through the user's files.
         let folder = URL.applicationSupportDirectory.appending(path: "Ulti Notch/claude")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -74,12 +84,12 @@ public struct ClaudeProgram: Sendable {
         process.standardInput = input
         signal(SIGPIPE, SIG_IGN)
         guard (try? process.run()) != nil else { return nil }
-        try? input.fileHandleForWriting.write(contentsOf: Data(ClaudePlan.question.utf8))
+        try? input.fileHandleForWriting.write(contentsOf: Data(question.utf8))
         try? input.fileHandleForWriting.close()
         return await withCheckedContinuation { done in
             DispatchQueue.global(qos: .utility).async {
                 let limit = DispatchWorkItem { process.terminate() }
-                DispatchQueue.global().asyncAfter(deadline: .now() + 60, execute: limit)
+                DispatchQueue.global().asyncAfter(deadline: .now() + seconds, execute: limit)
                 let data = (try? output.fileHandleForReading.readToEnd()) ?? Data()
                 process.waitUntilExit()
                 limit.cancel()

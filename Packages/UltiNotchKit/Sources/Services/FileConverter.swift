@@ -12,14 +12,25 @@ public enum FileConverter {
         public var reason: String?
     }
 
-    public static func convert(_ url: URL, to format: ConversionFormat) async throws -> URL {
+    /// Why it failed and what to do, for people.
+    public static func explain(_ error: any Error, _ url: URL) -> String {
+        if let reason = (error as? Failed)?.reason { return reason }
+        let files = FileManager.default, folder = FileActions.resultFolder(for: url)
+        return ConversionProblem.words(
+            isThere: files.fileExists(atPath: url.path), isReadable: files.isReadableFile(atPath: url.path), canSave: files.isWritableFile(atPath: folder.path),
+            freeSpace: (try? folder.resourceValues(forKeys: [.volumeAvailableCapacityKey]))?.volumeAvailableCapacity,
+            isProtected: (error as? AVError)?.code == .contentIsProtected)
+    }
+
+    /// `progress` gets 0...1, for films and sound only: macOS doesn't tell for the rest, which take a moment.
+    public static func convert(_ url: URL, to format: ConversionFormat, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> URL {
         let name = url.deletingPathExtension().lastPathComponent
         let folder = FileActions.resultFolder(for: url)
         let isPDF = url.pathExtension.lowercased() == "pdf"
         let pages = isPDF ? PDFDocument(url: url) : nil
         if isPDF {
-            guard let pages, pages.pageCount > 0 else { throw Failed(reason: "Couldn't open that PDF") }
-            guard !pages.isLocked else { throw Failed(reason: "That PDF needs a password") }
+            guard let pages, pages.pageCount > 0 else { throw Failed(reason: "This PDF is empty or damaged. Open it in Preview to check.") }
+            guard !pages.isLocked else { throw Failed(reason: "This PDF needs a password. Save a copy without one in Preview first.") }
         }
         // One picture per page: several go in a folder of their own.
         let isFolder = (pages?.pageCount ?? 1) > 1
@@ -29,7 +40,7 @@ public enum FileConverter {
             if let pages {
                 try pictures(of: pages, to: target, format: format, name: isFolder ? name : nil)
             } else {
-                try await write(url, to: target, format: format)
+                try await write(url, to: target, format: format, progress: progress)
             }
         } catch {
             try? FileManager.default.removeItem(at: target)
@@ -38,14 +49,14 @@ public enum FileConverter {
         return target
     }
 
-    private static func write(_ url: URL, to target: URL, format: ConversionFormat) async throws {
+    private static func write(_ url: URL, to target: URL, format: ConversionFormat, progress: @escaping @Sendable (Double) -> Void) async throws {
         switch format {
         case .pdf: try ConversionFormat.options(forExtension: url.pathExtension) == [.pdf] ? document(url, to: target) : page(of: url, to: target)
         case .jpg: try image(url, to: target, type: .jpeg)
         case .png: try image(url, to: target, type: .png)
         case .heic: try image(url, to: target, type: .heic)
-        case .mp4: try await media(url, to: target, type: .mp4, preset: AVAssetExportPresetHighestQuality)
-        case .m4a: try await media(url, to: target, type: .m4a, preset: AVAssetExportPresetAppleM4A)
+        case .mp4: try await media(url, to: target, type: .mp4, preset: AVAssetExportPresetHighestQuality, progress: progress)
+        case .m4a: try await media(url, to: target, type: .m4a, preset: AVAssetExportPresetAppleM4A, progress: progress)
         }
     }
 
@@ -107,11 +118,11 @@ public enum FileConverter {
             // macOS reads the words and tables of these but drops the pictures. Better to say so than to lose them quietly.
             let data = try Data(contentsOf: url, options: .mappedIfSafe)
             for pictures in ["word/media/", "Pictures/1", "{\\pict"] where data.range(of: Data(pictures.utf8)) != nil {
-                throw Failed(reason: "Its pictures would be lost")
+                throw Failed(reason: "Its pictures would be lost. Open it and choose Export as PDF instead.")
             }
             text = try NSAttributedString(url: url, options: [:], documentAttributes: &info)
         }
-        guard text.length > 0 else { throw Failed(reason: "That document is empty") }
+        guard text.length > 0 else { throw Failed(reason: "This document is empty.") }
 
         func number(_ key: NSAttributedString.DocumentAttributeKey) -> CGFloat { (info?[key.rawValue] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 72 }
         let paper = (info?[NSAttributedString.DocumentAttributeKey.paperSize.rawValue] as? NSValue)?.sizeValue ?? CGSize(width: 595, height: 842)
@@ -160,11 +171,25 @@ public enum FileConverter {
         guard CGImageDestinationFinalize(destination) else { throw Failed() }
     }
 
-    private static func media(_ url: URL, to target: URL, type: AVFileType, preset: String) async throws {
+    private static func media(_ url: URL, to target: URL, type: AVFileType, preset: String, progress: @escaping @Sendable (Double) -> Void) async throws {
         guard let session = AVAssetExportSession(asset: AVURLAsset(url: url), presetName: preset) else { throw Failed() }
         session.outputURL = target
         session.outputFileType = type
+        let box = Unchecked(session)
+        let watch = Task {
+            while !Task.isCancelled {
+                progress(Double(box.value.progress))
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
         await session.export()
+        watch.cancel()
         guard session.status == .completed else { throw session.error ?? Failed() }
     }
+}
+
+/// `progress` may be read from anywhere, which AVFoundation's headers don't say.
+private struct Unchecked<Value>: @unchecked Sendable {
+    let value: Value
+    init(_ value: Value) { self.value = value }
 }

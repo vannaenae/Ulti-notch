@@ -95,6 +95,8 @@ public final class NoteModule: NotchModule {
 
 struct NoteView: View {
     @Bindable var module: NoteModule
+    var prompt = "Jot something down"
+    var name = "Quick note"
     @FocusState private var isWriting: Bool
     @State private var wasCopied = false
 
@@ -105,11 +107,11 @@ struct NoteView: View {
                 .scrollContentBackground(.hidden)
                 .scrollIndicators(.never)
                 .focused($isWriting)
-                .accessibilityLabel("Quick note")
+                .accessibilityLabel(name)
                 .overlay(alignment: .topLeading) {
                     if module.text.isEmpty {
                         // Five points in, where the editor starts its own text.
-                        Text("Jot something down").font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
+                        Text(prompt).font(.system(size: 12)).foregroundStyle(.white.opacity(0.4))
                             .padding(.leading, 5).allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }

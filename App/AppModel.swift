@@ -29,6 +29,9 @@ final class AppModel {
         DownloadsModule.registration,
         MicModule.registration,
         BatteryModule.registration,
+        PrompterModule.registration,
+        TypewriterModule.registration,
+        PartyModule.registration,
     ].filter { !Edition.isAppStore || !AppModel.notInAppStore.contains($0.descriptor.id) }
 
     /// The sandbox or App Review rules out all but Granola, which waits for a demo account to
@@ -89,7 +92,8 @@ final class AppModel {
         content.alarmAnswered = { [weak self] in self?.host.withdraw($0) }
         content.openSettings = { [weak self] in self?.windows.showSettings() }
         content.urgentPage = { [weak self] in
-            self?.module(AgentsModule.self, AgentsModule.descriptor.id)?.needsAnswer == true ? AgentsModule.descriptor.id : nil
+            if self?.module(AgentsModule.self, AgentsModule.descriptor.id)?.needsAnswer == true { return AgentsModule.descriptor.id }
+            return self?.module(TimerModule.self, TimerModule.descriptor.id)?.needsAnswer() == true ? TimerModule.descriptor.id : nil
         }
         shortcuts.perform = { [weak self] in self?.perform($0) }
         shortcuts.isAvailable = { [weak self] in self?.isAvailable($0) ?? false }
@@ -129,6 +133,17 @@ final class AppModel {
 
     /// The running feature, for buttons on its settings page.
     func instance(_ id: ModuleID) -> AnyObject? { enabled.contains(id) ? host.instance(of: id) : nil }
+
+    /// What the welcome guide ends with.
+    var firstThings: [FirstThing] {
+        var ready = Set<FirstThing.Ready>()
+        let on: [(ModuleID, FirstThing.Ready)] = [(MediaModule.descriptor.id, .music), (ShelfModule.descriptor.id, .tray), (WindowSnapModule.descriptor.id, .snap),
+                                                  (TimerModule.descriptor.id, .timer), (ControlsModule.descriptor.id, .controls), (NoteModule.descriptor.id, .note)]
+        for (id, thing) in on where enabled.contains(id) { ready.insert(thing) }
+        if module(CalendarModule.self, CalendarModule.descriptor.id)?.hasAccess == true { ready.insert(.calendar) }
+        if module(AgentsModule.self, AgentsModule.descriptor.id)?.isConnected == true { ready.insert(.agents) }
+        return FirstThing.pick(ready, palette: shortcuts.shortcuts[.palette]?.label)
+    }
 
     func openIsland() { displays?.open() }
 
@@ -208,6 +223,7 @@ final class AppModel {
                                     symbol: named.symbolName, view: AnyView(NotesView(note: note, reminders: reminders))))
         }
         content.pages = preferences.arranged(pages)
+        connectExtras()
         let mic = module(MicModule.self, MicModule.descriptor.id)?.headerView()
         let battery = module(BatteryModule.self, BatteryModule.descriptor.id)?.headerView()
         content.status = AnyView(HStack(spacing: 2) { mic; battery })
@@ -227,6 +243,33 @@ final class AppModel {
             content.onFileDrop = nil
             content.dropPageID = nil
         }
+    }
+
+    /// The prompter, typewriter and party need to know about the others.
+    private func connectExtras() {
+        let prompter = module(PrompterModule.self, PrompterModule.descriptor.id)
+        prompter?.openPage = { [weak self] in self?.displays?.open(page: PrompterModule.descriptor.id) }
+        prompter?.onReading = { [weak self] isReading in
+            self?.content.isFocused = isReading
+            self?.host.hold(isReading)
+            // What's still true, like a meeting that's near, didn't change, so it has to be looked at again to be announced.
+            if !isReading { self?.displays?.resolutionChanged() }
+        }
+        content.heldPage = { [weak prompter] in prompter?.isRunning == true ? PrompterModule.descriptor.id : nil }
+
+        let needsNobody: @MainActor () -> Bool = { [weak self] in
+            guard let self else { return false }
+            return content.urgentPage?() == nil && module(AgentsModule.self, AgentsModule.descriptor.id)?.isWaitedFor != true
+        }
+        let typewriter = module(TypewriterModule.self, TypewriterModule.descriptor.id)
+        typewriter?.mayShow = { [weak self] in needsNobody() && (self?.content.resolution.primary?.priority ?? .background) < .high }
+        typewriter?.openSettings = { [weak self] in self?.showSettings(for: TypewriterModule.descriptor.id) }
+
+        let party = module(PartyModule.self, PartyModule.descriptor.id)
+        party?.throwConfetti = { [weak self] in self?.content.celebrate() }
+        party?.mayShow = { [weak self] in self?.module(AgentsModule.self, AgentsModule.descriptor.id)?.isWaitedFor != true }
+        module(TimerModule.self, TimerModule.descriptor.id)?.onFinish = { [weak party] in party?.celebrate(.timer) }
+        module(AgentsModule.self, AgentsModule.descriptor.id)?.onDone = { [weak party] in party?.celebrate(.agent) }
     }
 
     /// Opens again once this copy has quit, so the two never run side by side.

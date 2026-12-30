@@ -32,6 +32,22 @@ public final class IslandContent {
     /// The user opened an island while this alarm was on, so it ends on all of them.
     @ObservationIgnored public var alarmAnswered: (@MainActor (LiveActivity.ID) -> Void)?
     @ObservationIgnored public var openSettings: (@MainActor () -> Void)?
+    /// The page that stays open wherever the pointer goes: a prompter that's running. Escape still closes it.
+    @ObservationIgnored public var heldPage: (@MainActor () -> ModuleID?)?
+    /// A prompter has the notch: news waits, and only what needs the user now is shown, small, beside the camera.
+    public var isFocused = false
+    /// When confetti was thrown. It's gone by itself.
+    private(set) var celebration: Date?
+    @ObservationIgnored private var celebrating: Task<Void, Never>?
+
+    public func celebrate() {
+        celebration = Date()
+        celebrating?.cancel()
+        celebrating = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Confetti.duration + 0.1))
+            if !Task.isCancelled { self?.celebration = nil }
+        }
+    }
 
     public init() {}
 }

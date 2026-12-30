@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import NotchCore
 import SwiftUI
 
@@ -22,8 +23,32 @@ public enum ArtworkTools {
         return Color(red: c.red, green: c.green, blue: c.blue)
     }
 
+    /// Players hand over covers of up to 3000 points. Drawing those again for each frame while the
+    /// notch opens is what made it stutter, so keep one of the size that's shown.
+    public static func cover(_ data: Data) -> NSImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let small = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 400,
+              ] as CFDictionary) else { return NSImage(data: data) }
+        return NSImage(cgImage: small, size: .zero)
+    }
+
+    private static var icons: [String: NSImage] = [:]
+
+    /// Kept, because views ask each time they're drawn and macOS looks it up on disk.
     public static func appIcon(bundleID: String?) -> NSImage? {
+        guard let bundleID else { return nil }
+        if let icon = icons[bundleID] { return icon }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
+        let icon = NSWorkspace.shared.icon(forFile: url.path)
+        icons[bundleID] = icon
+        return icon
+    }
+
+    /// "Spotify", "Safari".
+    public static func appName(bundleID: String?) -> String? {
+        if let player = bundleID.flatMap(PlayerScript.Player.init) { return player.name }
         guard let bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
-        return NSWorkspace.shared.icon(forFile: url.path)
+        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
     }
 }

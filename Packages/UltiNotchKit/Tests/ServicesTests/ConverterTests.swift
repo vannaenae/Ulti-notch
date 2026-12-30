@@ -128,6 +128,8 @@ struct ConverterTests {
         #expect(PlayerScript.parse("true\nspotify:track:abc") == .init(isShuffling: true, spotifyTrack: "spotify:track:abc"))
         #expect(PlayerScript.parse("false\rspotify:local:x") == .init(isShuffling: false, spotifyTrack: nil))
         #expect(PlayerScript.parse("false\n") == .init(isShuffling: false, spotifyTrack: nil))
+        #expect(PlayerScript.parse("true\nspotify:track:abc\n73") == .init(isShuffling: true, spotifyTrack: "spotify:track:abc", volume: 73))
+        #expect(PlayerScript.parse("false\n\n0") == .init(isShuffling: false, spotifyTrack: nil, volume: 0))
     }
 
     @Test func likesGoToTheLibrary() {

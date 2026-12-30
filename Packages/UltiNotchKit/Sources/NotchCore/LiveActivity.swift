@@ -42,15 +42,22 @@ public enum Glyph: Hashable, Sendable, Codable {
     case equalizer(isPlaying: Bool)
     /// Live countdown rendered by the host, so the module doesn't need a timer.
     case countdown(to: Date, tint: Tint = .primary)
+    /// A ring that empties until the date, and pulses gently for the last 10 seconds.
+    case ring(from: Date, to: Date, tint: Tint = .primary)
+    /// Time since, counted up by the host.
+    case elapsed(since: Date, tint: Tint = .secondary)
+    /// Two short lines, a name over what it's doing. Always the same width, so new words don't move the island.
+    case caption(String, String, tint: Tint = .primary)
 
     /// Space this needs beside the notch. The island grows by the wider side only, so a
     /// single icon barely changes its size while a volume bar gets room to be readable.
     public var preferredWidth: Double {
         switch self {
         case .none: 0
-        case .symbol, .progress, .artwork, .equalizer: 24
+        case .symbol, .progress, .ring, .artwork, .equalizer: 24
         case .text(let text, _): min(60, 14 + 7.5 * Double(text.count))
-        case .countdown: 48
+        case .countdown, .elapsed: 48
+        case .caption: 92
         case .level: 66
         }
     }
@@ -67,8 +74,11 @@ public struct ActivityContent: Hashable, Sendable, Codable {
     public var headline: String?
     /// The notch shakes until it's opened, and comes out over a full-screen app. For a timer that's done, with `.critical`.
     public var isAlarm: Bool
+    /// Set to have the headline typed out. It then stays until it's done.
+    public var typing: Typing?
 
-    public init(leading: Glyph, trailing: Glyph, accessibilityLabel: String, headline: String? = nil, isAlarm: Bool = false) {
+    public init(leading: Glyph, trailing: Glyph, accessibilityLabel: String, headline: String? = nil, isAlarm: Bool = false, typing: Typing? = nil) {
+        self.typing = typing
         self.leading = leading
         self.trailing = trailing
         self.accessibilityLabel = accessibilityLabel

@@ -169,7 +169,8 @@ private final class FilesDragSource: NSObject, NSDraggingSource {
     static let shared = FilesDragSource()
 
     nonisolated func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
-        context == .outsideApplication ? [.copy, .generic] : []
+        // Only ever a copy. Anything looser lets Finder move the original.
+        context == .outsideApplication ? .copy : []
     }
 
     nonisolated func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {

@@ -15,15 +15,19 @@ public struct LyricsEntry: Decodable, Sendable {
     public var duration: Double?
     public var syncedLyrics: String?
     public var plainLyrics: String?
+    public var instrumental: Bool?
 }
 
 /// Lyrics for a song: timed lines, or just the words when nobody has timed them.
 public struct FoundLyrics: Equatable, Sendable {
     public var lines: [LyricLine] = []
     public var plain: String?
-    public init(lines: [LyricLine] = [], plain: String? = nil) {
+    /// The site knows the song and it has no words, which isn't the same as not finding any.
+    public var isInstrumental = false
+    public init(lines: [LyricLine] = [], plain: String? = nil, isInstrumental: Bool = false) {
         self.lines = lines
         self.plain = plain
+        self.isInstrumental = isInstrumental
     }
 }
 
@@ -36,7 +40,9 @@ public enum Lyrics {
             let lines = parse(entry.syncedLyrics ?? "")
             if !lines.isEmpty { return FoundLyrics(lines: lines) }
         }
-        return FoundLyrics(plain: ranked.lazy.compactMap(\.plainLyrics).first { !$0.isEmpty })
+        if let plain = ranked.lazy.compactMap(\.plainLyrics).first(where: { !$0.isEmpty }) { return FoundLyrics(plain: plain) }
+        // Only this very recording: a karaoke version of a song with words says so too.
+        return FoundLyrics(isInstrumental: ranked.contains { $0.instrumental == true && gap($0) <= 3 })
     }
 
     /// Players add "- Remastered 2011" or "(feat. Someone)"; lyrics are filed under the plain title.

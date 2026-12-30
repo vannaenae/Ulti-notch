@@ -31,6 +31,40 @@ public struct Shortcut: Hashable, Sendable, Codable {
     public var isUsable: Bool { !modifiers.isDisjoint(with: [.control, .option, .command]) }
 }
 
+/// What already uses a combination someone wants for something else.
+public enum ShortcutClash: Equatable, Sendable {
+    /// One of ours, by its id.
+    case action(String)
+    /// Opens the page in this place, from 1.
+    case page(Int)
+    case macOS(String)
+    /// Copy, close and so on, in every app.
+    case everyApp(String)
+
+    /// The keys above the letters for pages 1 to 5.
+    public static let pageKeys: [UInt32] = [18, 19, 20, 21, 23]
+
+    // ponytail: the ones macOS and nearly every app come with. What the user changed there isn't looked up.
+    private static let system: [(UInt32, Shortcut.Modifiers, String)] = [
+        (49, [.command], "Spotlight"), (49, [.command, .option], "Finder search"), (49, [.control], "switching keyboards"),
+        (48, [.command], "switching apps"), (20, [.command, .shift], "screenshots"), (21, [.command, .shift], "screenshots"),
+        (23, [.command, .shift], "screenshots"), (12, [.command, .control], "locking the screen"), (53, [.command, .option], "Force Quit"),
+        (126, [.control], "Mission Control"), (125, [.control], "app windows"), (123, [.control], "changing Space"), (124, [.control], "changing Space"),
+    ]
+    private static let common: [UInt32: String] = [
+        0: "Select All", 1: "Save", 3: "Find", 6: "Undo", 7: "Cut", 8: "Copy", 9: "Paste", 12: "Quit", 13: "Close", 17: "New Tab", 35: "Print", 45: "New", 4: "Hide", 46: "Minimise", 43: "Settings",
+    ]
+
+    public static func find(_ shortcut: Shortcut, for action: String, taken: [String: Shortcut], opensPages: Bool) -> ShortcutClash? {
+        func isSame(_ other: Shortcut) -> Bool { other.keyCode == shortcut.keyCode && other.modifiers == shortcut.modifiers }
+        if let other = taken.sorted(by: { $0.key < $1.key }).first(where: { $0.key != action && isSame($0.value) }) { return .action(other.key) }
+        if opensPages, shortcut.modifiers == [.control, .option], let page = pageKeys.firstIndex(of: shortcut.keyCode) { return .page(page + 1) }
+        if let known = system.first(where: { $0.0 == shortcut.keyCode && $0.1 == shortcut.modifiers }) { return .macOS(known.2) }
+        if shortcut.modifiers == [.command], let known = common[shortcut.keyCode] { return .everyApp(known) }
+        return nil
+    }
+}
+
 /// How well something fits what was typed. Lower is better, nil is no match.
 /// Every typed word has to start a word of the title or a keyword.
 public func paletteRank(_ query: String, title: String, keywords: [String]) -> Int? {

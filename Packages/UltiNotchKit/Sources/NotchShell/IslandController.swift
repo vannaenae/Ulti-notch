@@ -65,6 +65,8 @@ final class IslandController {
     private var isRinging = false
     /// The keyboard is in a text field or the note. Both type through an NSTextView.
     private var isTyping: Bool { panel.isKeyWindow && panel.firstResponder is NSTextView }
+    /// This one, not another display's.
+    private var isHeldOpen: Bool { content.heldPage?().map { $0 == model.pageID } ?? false }
     private var isPaletteOpen: Bool { model.overlay == .palette && machine.state.isOpen }
     /// The island came out over a full-screen app for the palette and should hide again after.
     private let onClosed: () -> Void
@@ -141,10 +143,11 @@ final class IslandController {
         // It may have come out over a full-screen app, and has to hide again.
         if wasRinging, !isRinging { onClosed() }
         send(.activityAvailabilityChanged(primary != nil))
-        if let primary, announcements.isNew(primary), primary.requestsPeek, primary.content.headline != nil {
+        // Not counted as shown yet: it gets its turn after the prompter.
+        if !content.isFocused, let primary, announcements.isNew(primary), primary.requestsPeek, let headline = primary.content.headline {
             // Something waiting for an answer shows even if the user wants no other names.
             let time = preferences.announcementTime
-            machine.behavior.attentionDuration = time > 0 ? (isRinging ? 10 : time) : primary.priority < .critical ? 0 : 2.5
+            machine.behavior.attentionDuration = if let typing = primary.content.typing { typing.duration(of: headline) + 2.5 } else { time > 0 ? (isRinging ? 10 : time) : primary.priority < .critical ? 0 : 2.5 }
             send(.activityRequestedAttention)
         }
     }
@@ -234,7 +237,7 @@ final class IslandController {
                 timers[timer]?.cancel()
                 timers[timer] = Task { [weak self] in
                     // Somebody typing moves the pointer out of the way. Escape, or a click elsewhere, still closes it.
-                    repeat { try? await Task.sleep(for: .seconds(seconds)) } while !Task.isCancelled && timer == .collapseGrace && self?.isTyping == true
+                    repeat { try? await Task.sleep(for: .seconds(seconds)) } while !Task.isCancelled && timer == .collapseGrace && (self?.isTyping == true || self?.isHeldOpen == true)
                     guard !Task.isCancelled else { return }
                     self?.send(.timerFired(timer))
                 }
@@ -320,7 +323,7 @@ final class IslandController {
         onGlobal(.leftMouseDown) {
             $0.dragBaseline = NSPasteboard(name: .drag).changeCount
             $0.content.windowDragWillStart?()
-            if $0.machine.isSuppressed { $0.bringOut() } else { $0.send(.clickedOutside) }
+            if $0.machine.isSuppressed { $0.bringOut() } else if !$0.isHeldOpen { $0.send(.clickedOutside) }
         }
 
         let local = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .scrollWheel, .keyDown]) { [weak self] event in

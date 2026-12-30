@@ -34,6 +34,7 @@ struct SnapshotTests {
         let module = CalendarModule()
         let day = Calendar.current.startOfDay(for: Date())
         module.hasAccess = true
+        module.revealsNames = true
         module.events = [
             AgendaEvent(id: "1", title: "Design review", start: day.addingTimeInterval(10.5 * 3600), end: day.addingTimeInterval(11 * 3600), joinURL: URL(string: "https://zoom.us/j/1"), color: [1, 0.5, 0.2]),
             AgendaEvent(id: "2", title: "Dinner with Sam", start: day.addingTimeInterval(19 * 3600), end: day.addingTimeInterval(21 * 3600), color: [0.4, 0.7, 1]),
@@ -43,7 +44,8 @@ struct SnapshotTests {
 
     private func snapshot(_ name: String, state: IslandState, activity: ActivityContent? = nil, page: ModulePage? = nil,
                           attention: Bool = false, overlay: IslandModel.Overlay = .none, showsLyrics: Bool = false, compact: MediaModule? = nil, style: IslandPreferences.Style = .black,
-                          on other: DisplayGeometry? = nil, isSlim: Bool = false, size: Double = 1, moreTabs: [String] = []) async throws {
+                          on other: DisplayGeometry? = nil, isSlim: Bool = false, size: Double = 1, moreTabs: [String] = [],
+                          look: (IslandPreferences) -> Void = { _ in }, extra: (IslandContent) -> Void = { _ in }) async throws {
         let content = IslandContent()
         content.dropActions = [("Tray", "tray.and.arrow.down.fill"), ("AirDrop", "airplayaudio"), ("Convert", "arrow.triangle.2.circlepath"), ("Compress", "doc.zipper")]
             .map { DropAction(id: $0.0, title: $0.0, symbol: $0.1) { _ in } }
@@ -75,6 +77,8 @@ struct SnapshotTests {
         let defaults = try #require(UserDefaults(suiteName: "snap-\(UUID().uuidString)"))
         let preferences = IslandPreferences(defaults: defaults)
         preferences.style = style
+        look(preferences)
+        extra(content)
         let model = IslandModel(display: other ?? display)
         model.isSlim = isSlim
         model.scale = size
@@ -247,7 +251,27 @@ struct SnapshotTests {
         try await snapshot("6-tray", state: .expanded, page: ModulePage(id: ShelfModule.descriptor.id, title: "Tray", symbol: "tray.full", view: AnyView(ShelfView(module: shelf))))
     }
 
+    @Test func looks() async throws {
+        try await snapshot("L1-plum-round", state: .expanded) { $0.background = .plum; $0.corners = .round }
+        try await snapshot("L2-midnight-crisp", state: .expanded) { $0.background = .midnight; $0.corners = .crisp }
+    }
+
+    @Test func extras() async throws {
+        let news = ActivityContent(leading: .symbol("quote.opening"), trailing: .symbol("quote.closing"), accessibilityLabel: "Good morning", headline: "Good morning. One thing at a time.", typing: Typing(start: Date().addingTimeInterval(-1), speed: 12))
+        try await snapshot("M1-typewriter", state: .peek, activity: news, attention: true)
+        try await snapshot("M2-party", state: .collapsed) { _ in } extra: { $0.celebrate() }
+        let prompter = PrompterModule(file: FileManager.default.temporaryDirectory.appending(path: "script-\(UUID().uuidString).txt"))
+        prompter.script.text = String(repeating: "Hello and welcome. Today I want to show you something small that saves me an hour a day. ", count: 20)
+        let page = ModulePage(id: TimerModule.descriptor.id, title: "Prompter", symbol: "text.alignleft", view: AnyView(PrompterView(module: prompter)))
+        try await snapshot("M3-prompter-editor", state: .expanded, page: page)
+        prompter.start()
+        try await snapshot("M4-prompter", state: .expanded, page: page)
+        prompter.close()
+    }
+
     @Test func clipboard() async throws {
+        UserDefaults.standard.set(true, forKey: ClipboardService.agreed.key)
+        defer { UserDefaults.standard.removeObject(forKey: ClipboardService.agreed.key) }
         let service = ClipboardService()
         let registry = ServiceRegistry()
         registry.register(ClipboardService.key) { service }
@@ -260,6 +284,8 @@ struct SnapshotTests {
         service.insert(.init(kind: .link, text: "https://github.com/vannaenae/Ulti-notch"))
         service.insert(.init(kind: .image, imageData: sampleArtwork(), imageType: "public.tiff"))
         try await snapshot("7-clipboard", state: .expanded, page: ModulePage(id: ClipboardModule.descriptor.id, title: "Clipboard", symbol: "doc.on.clipboard", view: AnyView(ClipboardView(module: clipboard))))
+        UserDefaults.standard.set(false, forKey: ClipboardService.agreed.key)
+        try await snapshot("7-clipboard-first", state: .expanded, page: ModulePage(id: ClipboardModule.descriptor.id, title: "Clipboard", symbol: "doc.on.clipboard", view: AnyView(ClipboardView(module: clipboard))))
         await host.instance(of: ClipboardModule.descriptor.id)?.deactivate()
     }
 
@@ -320,6 +346,20 @@ struct SnapshotTests {
         try await snapshot("J-agents-ask", state: .expanded, page: page(busy))
         let current = try #require(busy.currentRequest)
         try await snapshot("K-agents-alert", state: .peek, activity: AgentsModule.asking(busy.title(current.session), current.request), attention: true)
+        let working = AgentsModule()
+        _ = working.board.handle(AgentEvent(tool: .claude, session: "5", name: "UserPromptSubmit", project: "api"), now: Date().addingTimeInterval(-754))
+        for (name, file) in [("Read", "/x/Router.swift"), ("Edit", "/x/Router.swift"), ("Bash", "npm test")] {
+            if name == "Bash" { _ = working.board.handle(AgentEvent(tool: .claude, session: "5", name: "PostToolUse", project: "api", toolName: "Edit", detail: "/x/Router.swift")) }
+            _ = working.board.handle(AgentEvent(tool: .claude, session: "5", name: "PreToolUse", project: "api", toolName: name, detail: file))
+        }
+        let running = try #require(working.board.foremost)
+        try await snapshot("I9-agents-steps", state: .expanded, page: page(working))
+        try await snapshot("K7-agents-working", state: .peek, activity: AgentsModule.progress(running, others: 1))
+        try await snapshot("K8-agents-waiting", state: .peek, activity: AgentsModule.progress(current.session, others: 0))
+        busy.usage?.updatedAt = Date().addingTimeInterval(-3 * 3600)
+        busy.usage?.session?.percent = 100
+        busy.failedAt = Date()
+        try await snapshot("I10-agents-old-numbers", state: .expanded, page: page(busy))
         let limit = LimitWarning(tool: .claude, window: "5 hours", percent: 80, resetsAt: Date().addingTimeInterval(7800))
         try await snapshot("K4-agents-limit", state: .peek, activity: AgentsModule.limit(limit), attention: true)
         // As long as the line gets: on another day, with four digits in the time.

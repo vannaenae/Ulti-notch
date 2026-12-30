@@ -57,7 +57,7 @@ sleep 4
 grep -q 'Bridge Test Song' bridge.txt || { cat player.log; bad="$bad nothing-playing"; }
 resources playing 15
 kill $player; wait $player 2>/dev/null; player=""; sleep 1
-resources all-on 3 -module.app.ultinotch.agents.enabled YES -module.app.ultinotch.downloads.enabled YES -module.app.ultinotch.clipboard.enabled YES
+resources all-on 3 -module.app.ultinotch.agents.enabled YES -module.app.ultinotch.downloads.enabled YES -module.app.ultinotch.clipboard.enabled YES -clipboard.agreed 1
 
 echo "== screens"
 plug() { # Plugs in a second screen. Its answer is in hold.log.

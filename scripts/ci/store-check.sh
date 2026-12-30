@@ -37,21 +37,21 @@ mkdir -p files; sips -s format png "$APP/Contents/Resources/AppIcon.icns" --out 
 rm -f ~/Downloads/store-photo*
 ./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log
 read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
-# The four targets sit 119 points apart: tray, AirDrop, convert, compress.
-./drag drag $((X+200)) $((Y+150)) $C 24 $((C+54)) 85 1; sleep 1.5; shot convert
-./drag click $((C-148)) 122; sleep 2; ./drag move $C 600; sleep 1
+./drag drag $((X+200)) $((Y+150)) $C 24 @drop.convert 1; sleep 1.5; shot convert
+./drag click @convert.JPG; sleep 2; ./drag move $C 600; sleep 1
 [ -s ~/Downloads/store-photo.jpg ] && echo "PASS convert" || bad="$bad convert"
-./drag drag $((X+200)) $((Y+150)) $C 24 $((C+163)) 85 1; sleep 3; shot compress; ./drag move $C 600; sleep 1
+./drag drag $((X+200)) $((Y+150)) $C 24 @drop.zip 1; sleep 3; shot compress; ./drag move $C 600; sleep 1
 unzip -Z1 ~/Downloads/store-photo.png.zip | grep -qx store-photo.png && echo "PASS compress" || bad="$bad compress"
 echo "== a PDF and a Word document"
 kill $helper; rm -f ~/Downloads/store-page* ~/Downloads/store-letter*
 sips -s format pdf files/store-photo.png --out files/store-page.pdf >/dev/null
 printf 'Dear Sam,\n\nThis came from a Word document.' > letter.txt; textutil -convert docx letter.txt -output files/store-letter.docx
 for pair in store-page.pdf:store-page.jpg store-letter.docx:store-letter.pdf; do
+  format=$(tr a-z A-Z <<<"${pair##*.}")
   ./drag window "$PWD/files/${pair%:*}" > window.log 2>&1 & helper=$!; sleep 3; ready window.log
   read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
-  ./drag drag $((X+200)) $((Y+150)) $C 24 $((C+54)) 85 1; sleep 1; sample $pid 1 -file sample.txt >/dev/null 2>&1; shot "convert-${pair%:*}"
-  ./drag click $((C-148)) 122; sleep 3; ./drag move $C 600; sleep 1
+  ./drag drag $((X+200)) $((Y+150)) $C 24 @drop.convert 1; sleep 1; sample $pid 1 -file sample.txt >/dev/null 2>&1; shot "convert-${pair%:*}"
+  ./drag click "@convert.$format"; sleep 3; ./drag move $C 600; sleep 1
   [ -s ~/Downloads/"${pair#*:}" ] && echo "PASS convert ${pair%:*}" || { bad="$bad convert-${pair%:*}"; cat window.log; echo "what the app was doing after the drop:"; grep -m1 -A60 "Call graph" sample.txt | cut -c1-200; }
   kill $helper
 done
@@ -61,8 +61,8 @@ stop
 run -onboarded YES; ./drag move $C 6; sleep 1.5
 ./drag press 19 control-option; sleep 1.5; shot tray-after-relaunch
 # The first file is the PNG: Convert to, then JPG.
-./drag rclick $((C-177)) 75; sleep 1; ./drag click $((C-128)) 157; sleep 1; shot tray-menu
-./drag click $((C+20)) 157; sleep 3; shot tray-menu-converted; ./drag move $C 600
+./drag rclick @tray.item.store-photo.png; sleep 1; ./drag click "@menu:Convert to"; sleep 1; shot tray-menu
+./drag click @menu:JPG; sleep 3; shot tray-menu-converted; ./drag move $C 600
 [ -s ~/Downloads/"store-photo 2.jpg" ] && echo "PASS convert from the menu" || bad="$bad menu-convert"
 defaults read ~/Library/Containers/com.soulspce.UltiNotch/Data/Library/Preferences/com.soulspce.UltiNotch shelf.items
 stop
@@ -70,7 +70,7 @@ echo "== drop a file in full screen, on a screen without a camera"
 cp files/store-photo.png files/fullscreen-photo.png
 run -onboarded YES; ./drag full "$PWD/files/fullscreen-photo.png" > full.log & full=$!; sleep 3; ready full.log; sleep 2; ./drag move $C 600; sleep 1
 hidden=$(./drag pixel $C 12)
-./drag drag $C 500 $C 24 $((C-163)) 85 4 & sleep 5.5; shot fullscreen-filedrag; wait $!; sleep 1.5; grep 'drag ended' full.log
+./drag drag $C 500 $C 24 @drop.tray 4 & sleep 5.5; shot fullscreen-filedrag; wait $!; sleep 1.5; grep 'drag ended' full.log
 ./drag move $C 600; sleep 3; again=$(./drag pixel $C 12); shot fullscreen-filedrag-after
 echo "top of the screen: before $hidden, after $again"
 defaults read ~/Library/Containers/com.soulspce.UltiNotch/Data/Library/Preferences/com.soulspce.UltiNotch shelf.items 2>/dev/null | grep -q fullscreen-photo.png && echo "PASS drop in full screen" || bad="$bad full-screen-drop"

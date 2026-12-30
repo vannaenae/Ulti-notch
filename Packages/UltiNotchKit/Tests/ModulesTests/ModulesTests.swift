@@ -12,11 +12,66 @@ struct ModulesTests {
                    CalendarModule.descriptor, TimerModule.descriptor, MirrorModule.descriptor, HUDModule.descriptor,
                    WindowSnapModule.descriptor, LockScreenModule.descriptor, HeadphonesModule.descriptor,
                    DownloadsModule.descriptor, MicModule.descriptor, GranolaModule.descriptor, AgentsModule.descriptor,
-                   ControlsModule.descriptor, NoteModule.descriptor, RemindersModule.descriptor]
+                   ControlsModule.descriptor, NoteModule.descriptor, RemindersModule.descriptor,
+                   PrompterModule.descriptor, TypewriterModule.descriptor, PartyModule.descriptor]
         for descriptor in all {
             #expect(descriptor.validationIssues.isEmpty, "\(descriptor.id)")
         }
         #expect(Set(all.map(\.id)).count == all.count)
+    }
+
+    @Test func prompterReadsItsScript() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "script-\(UUID().uuidString).txt")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let module = PrompterModule(file: file)
+        var told: [Bool] = []
+        module.onReading = { told.append($0) }
+        module.start()
+        #expect(!module.isReading)
+        module.script.text = String(repeating: "Hello and welcome to the show. ", count: 2000)
+        module.start()
+        module.layOut(width: 440)
+        #expect(module.isReading && module.isRunning && module.place.lines.count > 500)
+        module.toggle()
+        #expect(module.isReading && !module.isRunning)
+        // Back to the text: news still waits, or it would pass while the notch is open.
+        module.close()
+        #expect(!module.isReading && told == [true])
+        module.leave()
+        #expect(told == [true, false])
+    }
+
+    @Test func extrasAreOffUntilChosen() {
+        for descriptor in [PrompterModule.descriptor, TypewriterModule.descriptor, PartyModule.descriptor] { #expect(!descriptor.enabledByDefault, "\(descriptor.id)") }
+        for setting in [TypewriterModule.onWake, TypewriterModule.daily, PartyModule.onTimer, PartyModule.onAgent, PartyModule.sound] { #expect(setting.standard == 0, "\(setting.key)") }
+    }
+
+    @Test func typewriterStandsBack() async throws {
+        let defaults = UserDefaults.standard, key = TypewriterModule.messageKey, saved = defaults.string(forKey: key)
+        defer { defaults.set(saved, forKey: key) }
+        defaults.set("Good morning,\nyou've got this. " + String(repeating: "x", count: 99), forKey: key)
+        #expect(TypewriterModule.message.count == TypewriterModule.longest && !TypewriterModule.message.contains("\n"))
+        let module = TypewriterModule()
+        module.mayShow = { false }
+        module.show()
+        #expect(module.problem != nil)
+        module.mayShow = { true }
+        module.show()
+        #expect(module.problem == nil)
+    }
+
+    @Test func partyAsksFirst() {
+        let party = PartyModule()
+        var thrown = 0
+        party.throwConfetti = { thrown += 1 }
+        party.celebrate(.timer)
+        party.celebrate(.agent)
+        #expect(thrown == 0)
+        party.celebrate(.asked)
+        #expect(thrown == 1)
+        party.mayShow = { false }
+        party.celebrate(.asked)
+        #expect(thrown == 1)
     }
 
     @Test func headphones() {
@@ -48,12 +103,41 @@ struct ModulesTests {
     @Test func timerCommandsUseTheLengthsInSettings() async {
         UserDefaults.standard.set(40, forKey: "timer.focus")
         defer { UserDefaults.standard.removeObject(forKey: "timer.focus") }
-        #expect(TimerModule.descriptor.commands.map(\.id) == TimerModule.presets.map(\.id) + ["cancel"])
+        #expect(TimerModule.descriptor.commands.map(\.id) == TimerModule.presets.map(\.id) + ["restart", "cancel"])
         let module = TimerModule()
         await module.perform(command: "Focus")
         #expect(module.total == 2400 && module.end != nil)
         await module.perform(command: "cancel")
         #expect(module.end == nil)
+        // Five more minutes aren't the last timer.
+        module.addFive()
+        #expect(module.total == 300)
+        await module.perform(command: "restart")
+        #expect(module.total == 2400)
+        module.cancel()
+    }
+
+    @Test func timerPausesAndFinishes() async throws {
+        #expect(TimerModule.presets.map(\.minutes.standard) == [5, 10, 25, 50] && TimerModule.sound.standard == 0)
+        let module = TimerModule()
+        module.start(minutes: 10)
+        module.pause()
+        let left = try #require(module.remaining)
+        #expect(module.end == nil && left > 590 && left <= 600)
+        module.resume()
+        let end = try #require(module.end)
+        #expect(module.remaining == nil && abs(end.timeIntervalSinceNow - left) < 1 && module.total == 600)
+        module.start(minutes: 0)
+        while !module.needsAnswer() { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(module.end == nil && !module.needsAnswer(at: Date().addingTimeInterval(601)))
+        module.dismiss()
+        #expect(!module.needsAnswer())
+    }
+
+    @Test func eventNamesAreHiddenUnlessAskedFor() {
+        #expect(CalendarModule.hidesNames.standard == 1)
+        let now = Date(), event = AgendaEvent(id: "1", title: "Secret", start: now.addingTimeInterval(480), end: now.addingTimeInterval(900))
+        #expect(CalendarView.time(event, now: now).hasSuffix(", in 8m") && !CalendarView.time(event, now: now.addingTimeInterval(600)).contains("in "))
     }
 
     @Test func keepAwakeCommands() async {

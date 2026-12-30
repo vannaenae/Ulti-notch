@@ -40,6 +40,7 @@ run -onboarded YES -demoOpen YES; shot open; stop
 run -onboarded YES -demoOpen YES -island.style glass; shot glass; stop
 run -onboarded NO; shot welcome; stop
 run -onboarded NO -demoStep 1; shot connect; stop
+run -onboarded NO -demoStep 2; shot three-things; stop
 run -onboarded YES -demoSettings YES; shot settings; stop
 run -onboarded YES -demoSettings YES -demoTab app.ultinotch.timer -timer.focus 40; shot settings-timer; stop
 run -onboarded YES -demoSettings YES -demoTab app.ultinotch.controls; shot settings-controls; stop
@@ -49,6 +50,8 @@ run -onboarded YES -module.app.ultinotch.lockscreen.enabled YES -demoLockScreen 
 
 # --- A real mouse on the real app ---
 ID=io.github.vannaenae.UltiNotch
+# Nothing copied is kept until the user says yes on the clipboard page.
+defaults write $ID clipboard.agreed -bool true
 swiftc -swift-version 5 -o drag "$(dirname "$0")/DragHelper.swift" || fail "drag helper"
 W=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.screens.js[0].frame.size.width'); C=$((${W%.*} / 2))
 echo "screen width $W"
@@ -61,17 +64,17 @@ read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 echo "== hover"; ./drag move $C 6; sleep 1; shot hover; ./drag move $C 600; sleep 1
 
 echo "== drop a file on Tray"
-./drag drag $((X+200)) $((Y+150)) $C 24 $((C-163)) 85 4 & sleep 5.5; shot filedrag; wait $!; sleep 1.5
+./drag drag $((X+200)) $((Y+150)) $C 24 @drop.tray 4 & sleep 5.5; shot filedrag; wait $!; sleep 1.5
 defaults read $ID shelf.items; tail -1 window.log
 defaults read $ID shelf.items 2>/dev/null | grep -q photo.png && echo "PASS file tray" || bad="$bad tray"
 
 echo "== drop a file on Convert"
-./drag drag $((X+200)) $((Y+150)) $C 24 $((C+54)) 85 1; sleep 1.5; shot convert
-./drag click $((C-148)) 122; sleep 2; ls files; [ -s files/photo.jpg ] && echo "PASS convert" || bad="$bad convert"
+./drag drag $((X+200)) $((Y+150)) $C 24 @drop.convert 1; sleep 1.5; shot convert
+./drag click @convert.JPG; sleep 2; ls files; [ -s files/photo.jpg ] && echo "PASS convert" || bad="$bad convert"
 ./drag move $C 600; sleep 1
 
 echo "== snap a window to the left half"
-./drag drag $((X+200)) $((Y+12)) $C 45 $((C-190)) 89 4 & sleep 5.5; shot snapping; wait $!; sleep 1.5
+./drag drag $((X+200)) $((Y+12)) $C 45 @snap.halves.0 4 & sleep 5.5; shot snapping; wait $!; sleep 1.5
 grep '^frame' window.log | tail -2; shot snapped
 read -r _ X2 _ W2 _ < <(grep '^frame' window.log | tail -1)
 [ "$X2" -le 1 ] && [ $((W2 - C)) -le 2 ] && [ $((C - W2)) -le 2 ] && echo "PASS window snap" || bad="$bad snap"
@@ -98,7 +101,7 @@ kill -0 $web 2>/dev/null && { bad="$bad stop-server"; kill $web; } || echo "PASS
 echo "== shortcuts"
 printf 'first copy' | pbcopy; sleep 1.2; printf 'second copy' | pbcopy; sleep 1.2
 ./drag press 9 control-option; sleep 1; shot clipboard
-./drag click $((C-50)) 100; sleep 0.8; echo "clipboard after clicking the older copy: $(pbpaste)"
+./drag click @clipboard.card.1; sleep 0.8; echo "clipboard after clicking the older copy: $(pbpaste)"
 [ "$(pbpaste)" = "first copy" ] && echo "PASS clipboard history" || bad="$bad clipboard"
 ./drag press 53 none; sleep 1; ./drag move $C 600; sleep 1; shot closed
 read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1); ./drag click $((X+200)) $((Y+120)); sleep 0.5
@@ -110,17 +113,17 @@ read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1); echo "from the palet
 read -r _ X3 _ _ _ < <(grep '^frame' window.log | tail -1)
 [ $((X3 - C)) -le 2 ] && [ $((C - X3)) -le 2 ] && echo "PASS snap shortcut" || bad="$bad snap-shortcut"
 kill $helper; stop
-echo "== bigger: the same clicks land at 150%"
+echo "== bigger: everything is where it says it is at 150%"
 rm -f files/photo*.jpg
 run -onboarded YES -island.size 1.5 -island.style glass
 ./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 ./drag move $C 6; sleep 1; shot big-hover; ./drag move $C 600; sleep 1
-./drag drag $((X+200)) $((Y+150)) $C 24 $((C+81)) 113 1; sleep 1.5; shot big-convert
-./drag click $((C-222)) 168; sleep 2; [ -s files/photo.jpg ] && echo "PASS bigger convert" || bad="$bad big-convert"
+./drag drag $((X+200)) $((Y+150)) $C 24 @drop.convert 1; sleep 1.5; shot big-convert
+./drag click @convert.JPG; sleep 2; [ -s files/photo.jpg ] && echo "PASS bigger convert" || bad="$bad big-convert"
 ./drag move $C 600; sleep 1
 printf 'first copy' | pbcopy; sleep 1.2; printf 'second copy' | pbcopy; sleep 1.2
 ./drag press 9 control-option; sleep 1; shot big-clipboard
-./drag click $((C-75)) 135; sleep 0.8; [ "$(pbpaste)" = "first copy" ] && echo "PASS bigger clipboard" || bad="$bad big-clipboard"
+./drag click @clipboard.card.1; sleep 0.8; [ "$(pbpaste)" = "first copy" ] && echo "PASS bigger clipboard" || bad="$bad big-clipboard"
 ./drag press 53 none; sleep 1; ./drag move $C 600; sleep 1
 ./drag press 49 option; sleep 1; ./drag type "tidy"; sleep 0.7; shot big-palette; ./drag press 53 none; sleep 1
 kill $helper; stop
@@ -129,11 +132,11 @@ run -onboarded YES -island.size 0.85; ./drag move $C 6; sleep 1; shot small-hove
 echo "== the size slider"
 defaults delete $ID island.size 2>/dev/null
 run -onboarded YES -demoSettings YES -demoTab look; shot settings-look
-./drag click $C 73; sleep 0.5 # the window's title, to bring it forward
-./drag drag $((C+170)) 180 $((C+200)) 180 $((C+229)) 180 2 & sleep 2.8; shot size-preview; wait $!; sleep 3; shot size-settled
+# 0.85 to 1.5 along its track: 100% is just under a quarter of the way.
+./drag drag @settings.size:0.23 @settings.size:0.4 @settings.size:0.55 2 & sleep 2.8; shot size-preview; wait $!; sleep 3; shot size-settled
 size=$(defaults read $ID island.size 2>/dev/null); echo "size: $size"
 grep -q '^1\.[1-4]' <<<"$size" && echo "PASS size slider" || bad="$bad size-slider"
-./drag click $((C+324)) 180; sleep 1; size=$(defaults read $ID island.size 2>/dev/null); echo "after Reset: $size"; shot size-reset
+./drag tap settings.resetLook; sleep 1; size=$(defaults read $ID island.size 2>/dev/null); echo "after Reset: $size"; shot size-reset
 [ "$size" = 1 ] && echo "PASS size reset" || bad="$bad size-reset"
 defaults delete $ID island.size 2>/dev/null; stop
 
@@ -148,7 +151,7 @@ echo "== drop a file in full screen, on a screen without a camera"
 cp files/photo.png files/fullscreen-photo.png
 run -onboarded YES; ./drag full "$PWD/files/fullscreen-photo.png" > full.log & full=$!; sleep 3; ready full.log; sleep 2; ./drag move $C 600; sleep 1
 hidden=$(./drag pixel $C 12)
-./drag drag $C 500 $C 24 $((C-163)) 85 4 & sleep 5.5; shot fullscreen-filedrag; wait $!; sleep 1.5; grep 'drag ended' full.log
+./drag drag $C 500 $C 24 @drop.tray 4 & sleep 5.5; shot fullscreen-filedrag; wait $!; sleep 1.5; grep 'drag ended' full.log
 ./drag move $C 600; sleep 3; again=$(./drag pixel $C 12); shot fullscreen-filedrag-after
 echo "top of the screen: before $hidden, after $again"
 defaults read $ID shelf.items 2>/dev/null | grep -q fullscreen-photo.png && echo "PASS drop in full screen" || bad="$bad full-screen-drop"
@@ -156,20 +159,20 @@ defaults read $ID shelf.items 2>/dev/null | grep -q fullscreen-photo.png && echo
 kill $full; wait $full 2>/dev/null; sleep 2; stop
 
 echo "== a mouse wheel moves the clipboard's cards, both ways"
-scroll_clipboard() { # <size> <x of the last card from the middle> <x of the first> <y>
+scroll_clipboard() { # <size>
   local end start n
   run -onboarded YES -island.size "$1"
   for n in 1 2 3 4 5 6 7; do printf "scroll $n" | pbcopy; sleep 1.2; done
-  ./drag press 9 control-option; sleep 1; ./drag scroll $C "$4" -40; sleep 0.7; shot "clipboard-scrolled-$1"
-  ./drag click $((C+$2)) "$4"; sleep 1; end=$(pbpaste)
+  ./drag press 9 control-option; sleep 1; ./drag scroll @clipboard.card.1 -40; sleep 0.7; shot "clipboard-scrolled-$1"
+  ./drag click @clipboard.card.6; sleep 1; end=$(pbpaste)
   # The copied card is now the first one, so 7 comes second.
-  ./drag scroll $C "$4" 40; sleep 0.7; shot "clipboard-back-$1"; ./drag click $((C+$3)) "$4"; sleep 1; start=$(pbpaste)
+  ./drag scroll @clipboard.card.6 40; sleep 0.7; shot "clipboard-back-$1"; ./drag click @clipboard.card.1; sleep 1; start=$(pbpaste)
   echo "size $1: last card '$end', second card '$start'"
   [ "$end" = "scroll 1" ] && [ "$start" = "scroll 7" ] && echo "PASS clipboard scrolls at $1" || bad="$bad clipboard-scroll-$1"
   ./drag press 53 none; ./drag move $C 600; sleep 1; stop
 }
-scroll_clipboard 1 180 -50 100
-scroll_clipboard 1.5 270 -75 135
+scroll_clipboard 1
+scroll_clipboard 1.5
 
 echo "== a quick note: the notch stays open while you type, and the note is still there after a relaunch"
 note="$HOME/Library/Application Support/Ulti Notch/note.txt"; rm -f "$note"
@@ -185,12 +188,12 @@ cat "$note"; echo; grep -q "Buy oat milk" "$note" && echo "PASS note kept" || ba
 echo "== controls: keep awake, capture, and the way to add a shortcut"
 awake() { pmset -g assertions | grep -c "Keep awake is on in UltiNotch"; }
 run -onboarded YES; ./drag press 49 option; sleep 1; ./drag type "controls"; sleep 0.5; ./drag press 36 none; sleep 0.8; ./drag move $C 100; sleep 0.5; shot controls
-# The first click shows how long: Back is where the button was, and "1 hour" starts the next column, 119 to the right.
-before=$(awake); ./drag click $((C-160)) 70; sleep 1; choosing=$(awake); shot controls-awake-choices
-./drag click $((C-54)) 70; sleep 1; during=$(awake); shot controls-awake; ./drag click $((C-160)) 70; sleep 1; after=$(awake)
+# The first click shows how long.
+before=$(awake); ./drag click @control.awake; sleep 1; choosing=$(awake); shot controls-awake-choices
+./drag click @control.awake.60; sleep 1; during=$(awake); shot controls-awake; ./drag click @control.awake; sleep 1; after=$(awake)
 echo "keep awake: before $before, choosing $choosing, on $during, off $after"
 [ "$before" = 0 ] && [ "$choosing" = 0 ] && [ "$during" -gt 0 ] && [ "$after" = 0 ] && echo "PASS keep awake" || bad="$bad keep-awake"
-./drag click $((C+163)) 70; sleep 2; shot controls-add
+./drag click @control.add; sleep 2; shot controls-add
 osascript -e 'tell application "System Events" to tell process "UltiNotch" to get name of windows' | grep -q "UltiNotch Settings" && echo "PASS add a shortcut" || bad="$bad add-shortcut"
 stop; run -onboarded YES
 ./drag press 53 none; ./drag move $C 600; sleep 1
@@ -237,11 +240,10 @@ from_full_screen point-small move small -island.hidesInFullScreen NO
 NOTCH=NO TOP=0 from_full_screen point-edge move hidden
 
 echo "== the menu bar icon can go, and the app stays"
-press_in_settings() { # <dx> <dy> from the window's corner
-  ./drag click $(osascript -e 'tell application "System Events" to tell process "UltiNotch" to get position of window "UltiNotch Settings"' | tr -d ' ' | awk -F, -v x="$1" -v y="$2" '{print $1+x, $2+y}'); }
-run -onboarded YES -demoSettings YES; press_in_settings 550 14; sleep 0.5; shot settings-general; press_in_settings 737 119; sleep 2; shot no-menu-icon
+# Pressed by name: clicking at a place in the window once hit another window that was in front of it.
+run -onboarded YES -demoSettings YES; sleep 0.5; shot settings-general; ./drag tap settings.menuBarIcon; sleep 2; shot no-menu-icon
 [ "$(defaults read $ID menuBar.shows)" = 0 ] && kill -0 $pid && echo "PASS menu bar icon" || bad="$bad menu-icon"
-press_in_settings 698 494; sleep 2
+./drag tap settings.quit; sleep 2
 kill -0 $pid 2>/dev/null && { bad="$bad quit"; stop; } || echo "PASS quit from settings"
 defaults delete $ID menuBar.shows 2>/dev/null
 
@@ -268,7 +270,7 @@ for id in a a b; do echo '{"type":"assistant","timestamp":"'$date'.000Z","messag
 { echo '{"type":"assistant","sessionId":"1","cwd":"/x/my-app","timestamp":"'$date'.000Z","message":{"id":"c","usage":{"input_tokens":30000,"output_tokens":900}}}'
   echo '{"type":"ai-title","aiTitle":"Fix the sign-in page","sessionId":"1"}'; echo '{"type":"cost-state","sessionId":"1","totalCostUSD":1.24}'; } >> ~/.claude/projects/my-app/1.jsonl
 defaults delete $ID agents.claudeUsage 2>/dev/null
-run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 4; shot claude-usage; ./drag click $C 69; sleep 1; shot claude-conversations; ./drag move $C 600; stop
+run -onboarded YES -module.app.ultinotch.agents.enabled YES; ai 4; shot claude-usage; ./drag click @agents.tokens; sleep 1; shot claude-conversations; ./drag move $C 600; stop
 defaults read $ID agents.claudeUsage >/dev/null 2>&1 && echo "PASS asked Claude Code" || bad="$bad claude-asked"
 defaults delete $ID agents.claudeUsage 2>/dev/null
 
@@ -294,7 +296,7 @@ sleep 11; report 120; sleep 1; shot limit-warning-once
 [ "$(warned)" = "$first" ] && echo "PASS warned once" || bad="$bad limit-warning-twice"
 hook UserPromptSubmit; hook PermissionRequest > answer.json & asked=$!; sleep 1; shot agent-alert
 ./drag move $C 6; sleep 1.5; shot agent-ask
-./drag click $((C+210)) 124; wait $asked; cat answer.json; echo
+./drag click @agents.allow; wait $asked; cat answer.json; echo
 grep -q '"allow"' answer.json && echo "PASS approve from the notch" || bad="$bad approve"
 echo "== Claude Code asks with choices"
 ask() { printf '{"session_id":"1","hook_event_name":"PermissionRequest","cwd":"/x/my-app","tool_name":"AskUserQuestion","tool_input":{"questions":[%s]}}' "$1" | curl -s -m 40 --unix-socket "$sock" -H 'Expect:' --data-binary @- http://ulti-notch/claude; }
@@ -302,11 +304,11 @@ colour='{"question":"Which colour?","header":"Colour","options":[{"label":"Red",
 rooms='{"question":"Which rooms?","header":"Rooms","options":[{"label":"Kitchen","description":"Downstairs"},{"label":"Hall","description":"By the door"}],"multiSelect":true}'
 ./drag move $C 600; sleep 1; ask "$colour" > answer.json & asked=$!; sleep 1; shot question-alert
 ./drag move $C 6; sleep 1.5; shot question
-./drag click $((C+107)) 100; wait $asked; cat answer.json; echo
+./drag click @agents.choice.1; wait $asked; cat answer.json; echo
 grep -q '"answers":{"Which colour?":"Blue"}' answer.json && echo "PASS answer a question" || bad="$bad question"
 ./drag move $C 600; sleep 1; ask "$rooms,$colour" > answer.json & asked=$!; sleep 1; ./drag move $C 6; sleep 1.5
-./drag click $((C-107)) 100; sleep 0.3; ./drag click $((C+107)) 100; sleep 0.3; shot questions-ticked
-./drag click $((C+210)) 47; sleep 1; ./drag click $((C-107)) 100; sleep 0.3; shot questions-last; ./drag click $((C+210)) 47
+./drag click @agents.choice.0; sleep 0.3; ./drag click @agents.choice.1; sleep 0.3; shot questions-ticked
+./drag click @agents.next; sleep 1; ./drag click @agents.choice.0; sleep 0.3; shot questions-last; ./drag click @agents.next
 wait $asked; cat answer.json; echo
 grep -q '"answers":{"Which colour?":"Red","Which rooms?":"Kitchen, Hall"}' answer.json && echo "PASS answer several questions" || bad="$bad questions"
 ./drag move $C 600; sleep 1; hook Stop; sleep 1; shot agent-done; stop
@@ -322,10 +324,10 @@ run -onboarded YES
 ./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log; read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 tray() { ./drag move $C 6; sleep 1.5; ./drag press 19 control-option; sleep 1; } # the second tab
 tray; shot tray-two
-./drag drag $((C+65)) 122 $C 300 $((X+200)) $((Y+150)) 2 & sleep 3; shot tray-drag-all; wait $!; sleep 1; cat window.log
+./drag drag @tray.dragAll $C 300 $((X+200)) $((Y+150)) 2 & sleep 3; shot tray-drag-all; wait $!; sleep 1; cat window.log
 grep -qx 'dropped 2' window.log && echo "PASS drag all" || bad="$bad drag-all"
 ./drag move $C 600; sleep 1; tray; shot tray-after-drag-all
-./drag drag $((C-197)) 60 $C 300 $((X+200)) $((Y+150)) 2; sleep 1; tail -1 window.log
+./drag drag @tray.item.photo.png $C 300 $((X+200)) $((Y+150)) 2; sleep 1; tail -1 window.log
 grep -qx 'dropped 1' window.log && echo "PASS drag one" || bad="$bad drag-one"
 kill $helper; ./drag move $C 600; stop; defaults delete $ID shelf.items
 echo "== lyrics service"

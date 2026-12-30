@@ -24,6 +24,9 @@ public struct FeatureOptions: View {
         case AgentsModule.descriptor.id: AgentOptions(module: module as? AgentsModule)
         case DownloadsModule.descriptor.id: DownloadOptions(module: module as? DownloadsModule)
         case HUDModule.descriptor.id: HUDOptions()
+        case PrompterModule.descriptor.id: PrompterOptions()
+        case TypewriterModule.descriptor.id: TypewriterOptions(module: module as? TypewriterModule)
+        case PartyModule.descriptor.id: PartyOptions(module: module as? PartyModule)
         default: EmptyView()
         }
     }
@@ -102,12 +105,14 @@ private struct SpotifyOptions: View {
 private struct CalendarOptions: View {
     let module: CalendarModule?
     @AppStorage(CalendarModule.lead.key) private var lead = CalendarModule.lead.standard
+    @AppStorage(CalendarModule.hidesNames.key) private var hidesNames = true
 
     var body: some View {
         Section {
             Picker(selection: $lead) {
                 ForEach([2, 5, 10, 15, 30], id: \.self) { Text("\($0) minutes before").tag($0) }
             } label: { Explained(title: "Start the countdown", detail: "Then the time left shows beside the notch.") }
+            Toggle(isOn: $hidesNames) { Explained(title: "Hide event names", detail: "Safe when you share your screen: the notch says Busy instead. Click the eye above your events to see the names until it closes.") }
             if let module, !module.hasAccess {
                 LabeledContent {
                     Button("Allow…") { module.requestAccess() }
@@ -120,12 +125,23 @@ private struct CalendarOptions: View {
 private struct ClipboardOptions: View {
     let module: ClipboardModule?
     @AppStorage(ClipboardService.limit.key) private var limit = ClipboardService.limit.standard
+    @AppStorage(ClipboardService.agreed.key) private var isOn = false
+    @AppStorage(ClipboardService.hours.key) private var hours = ClipboardService.hours.standard
+    @AppStorage(ClipboardService.skipsSecrets.key) private var skipsSecrets = true
 
     var body: some View {
         Section {
+            Toggle(isOn: $isOn) { Explained(title: "Keep what I copy", detail: "Text, links and pictures, in this Mac's memory only. Turning this off deletes what was kept.") }
+            Picker(selection: $hours) {
+                Text("1 hour").tag(1)
+                Text("8 hours").tag(8)
+                Text("24 hours").tag(24)
+                Text("Until UltiNotch quits").tag(0)
+            } label: { Explained(title: "Delete after", detail: "Pinned copies stay until you unpin them or quit.") }
+            Toggle(isOn: $skipsSecrets) { Explained(title: "Leave out what looks like a password", detail: "Also card numbers and keys. It goes by looks, so it can miss one or skip something harmless. What password managers copy is always left out.") }
             Picker(selection: $limit) {
                 ForEach([20, 50, 100, 200], id: \.self) { Text("\($0) copies").tag($0) }
-            } label: { Explained(title: "Remember", detail: "Pinned copies don't count. Everything is forgotten when you quit.") }
+            } label: { Explained(title: "Remember", detail: "Pinned copies don't count, up to \(ClipboardRules.mostPins). Pictures over 20 MB are left out.") }
             if ClipboardService.access != .allowed {
                 LabeledContent {
                     Button("Allow…") { ClipboardService.openAccessSettings() }
@@ -133,22 +149,22 @@ private struct ClipboardOptions: View {
             }
             if let module {
                 LabeledContent {
-                    Button("Clear") { Task { await module.perform(command: "clear") } }
-                } label: { Explained(title: "Clear history", detail: "Keeps the ones you pinned.") }
+                    Button("Delete All") { module.clear(keepsPinned: false) }.disabled(module.items.isEmpty)
+                } label: { Explained(title: "Delete history now", detail: module.items.isEmpty ? "Nothing is kept at the moment." : "\(module.items.count) kept. This deletes them for good, pinned ones too.") }
             }
         }
     }
 }
 
 private struct TimerOptions: View {
-    @AppStorage(TimerModule.soundKey) private var sound = true
+    @AppStorage(TimerModule.sound.key) private var sound = false
 
     var body: some View {
         Section("Buttons") {
             ForEach(TimerModule.presets) { MinutesRow(preset: $0) }
         }
         Section {
-            Toggle(isOn: $sound) { Explained(title: "Play a sound", detail: "When the time is up.") }
+            Toggle(isOn: $sound) { Explained(title: "Play a soft sound", detail: "When the time is up. Off, only the notch tells you.") }
         }
     }
 
@@ -162,7 +178,7 @@ private struct TimerOptions: View {
         }
 
         var body: some View {
-            Stepper(value: $minutes, in: 1...180) {
+            Stepper(value: $minutes, in: TimerModule.lengths) {
                 LabeledContent { Text("\(minutes) min").monospacedDigit() } label: { Label(preset.name, systemImage: preset.symbol) }
             }
         }
@@ -221,6 +237,7 @@ private struct AgentOptions: View {
     @AppStorage(AgentsModule.limitsKey) private var limits = true
     @AppStorage(AgentsModule.tokensKey) private var tokens = true
     @AppStorage(AgentsModule.announceKey) private var announces = true
+    @AppStorage(AgentsModule.overMusic.key) private var overMusic = false
     @AppStorage(AgentsModule.warnAt.key) private var warnAt = AgentsModule.warnAt.standard
     @AppStorage(AgentsModule.days.key) private var days = AgentsModule.days.standard
 
@@ -241,7 +258,8 @@ private struct AgentOptions: View {
                     Text("Last 30 days").tag(30)
                 } label: { Explained(title: "List conversations from", detail: "Costs are what the tokens would be at API prices. A subscription doesn't charge you this.") }
             }
-            Toggle(isOn: $announces) { Explained(title: "Say when one is done", detail: "Unless you're looking at its window. Questions always show.") }
+            Toggle(isOn: $announces) { Explained(title: "Say when one is done or has failed", detail: "Once, unless you're looking at its window. Questions always show.") }
+            Toggle(isOn: $overMusic) { Explained(title: "Show progress instead of music", detail: "Off keeps the song beside the notch while an agent works. One that's waiting for you always takes its place.") }
         } header: {
             Text("Show")
         } footer: {
@@ -260,14 +278,93 @@ private struct AgentConnections: View {
             ForEach(AgentTool.allCases.filter { module.tools[$0] != nil }, id: \.self) { tool in
                 let isOn = module.tools[tool] == true
                 LabeledContent {
+                    if module.needsUpdate.contains(tool) { Button("Update") { module.setConnected(true, tool) } }
                     Button(isOn ? "Disconnect" : "Connect") { module.setConnected(!isOn, tool) }
                 } label: {
-                    Explained(title: tool.name, detail: isOn ? "Connected through ~/\(tool.settingsPath)." : "Adds UltiNotch to ~/\(tool.settingsPath) and keeps a copy of the old file.")
+                    Explained(title: tool.name, detail: module.needsUpdate.contains(tool) ? "Connected. Update adds the hooks that show each step to ~/\(tool.settingsPath)." : isOn ? "Connected through ~/\(tool.settingsPath)." : "Adds UltiNotch to ~/\(tool.settingsPath) and keeps a copy of the old file.")
                 }
             }
         } footer: {
             if let notice = module.notice { Text(notice).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
         }
         .onAppear { module.refreshTools() }
+    }
+}
+
+private struct PrompterOptions: View {
+    @AppStorage(PrompterModule.speed.key) private var speed = PrompterModule.speed.standard
+    @AppStorage(PrompterModule.size.key) private var size = PrompterModule.size.standard
+    @AppStorage(PrompterModule.mirrored.key) private var isMirrored = false
+
+    var body: some View {
+        Section {
+            Stepper(value: $speed, in: Prompter.speeds, step: 10) {
+                LabeledContent { Text("\(speed) words a minute").monospacedDigit() } label: { Explained(title: "Speed", detail: "Calm talking is about 130.") }
+            }
+            Stepper(value: $size, in: PrompterModule.sizes, step: 2) {
+                LabeledContent { Text("\(size) pt").monospacedDigit() } label: { Explained(title: "Text size", detail: "Bigger is easier from further away.") }
+            }
+            Toggle(isOn: $isMirrored) { Explained(title: "Mirror", detail: "For a sheet of glass in front of a camera.") }
+        } footer: {
+            Text("While it runs, the notch stays open and other news waits. A question or a finished timer shows small, beside the camera.").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+private struct TypewriterOptions: View {
+    let module: TypewriterModule?
+    @AppStorage(TypewriterModule.messageKey) private var message = ""
+    @AppStorage(TypewriterModule.speed.key) private var speed = TypewriterModule.speed.standard
+    @AppStorage(TypewriterModule.onWake.key) private var onWake = false
+    @AppStorage(TypewriterModule.daily.key) private var daily = false
+    @AppStorage(TypewriterModule.time.key) private var time = TypewriterModule.time.standard
+
+    var body: some View {
+        Section {
+            TextField("Message", text: $message, prompt: Text("What should it say?"))
+                .onChange(of: message) { _, new in if new.count > TypewriterModule.longest { message = String(new.prefix(TypewriterModule.longest)) } }
+            LabeledContent {
+                Slider(value: Binding(get: { Double(speed) }, set: { speed = Int($0) }), in: 4...40).frame(width: 160)
+            } label: { Explained(title: "Speed", detail: "\(speed) letters a second.") }
+            LabeledContent {
+                Button("Show") { module?.show() }.disabled(module == nil || message.isEmpty)
+            } label: { Explained(title: "Show it now", detail: module?.problem ?? "Up to \(TypewriterModule.longest) letters. Also in the command palette.") }
+        }
+        Section {
+            Toggle(isOn: $onWake) { Explained(title: "When the Mac wakes", detail: "Once it's unlocked.") }
+            Toggle(isOn: $daily) { Explained(title: "Every day", detail: "Not if the Mac is asleep then.") }
+            if daily {
+                DatePicker("At", selection: Binding(
+                    get: { Calendar.current.startOfDay(for: Date()).addingTimeInterval(Double(time) * 60) },
+                    set: { time = Calendar.current.component(.hour, from: $0) * 60 + Calendar.current.component(.minute, from: $0) }
+                ), displayedComponents: .hourAndMinute)
+            }
+        } header: {
+            Text("By itself")
+        } footer: {
+            Text("Never over a question, a finished timer or anything else you need to see.").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+private struct PartyOptions: View {
+    let module: PartyModule?
+    @AppStorage(PartyModule.onTimer.key) private var onTimer = false
+    @AppStorage(PartyModule.onAgent.key) private var onAgent = false
+    @AppStorage(PartyModule.sound.key) private var sound = false
+
+    var body: some View {
+        Section {
+            LabeledContent {
+                Button("Celebrate") { module?.celebrate(.asked) }.disabled(module == nil)
+            } label: { Explained(title: "Now", detail: "Also in the command palette.") }
+            Toggle(isOn: $onTimer) { Explained(title: "When a timer is up", detail: "Behind the notch, so Done stays in view.") }
+            if !Edition.isAppStore {
+                Toggle(isOn: $onAgent) { Explained(title: "When a coding tool is done", detail: "Not while one is waiting for you, or if it failed.") }
+            }
+            Toggle(isOn: $sound) { Explained(title: "Play a sound", detail: "Off, it's silent.") }
+        } footer: {
+            Text("With Reduce Motion on in macOS, the notch glows instead.").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }

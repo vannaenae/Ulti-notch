@@ -17,13 +17,20 @@ public actor PlayerScript {
         public var isShuffling: Bool
         /// "spotify:track:…". Nil for Music, local files and ads.
         public var spotifyTrack: String?
+        /// The player's own volume, 0...100, not the Mac's.
+        public var volume: Int?
+    }
+
+    /// The ones that are open, the only ones worth switching to.
+    @MainActor public static var running: [Player] {
+        Player.allCases.filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0.rawValue).isEmpty }
     }
 
     /// Nil when the player isn't running or isn't allowed.
     public func state(of player: Player, askFirst: Bool = false) -> State? {
         guard isAllowed(player, askFirst: askFirst) else { return nil }
         let id = player == .spotify ? "(id of current track)" : "\"\""
-        guard let text = run(player, "return (\(player.shuffle) as text) & linefeed & \(id)") else { return nil }
+        guard let text = run(player, "return (\(player.shuffle) as text) & linefeed & \(id) & linefeed & (sound volume as text)") else { return nil }
         return Self.parse(text)
     }
 
@@ -32,6 +39,19 @@ public actor PlayerScript {
         guard isAllowed(player, askFirst: true) else { return nil }
         _ = run(player, "set \(player.shuffle) to not \(player.shuffle)")
         return state(of: player)
+    }
+
+    /// False when the player isn't running or isn't allowed.
+    public func setVolume(_ volume: Int, of player: Player) -> Bool {
+        guard isAllowed(player, askFirst: true) else { return false }
+        return ask(player, "set sound volume to \(min(100, max(0, volume)))") != nil
+    }
+
+    /// Pauses the others and plays this one. False when it isn't allowed.
+    public func play(_ player: Player) -> Bool {
+        guard isAllowed(player, askFirst: true) else { return false }
+        for other in Player.allCases where other != player && isAllowed(other, askFirst: false) { _ = ask(other, "pause") }
+        return ask(player, "play") != nil
     }
 
     public struct Details: Sendable {
@@ -56,7 +76,8 @@ public actor PlayerScript {
 
     static func parse(_ text: String) -> State {
         let parts = text.split(whereSeparator: \.isNewline).map(String.init)
-        return State(isShuffling: parts.first == "true", spotifyTrack: parts.dropFirst().first { $0.hasPrefix("spotify:track:") })
+        return State(isShuffling: parts.first == "true", spotifyTrack: parts.dropFirst().first { $0.hasPrefix("spotify:track:") },
+                     volume: parts.dropFirst().last.flatMap(Int.init))
     }
 
     /// The user said no to this player before, and macOS won't ask again. -1743 is errAEEventNotPermitted.

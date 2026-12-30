@@ -80,6 +80,29 @@ public struct ClaudeUsage: Codable, Equatable, Sendable {
         return ClaudeUsage(session: pick(session, new.session), week: pick(week, new.week), updatedAt: new.updatedAt)
     }
 
+    /// How close to the limit, for a glance.
+    public enum Level: Comparable, Sendable { case calm, near, reached }
+
+    /// Near starts where the user asked to be warned, or at 80 when they asked for no warnings.
+    public static func level(_ percent: Double, near: Int = 80) -> Level {
+        percent >= 100 ? .reached : percent.rounded() >= Double(near > 0 ? near : 80) ? .near : .calm
+    }
+
+    /// Older than this it's shown with its time. An open page asks every 2 minutes, so only a failed
+    /// or missing answer gets here.
+    public static let freshFor: TimeInterval = 300
+    public func isStale(at now: Date = Date()) -> Bool { now.timeIntervalSince(updatedAt) > Self.freshFor }
+
+    /// Time left until a limit starts over: "2h 14m", "14m", "3d 4h".
+    public static func countdown(to reset: Date, now: Date = Date()) -> String {
+        // Up, so it never says 0m with time left.
+        let minutes = max(0, Int((reset.timeIntervalSince(now) / 60).rounded(.up)))
+        let (days, hours) = (minutes / 1440, minutes % 1440 / 60)
+        if days > 0 { return hours > 0 ? "\(days)d \(hours)h" : "\(days)d" }
+        if hours > 0 { return minutes % 60 > 0 ? "\(hours)h \(minutes % 60)m" : "\(hours)h" }
+        return "\(minutes)m"
+    }
+
     /// Without the ones that have started over since.
     public func current(at now: Date = Date()) -> ClaudeUsage? {
         func live(_ window: Window?) -> Window? { window.flatMap { $0.resetsAt ?? .distantFuture > now ? $0 : nil } }

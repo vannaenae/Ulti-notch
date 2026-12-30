@@ -24,7 +24,7 @@ public enum LyricsFetcher {
         // The exact match needs the same album and length to the second, so it often misses.
         if let (data, status) = await load(exact), status == 200, let entry = try? JSONDecoder().decode(LyricsEntry.self, from: data) {
             let found = Lyrics.pick([entry], duration: nil)
-            if !found.lines.isEmpty { return found }
+            if !found.lines.isEmpty || found.isInstrumental { return found }
         }
         guard let (data, status) = await load(search), status == 200 else { return nil }
         return Lyrics.pick((try? JSONDecoder().decode([LyricsEntry].self, from: data)) ?? [], duration: track.duration)

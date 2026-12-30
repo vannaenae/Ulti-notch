@@ -4,6 +4,35 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+- AI Coding: the notch says what Claude Code is doing now in plain words, with the time it has taken. Open it for the last few steps. Waiting for you, done and failed each look different. If you connected before, press Update Connection once.
+- Claude usage: the time until each limit resets, a calm, near and full state, and when the figures were last good if they're old or a refresh failed.
+- Timer: 5, 10, 25 and 50 minutes or your own time, a ring that shrinks, Done and +5 min at the end, and ⌃⌥T to start the last one again.
+- Calendar: choose how long before a meeting the countdown starts.
+- File Tray: files that were moved or deleted show as missing. The tray says when it's full, at 50.
+- Converting shows each file's name, how far it is and how it ended. One that fails doesn't stop the others, and says why in plain words.
+- Clipboard History: choose how long copies are kept, how many, and delete them all from Settings. Drag text or a picture out of it.
+- Now Playing: volume for Spotify and Apple Music, a switch between the two, and the player's icon. The position bar is hidden for live streams.
+- Prompter: your script scrolls under the camera, with speed, text size and mirroring. Off until you switch it on.
+- Appearance: a background colour, corners and motion, with a preview, and one button that puts it all back.
+- Typewriter: types a message of yours under the notch when you ask, when the Mac wakes or once a day. Off until you switch it on.
+- Party Mode: two seconds of confetti when you ask, when a timer is up or when a coding session is done. Off until you switch it on, and silent.
+- Shortcuts: a combination that's already used says so and asks before it takes it.
+- Welcome guide: says why each permission is needed and what happens without it, and ends with three things to try.
+
+### Changed
+- Clipboard History keeps nothing until you've read what it keeps and said yes. This also goes for people who had it before.
+- Clearing the clipboard history can't be undone any more: what you clear is gone.
+- Meeting names are hidden beside the closed notch, for when you share your screen. Switch them on in Settings → Calendar.
+- The timer is silent unless you switch its sound on. A break is 10 minutes instead of 15.
+- The notch opens a little sooner and faster.
+- Open at login always shows what macOS says, also after you change it in System Settings.
+
+### Fixed
+- A window you grab right after snapping it stays with you.
+- Files dragged out of the tray together are always copied, never moved.
+- Songs without words say so, and songs without lyrics show their title instead of an error.
+
 ## [0.3.0-preview.13] - 2026-12-27
 
 ### Added

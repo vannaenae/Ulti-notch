@@ -51,6 +51,7 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Reduce Motion replaces springs with fades
 
 ## Performance (see PERF.md once written)
+- [ ] `scripts/measure.sh "idle" 300`, then with music, the prompter and a timer. Write the figures down with the Mac's model
 - [ ] Idle CPU < 1% over 5 min, core modules on
 - [ ] Memory < 150 MB
 - [ ] Animation Hitches template: no hitches over 50 expand/collapse cycles
@@ -83,6 +84,10 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] App Store edition: quit, reopen, then "Drag all": the files open where they land
 - [ ] Double-click opens the file
 - [ ] Right-click → Quick Look, AirDrop, Compress (creates "Name.zip" next to it and adds it), Show in Finder, Remove
+- [ ] Drag ONE file out to a Finder folder on the same disk: the original is still where it was
+- [ ] Rename or delete a file that's in the tray: it shows as missing, and the rest work
+- [ ] Convert six files with one broken one: five are done, one says why. Convert again: "name 2", nothing overwritten
+- [ ] Add more than 50 files: the tray says it's full
 - [ ] Remove, then Undo restores it; Clear, then Undo restores all
 - [ ] Quit and relaunch: tray items are still there (deleted files are dropped)
 - [ ] Tray icon + count shows beside the notch only when nothing else is playing
@@ -94,12 +99,19 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Search filters as you type (typing doesn't steal focus from the app you were in until you click the field)
 - [ ] Click an item: it's back on the clipboard and moves to the top
 - [ ] Pin keeps an item at the top and through Clear
-- [ ] Clear, then Undo restores
-- [ ] Toggle off: history is wiped from memory
+- [ ] First time: the page explains what's kept and for how long, and nothing copied before "Keep my copies" ever shows
+- [ ] Clear, then "Delete all": gone at once, with no Undo. Quit and reopen: nothing left
+- [ ] Settings: keep for 1 hour, 20 copies at most. The oldest go, pinned ones stay
+- [ ] Drag text into TextEdit and a picture into Mail. Copy a very big picture: it isn't kept
+- [ ] Toggle off: history is wiped from memory, and copies made while it's off don't show after switching it on
 
 ## Now Playing (system-wide)
 - [ ] Play a YouTube video in Safari and Chrome: title, artwork and controls appear
 - [ ] Drag the position bar; the player follows
+- [ ] Volume shows for Spotify and Apple Music only, and moves the app's own volume
+- [ ] Both open: switch between them. The icon shows which one is meant
+- [ ] A live stream: "Live", no position bar. A song without artwork: a clean stand-in
+- [ ] Lyrics: seek, pause, next song. The bright line is always the one being sung. An instrumental says so
 - [ ] Pause: the island closes after about 8 seconds
 - [ ] Quit UltiNotch: no `perl` helper left in Activity Monitor
 - [ ] After more than a minute, end the `perl` helper in Activity Monitor: a new one starts, and a YouTube video still shows
@@ -120,7 +132,12 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Decline a meeting: it leaves the notch, and there's no countdown
 - [ ] ⌥Space, "Join next meeting": opens the link. With no meeting link in the next 12 hours it says so; without calendar access it asks
 - [ ] Change the Focus length in Settings: ⌥Space, "focus" shows and starts that length
-- [ ] Timer pauses, resumes, cancels, and chimes at the end
+- [ ] Timer pauses, resumes and cancels. Silent at the end, unless its sound is on in Settings
+- [ ] Start 5 minutes, close the lid for 2, open it: the time left is right. Close it past the end: it's up on opening
+- [ ] The last 10 seconds pulse softly; with Reduce Motion they don't. Done closes it, +5 min goes on
+- [ ] ⌃⌥T starts the last length again
+- [ ] Two meetings back to back: each gets its countdown. An all-day event gets none
+- [ ] Meeting names don't show beside the closed notch until switched on in Settings
 - [ ] When the time is up the notch shakes with "Time's up" for 10 seconds, or until you open it. It also comes out over a full-screen app, and hides again. With Reduce motion on it doesn't shake
 - [ ] Settings → Controls → Add a shortcut: the menu lists your shortcuts. Choose one and it's a button in the notch; Remove takes it away
 - [ ] Mirror: the camera light is on only while the page is open
@@ -138,6 +155,25 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Switch Controls off in Settings, or quit, while it's on: gone from `pmset -g assertions`
 - [ ] App Store edition: the same
 
+## Prompter, looks, Typewriter, Party Mode
+- [ ] Prompter: paste 5,000 words and start. It scrolls smoothly, and the notch stays open with the pointer elsewhere
+- [ ] Speed and size change without a jump. Mirror flips it. Edit goes back to the text. Escape closes it
+- [ ] While it runs: finish a download (shows afterwards) and let Claude Code ask something (small and orange beside the camera)
+- [ ] With two displays, only the notch with the prompter stays open
+- [ ] Settings → Appearance: every change shows in the preview and in the notch. Reset puts all of it back
+- [ ] Typewriter: Show types the message. During a question from Claude Code it says it has to wait
+- [ ] Typewriter on wake: types after unlocking, not behind the lock screen
+- [ ] Party Mode: Celebrate throws confetti for about two seconds and nothing under it is blocked. No sound
+- [ ] All of it with Reduce Motion on: no scrolling, typing or confetti
+
+## Settings, shortcuts, welcome
+- [ ] Give a feature ⌃⌥V: it says Clipboard history has it. Cancel changes nothing. Use It Anyway moves it
+- [ ] Give one ⌃⌥3 and ⌘C: both warn
+- [ ] Switch Open at login off in System Settings, come back: the switch is off
+- [ ] Quit from Settings, the notch's right-click menu, the palette and the menu bar. Nothing of ours is left in Activity Monitor
+- [ ] Welcome guide, saying no to everything: it goes on, and the app works. It doesn't come back by itself
+- [ ] Its last page only names things that are on and allowed
+
 ## Shell v2
 - [ ] Closed island is invisible against the notch
 - [ ] Full-screen video hides it; leaving full screen brings it back
@@ -145,6 +181,7 @@ Run before every release, and after any change to the shell. Record the Mac mode
 
 ## Window Snap, drop actions, lyrics, lock screen
 - [ ] Drag a window to the notch: layouts appear, the preview matches, the window lands there
+- [ ] Snap a window, then grab and resize it at once: it stays as you make it
 - [ ] Moving away without letting go on a layout leaves the window alone
 - [ ] Hold a file over the notch: Tray, AirDrop, Convert and Compress each work
 - [ ] Convert a HEIC photo to JPG: right way up, original untouched
@@ -169,6 +206,10 @@ Run before every release, and after any change to the shell. Record the Mac mode
 - [ ] Close the browser tab half-way, press Start again: works
 
 ## AI Coding
+- [ ] Connected before this version: "Update Connection" shows. Press it, then start a new Claude Code session
+- [ ] Give Claude a task: the notch shows the step and the time. Open it: the last few steps are what the terminal shows
+- [ ] Tell running, waiting, done and failed apart from two metres away
+- [ ] Wi-Fi off for 15 minutes: the usage figures say when they were last good
 - [ ] In a real Claude Code session, ask it to use its question tool: the choices show in the notch, click one, and Claude goes on with that answer
 - [ ] The same with several questions, one allowing several answers: tick, Next, Previous, Send. Claude names exactly what you picked
 - [ ] Answer in the terminal instead: the card goes away. "Answer in its window" leaves the question there

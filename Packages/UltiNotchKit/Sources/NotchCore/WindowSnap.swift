@@ -59,6 +59,32 @@ public func snappedFrame(zone: CGRect, usable: CGRect) -> CGRect {
            width: zone.width * usable.width, height: zone.height * usable.height).integral
 }
 
+/// How often a snapped window is looked at again. Slow apps ignore the first request, and macOS's
+/// own tiling can move a window just after we did, so once isn't enough. But it always ends, and a
+/// window that has settled somewhere else has its reasons.
+public struct SnapTries: Sendable {
+    /// Seconds before each look, after the first.
+    public static let waits = [0.1, 0.2, 0.3, 0.5]
+    private var looks = 0
+    /// Where the window ended up last time.
+    private var settled: CGRect?
+    public init() {}
+
+    /// `wanted` and `now` in the same coordinates.
+    public mutating func shouldMove(now: CGRect, wanted: CGRect) -> Bool {
+        looks += 1
+        guard looks <= Self.waits.count + 1, !Self.isClose(now, wanted) else { return false }
+        return looks <= 3 || settled.map { !Self.isClose(now, $0) } ?? true
+    }
+
+    public mutating func moved(to frame: CGRect?) { settled = frame }
+
+    public static func isClose(_ a: CGRect, _ b: CGRect) -> Bool { distance(a, b) <= 3 }
+    public static func distance(_ a: CGRect, _ b: CGRect) -> CGFloat {
+        [a.minX - b.minX, a.minY - b.minY, a.width - b.width, a.height - b.height].map(abs).max() ?? 0
+    }
+}
+
 /// Some windows have a smallest size bigger than the zone. Keep those on the screen instead of
 /// letting them hang off its edge. Same coordinates as `snappedFrame`.
 public func fittedOrigin(size: CGSize, zone: CGRect, usable: CGRect) -> CGPoint {

@@ -10,7 +10,7 @@ public final class ClipboardModule: NotchModule {
     public static let descriptor = ModuleDescriptor(
         id: "app.ultinotch.clipboard",
         name: "Clipboard History",
-        summary: "Keeps your recent copies in memory. Passwords are never saved.",
+        summary: "Keeps your recent copies in memory, once you say yes. What password managers copy is left out.",
         symbolName: "doc.on.clipboard",
         commands: [
             CommandDescriptor(id: "json", title: "Tidy JSON on the clipboard", keywords: ["format", "pretty", "copy"], symbolName: "curlybraces"),
@@ -26,8 +26,9 @@ public final class ClipboardModule: NotchModule {
     }
 
     public private(set) var items: [ClipboardService.Item] = []
-    public private(set) var canUndo = false
     public var query = ""
+    /// Clear was pressed. There's no undo, so it asks once.
+    var isClearing = false
     /// Put the keyboard in the search field the next time the page appears.
     @ObservationIgnored public var startsInSearch = false
     @ObservationIgnored private var context: ModuleContext?
@@ -59,13 +60,19 @@ public final class ClipboardModule: NotchModule {
     }
 
     public func copy(_ item: ClipboardService.Item) { service?.copy(item) }
-    public func togglePin(_ item: ClipboardService.Item) { service?.togglePin(item) }
-    public func clear() { service?.clear() }
-    public func undo() { service?.undo() }
+    public func togglePin(_ item: ClipboardService.Item) {
+        if service?.togglePin(item) == false { report(false, "", "Too many pins. Unpin something first") }
+    }
+    public func clear(keepsPinned: Bool = true) {
+        service?.clear(keepsPinned: keepsPinned)
+        isClearing = false
+    }
 
     public func perform(command id: String) async {
         switch id {
-        case "clear": clear()
+        case "clear":
+            clear()
+            report(true, items.isEmpty ? "Clipboard history deleted" : "Clipboard history deleted, except your pins", "")
         case "json": report(service?.rewrite(tidyJSON) ?? false, "JSON tidied, ready to paste", "The clipboard isn't valid JSON")
         case "plain": report(service?.rewrite { $0 } ?? false, "Plain text, ready to paste", "No text on the clipboard")
         default: break
@@ -81,7 +88,6 @@ public final class ClipboardModule: NotchModule {
 
     private func update(_ new: [ClipboardService.Item]) {
         items = new
-        canUndo = service?.canUndo ?? false
     }
 
     public func expandedView() -> AnyView? { AnyView(ClipboardView(module: self)) }
@@ -90,10 +96,26 @@ public final class ClipboardModule: NotchModule {
 struct ClipboardView: View {
     @Bindable var module: ClipboardModule
     @FocusState private var isSearching: Bool
+    @AppStorage(ClipboardService.agreed.key) private var hasAgreed = false
 
     var body: some View {
+        if hasAgreed { history } else { ClipboardExplanation { hasAgreed = true } }
+    }
+
+    private var confirmation: some View {
+        HStack(spacing: 8) {
+            Text("Delete for good?").font(.system(size: 12))
+            Spacer()
+            if module.items.contains(where: \.isPinned) { Button("Keep pinned") { module.clear() }.buttonStyle(PillStyle()) }
+            Button("Delete all") { module.clear(keepsPinned: false) }.buttonStyle(PillStyle(tint: .red.opacity(0.7)))
+            Button("Cancel") { module.isClearing = false }.buttonStyle(PillStyle())
+        }
+        .frame(height: 24)
+    }
+
+    private var history: some View {
         VStack(spacing: 6) {
-            HStack(spacing: 8) {
+            if module.isClearing { confirmation } else { HStack(spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
                     TextField("Search", text: $module.query).textFieldStyle(.plain).font(.system(size: 12))
@@ -103,9 +125,8 @@ struct ClipboardView: View {
                 .padding(.horizontal, 10)
                 .frame(height: 23)
                 .background(Capsule().fill(.white.opacity(0.09)))
-                if module.canUndo { Button("Undo") { module.undo() }.buttonStyle(PillStyle()) }
-                Button("Clear") { module.clear() }.buttonStyle(PillStyle())
-            }
+                if !module.items.isEmpty { Button("Clear") { module.isClearing = true }.buttonStyle(PillStyle()) }
+            } }
             if ClipboardService.access == .blocked {
                 VStack(spacing: 8) {
                     Text("macOS is blocking UltiNotch from seeing what you copy").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
@@ -119,7 +140,9 @@ struct ClipboardView: View {
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 8) {
-                        ForEach(module.filtered) { ClipboardCard(item: $0, module: module) }
+                        ForEach(Array(module.filtered.enumerated()), id: \.element.id) { place, item in
+                            ClipboardCard(item: item, module: module).accessibilityIdentifier("clipboard.card.\(place)")
+                        }
                     }
                 }
             }
@@ -128,6 +151,32 @@ struct ClipboardView: View {
             isSearching = module.startsInSearch
             module.startsInSearch = false
         }
+        .onDisappear { module.isClearing = false }
+    }
+}
+
+/// Shown instead of the history until the user says yes. Nothing is kept before that.
+private struct ClipboardExplanation: View {
+    let onAgree: () -> Void
+
+    var body: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Keep what you copy?").font(.system(size: 13, weight: .semibold))
+                Text("""
+                Your recent text, links and pictures would show here, to use again. They stay in this Mac's memory: never on disk, never sent anywhere. \
+                They go after \(ClipboardService.hours.value == 0 ? "you quit" : "\(ClipboardService.hours.value) hours"), when you clear them, or when UltiNotch quits. What password managers copy is left out. \
+                Turn it off any time in Settings, under Clipboard History.
+                """)
+                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).fixedSize(horizontal: false, vertical: true)
+            }
+            VStack(spacing: 6) {
+                Button("Keep my copies", action: onAgree).buttonStyle(PillStyle(tint: .islandAccent))
+                Text("Until then\nnothing is kept").font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)).multilineTextAlignment(.center)
+            }
+            .fixedSize()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -138,7 +187,7 @@ struct ClipboardCard: View {
     @State private var isHovering = false
     @State private var wasCopied = false
     /// Kept, or the picture would be decoded again each time the pointer crosses the card.
-    @State private var image: NSImage?
+    @State private var image: Image?
 
     var body: some View {
         preview
@@ -169,7 +218,8 @@ struct ClipboardCard: View {
                     withAnimation { wasCopied = false }
                 }
             }
-            .help("Click to copy")
+            .onDrag { ClipboardService.dragged(item) }
+            .help("Click to copy, or drag it out")
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(item.text.map { String($0.prefix(100)) } ?? "Picture")
             .accessibilityAddTraits(.isButton)
@@ -183,9 +233,9 @@ struct ClipboardCard: View {
         case .image:
             Color.clear
                 .overlay(alignment: .top) {
-                    if let image { Image(nsImage: image).resizable().scaledToFill().frame(width: 104) }
+                    if let image { image.resizable().scaledToFill().frame(width: 104) }
                 }
-                .onAppear { if image == nil { image = item.imageData.flatMap { NSImage(data: $0) } } }
+                .task { if image == nil, let data = item.imageData { image = await ClipboardService.thumbnail(data) } }
         case .color:
             VStack(alignment: .leading, spacing: 0) {
                 Color(hex: item.text ?? "") ?? .clear

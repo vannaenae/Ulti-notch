@@ -18,7 +18,7 @@ xcodegen generate
 open UltiNotch.xcodeproj
 ```
 
-**What works:** system-wide Now Playing with artwork and scrubbing, volume and brightness HUD, calendar with meeting countdown, Apple Reminders in plain words, a quick note (⌃⌥N), synced lyrics, file tray with convert and compress, a page of Mac controls (keep awake, dark mode, mute, lock, capture, colour picker, your own shortcuts), clipboard history, download progress, Granola meeting notes, headphones with their battery, mute in meetings, command palette (⌥Space), timer, camera mirror, battery, window snapping (drag to the notch, or ⌃⌥← ⌃⌥→ ⌃⌥↩, full-screen windows included), Claude Code and Codex status with approvals, and how much of your Claude and Codex plans is used.
+**What works:** system-wide Now Playing with artwork and scrubbing, volume and brightness HUD, calendar with meeting countdown, a prompter, Apple Reminders in plain words, a quick note (⌃⌥N), synced lyrics, file tray with convert and compress, a page of Mac controls (keep awake, dark mode, mute, lock, capture, colour picker, your own shortcuts), clipboard history, download progress, Granola meeting notes, headphones with their battery, mute in meetings, command palette (⌥Space), timer, camera mirror, battery, window snapping (drag to the notch, or ⌃⌥← ⌃⌥→ ⌃⌥↩; a window in full screen stays as it is), Claude Code and Codex steps, status and approvals, and how much of your Claude and Codex plans is used.
 
 | Doc | What it covers |
 |---|---|
@@ -39,6 +39,8 @@ Requires macOS 14.6+ and Xcode 16 or later.
 cd Packages/UltiNotchKit
 swift test
 ```
+
+What the running app costs: `scripts/measure.sh "idle" 60`. It only reads macOS's own figures.
 
 ## Requirements
 

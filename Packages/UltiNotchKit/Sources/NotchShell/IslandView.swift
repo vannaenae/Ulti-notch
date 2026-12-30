@@ -70,9 +70,7 @@ struct IslandView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     private var motion: Animation {
-        if reduceMotion { return .easeOut(duration: 0.15) }
-        // Opening has a little life; closing is quick and settles without wobble.
-        return model.state.isOpen ? .spring(duration: 0.42, bounce: 0.22) : .spring(duration: 0.34, bounce: 0.06)
+        preferences.motion.animation(opening: model.state.isOpen, reduced: reduceMotion)
     }
 
     var body: some View {
@@ -80,6 +78,10 @@ struct IslandView: View {
         let frame = model.islandFrame(for: content)
         ZStack(alignment: .topLeading) {
             if model.state != .hidden {
+                // Behind the island, so it never covers what that says. In full screen there's a film to watch.
+                if let start = content.celebration, !model.isSlim {
+                    ConfettiView(start: start, origin: CGPoint(x: frame.midX - window.minX, y: window.maxY - frame.minY), width: frame.width)
+                }
                 island(frame.size)
                     .offset(x: frame.minX - window.minX - flare, y: window.maxY - frame.maxY)
                     .transition(.opacity)
@@ -101,7 +103,7 @@ struct IslandView: View {
     }
 
     private func island(_ size: CGSize) -> some View {
-        let shape = IslandShape(flare: flare, radius: model.state.isOpen ? 22 * model.scale : min(12, size.height / 2.4))
+        let shape = IslandShape(flare: flare, radius: model.state.isOpen ? preferences.corners.radius * model.scale : min(12, size.height / 2.4))
         return ZStack(alignment: .top) {
             background(shape)
             stateContent(size).frame(width: size.width, height: size.height, alignment: .top).clipped()
@@ -129,15 +131,10 @@ struct IslandView: View {
 
     private var isGlass: Bool { preferences.style == .glass && !reduceTransparency }
 
-    /// Glass keeps the top solid black so the camera housing never shows, then melts away.
     @ViewBuilder
     private func background(_ shape: IslandShape) -> some View {
-        if isGlass && model.state.isOpen {
-            BehindWindowBlur()
-            LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.18),
-                                   .init(color: .black.opacity(0.62), location: 0.6), .init(color: .black.opacity(0.42), location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-            shape.stroke(LinearGradient(colors: [.clear, .white.opacity(0.28)], startPoint: .center, endPoint: .bottom), lineWidth: 1)
+        if model.state.isOpen {
+            IslandBackdrop(shape: shape, isGlass: isGlass, colour: preferences.background)
         } else {
             Color.black
         }
@@ -194,7 +191,7 @@ struct IslandView: View {
             .padding(.horizontal, model.notch.kind == .hardware ? 0 : 6)
             .frame(height: model.closedHeight)
             if model.isAttention, !model.isSlim, let headline = activity.content.headline {
-                Text(headline)
+                Group { if let typing = activity.content.typing { TypedText(text: headline, typing: typing) } else { Text(headline) } }
                     .font(.system(size: 11.5, weight: .medium)).lineLimit(1)
                     // The end can matter, like when a limit resets. A question's end is only the rest of a long command.
                     .minimumScaleFactor(activity.priority == .critical ? 1 : 0.75)
@@ -237,7 +234,11 @@ struct IslandView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Color.clear.frame(width: model.notch.rect.width / model.scale)
             HStack(spacing: 2) {
-                if let status = content.status { status }
+                if content.isFocused, let news = content.resolution.primary, news.priority == .critical {
+                    Label(news.content.headline ?? news.content.accessibilityLabel, systemImage: "hand.raised.fill")
+                        .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.orange).lineLimit(1).truncationMode(.tail)
+                        .accessibilityLabel(news.content.accessibilityLabel)
+                } else if let status = content.status { status }
                 IslandButton("gearshape.fill", label: "Settings", size: 14) { content.openSettings?() }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)

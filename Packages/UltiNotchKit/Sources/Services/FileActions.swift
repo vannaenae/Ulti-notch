@@ -1,6 +1,7 @@
 import AppKit
 import NotchCore
 import Quartz
+import QuickLookThumbnailing
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -10,6 +11,14 @@ public enum FileActions {
     /// Found and drawn away from the main thread: the first look at a new kind of file can take
     /// seconds, and used to freeze the notch right after a drop.
     public nonisolated static func icon(for url: URL) async -> Image? { draw(NSWorkspace.shared.icon(forFile: url.path)) }
+
+    /// What's in it, for pictures and documents, or else its icon. Quick Look reads it on this Mac
+    /// and keeps the small pictures itself, so a tray of huge photos stays light.
+    public nonisolated static func thumbnail(for url: URL) async -> Image? {
+        let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 40, height: 32), scale: 2, representationTypes: .thumbnail)
+        if let small = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { return Image(decorative: small.cgImage, scale: 2) }
+        return await icon(for: url)
+    }
 
     /// For a name alone: looking at the file itself could bring up a permission prompt.
     public nonisolated static func icon(named name: String) async -> Image? {

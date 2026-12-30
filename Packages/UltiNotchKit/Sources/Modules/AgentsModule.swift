@@ -24,6 +24,12 @@ public final class AgentsModule: NotchModule {
     /// Tools on this Mac, and whether they report here.
     var tools: [AgentTool: Bool] = [:]
     var notice: String?
+    /// Connected before the notch showed each step, so it hears less than it could.
+    var needsUpdate: [AgentTool] = []
+    /// When Claude Code was last asked and didn't answer. Nil once it has.
+    var failedAt: Date?
+    /// One has finished what it was asked.
+    @ObservationIgnored public var onDone: (@MainActor () -> Void)?
     /// Kept between launches: Claude Code only reports while it's in use.
     var usage: ClaudeUsage?
     /// From Codex's own history, so as old as its last answer on this Mac.
@@ -54,12 +60,16 @@ public final class AgentsModule: NotchModule {
     static let limitsKey = "agents.limits"
     static let tokensKey = "agents.tokens"
     static let announceKey = "agents.announce"
+    /// Whether progress takes music's place beside the camera.
+    static let overMusic = NumberSetting("agents.overMusic", 0)
     private static let warningsKey = "agents.limitWarnings"
     /// How much of a plan is used before saying so, in percent. 0 is never.
     static let warnAt = NumberSetting("agents.warnAt", 80)
     /// How far back the list of conversations goes.
     static let days = NumberSetting("agents.days", 7)
     private static func isOn(_ key: String) -> Bool { NumberSetting(key, 1).value != 0 }
+    @ObservationIgnored private var settings: SettingsObserver?
+    @ObservationIgnored private var usedOverMusic = 0
 
     public init() {}
 
@@ -71,10 +81,17 @@ public final class AgentsModule: NotchModule {
         warnings = UserDefaults.standard.data(forKey: Self.warningsKey).flatMap { try? JSONDecoder().decode(LimitWarnings.self, from: $0) } ?? LimitWarnings()
         subscriptions = (service.messages.subscribe { [weak self] in self?.hear($0) },
                          service.appChanges.subscribe { [weak self] in self?.switched(to: $0) })
+        usedOverMusic = Self.overMusic.value
+        settings = SettingsObserver { [weak self] in
+            guard let self, usedOverMusic != Self.overMusic.value else { return }
+            usedOverMusic = Self.overMusic.value
+            publish()
+        }
         refreshTools()
     }
 
     public func deactivate() async {
+        settings = nil
         if let subscriptions {
             service?.messages.unsubscribe(subscriptions.0)
             service?.appChanges.unsubscribe(subscriptions.1)
@@ -137,6 +154,7 @@ public final class AgentsModule: NotchModule {
         viewers += 1
         defer { viewers -= 1 }
         while !Task.isCancelled {
+            // The files on this Mac each minute. Claude Code itself less often: see `refreshUsage`.
             await refreshUsage()
             try? await Task.sleep(for: .seconds(60))
         }
@@ -144,9 +162,12 @@ public final class AgentsModule: NotchModule {
 
     func refreshUsage() async {
         await refreshHistory()
-        // Opening and closing the notch shouldn't start it each time.
-        if Self.isOn(Self.limitsKey) { askClaude(ifNotAskedFor: 55) }
+        // Opening and closing the notch shouldn't start it each time. Two minutes is under 1% of the
+        // shortest limit. After no answer it waits longer, so a problem there isn't made worse from here.
+        if Self.isOn(Self.limitsKey) { askClaude(ifNotAskedFor: failedAt == nil ? Self.askEvery : Self.askAgainAfterFailure) }
     }
+
+    static let askEvery: TimeInterval = 115, askAgainAfterFailure: TimeInterval = 290
 
     /// Never twice at once.
     private func askClaude(ifNotAskedFor seconds: TimeInterval) {
@@ -158,6 +179,7 @@ public final class AgentsModule: NotchModule {
             guard let self else { return }
             asking = nil
             plan = answer
+            failedAt = answer == .noAnswer || answer == .noProgram ? Date() : nil
             switch answer {
             // Straight from the source, so it replaces what was there, even with a lower number.
             case .limits(let new): save(new)
@@ -264,16 +286,30 @@ public final class AgentsModule: NotchModule {
 
     /// Only when the user is looking at something else.
     private func announce(_ event: AgentEvent, _ session: AgentSession) {
-        let isDone = event.name == "Stop"
-        guard isDone ? Self.isOn(Self.announceKey) : event.name == "PermissionRequest" && session.status == .asking else { return }
-        let text = "\(Self.short(title(session))) \(isDone ? "is done" : "has a question")"
-        let icon = isDone ? Glyph.symbol("checkmark", tint: .positive) : .symbol("questionmark", tint: .warning)
+        let isEnd = event.name == "Stop" || event.name == "StopFailure"
+        guard isEnd ? Self.isOn(Self.announceKey) : event.name == "PermissionRequest" && session.status == .asking else { return }
+        let hasFailed = event.name == "StopFailure"
+        let text = "\(Self.short(title(session))) \(hasFailed ? session.words.prefix(1).lowercased() + session.words.dropFirst() : isEnd ? "is done" : "has a question")"
+        let icon = hasFailed ? Glyph.symbol("xmark", tint: .critical) : isEnd ? .symbol("checkmark", tint: .positive) : .symbol("questionmark", tint: .warning)
+        if isEnd, !hasFailed { onDone?() }
+        newsIsQuestion = !isEnd
         newsEnds = Date().addingTimeInterval(5)
         context?.publish(key: "news", content: ActivityContent(leading: .symbol("terminal.fill"), trailing: icon, accessibilityLabel: text, headline: text),
-                         priority: isDone ? .high : .critical, lifetime: .transient(seconds: 5), requestsPeek: true)
+                         priority: isEnd ? .high : .critical, lifetime: .transient(seconds: 5), requestsPeek: true)
     }
 
+    @ObservationIgnored private var newsIsQuestion = false
+    public var isConnected: Bool { tools.values.contains(true) }
+
+    /// A tool has a question or needs a yes.
+    public var isWaitedFor: Bool { board.sessions.contains(where: \.isWaiting) }
+
     private func publish() {
+        // Answered: "has a question" isn't true any more, also if it was still waiting its turn.
+        if newsIsQuestion, !isWaitedFor {
+            newsIsQuestion = false
+            context?.withdraw(key: "news")
+        }
         if let (session, request) = unseen {
             context?.publish(key: "ask", content: Self.asking(title(session), request), priority: .critical, requestsPeek: true)
         } else {
@@ -281,15 +317,26 @@ public final class AgentsModule: NotchModule {
             // One may have waited for the answer.
             warnAboutLimits()
         }
-        let working = board.sessions.count { $0.status == .working }
-        if working > 0 {
-            // Low, so music keeps its place. Ends by itself if a tool was killed mid-task.
-            context?.publish(key: "work", content: ActivityContent(
-                leading: .symbol("terminal.fill"), trailing: working > 1 ? .text("\(working)") : .symbol("ellipsis", tint: .secondary),
-                accessibilityLabel: "\(working) coding \(working == 1 ? "session" : "sessions") working"), priority: .low, lifetime: .transient(seconds: 1800))
+        if let session = board.foremost {
+            // Low, so music keeps its place, unless it waits for the user or they'd rather see this. Ends by itself if a tool was killed mid-task.
+            let others = board.sessions.count { $0.isWaiting || $0.status == .working } - 1
+            context?.publish(key: "work", content: Self.progress(session, others: others),
+                             priority: session.isWaiting || Self.overMusic.value != 0 ? .normal : .low, lifetime: .transient(seconds: 1800))
         } else {
             context?.withdraw(key: "work")
         }
+    }
+
+    /// Who, what it's doing and for how long. One that waits for the user is orange with a hand, so it's never taken for one at work.
+    static func progress(_ session: AgentSession, others: Int) -> ActivityContent {
+        let name = session.tool.shortName + (others > 0 ? " +\(others)" : "")
+        let more = others > 0 ? ". \(others) more" : ""
+        if session.isWaiting {
+            return ActivityContent(leading: .caption(name, session.words, tint: .warning), trailing: .symbol("hand.raised.fill", tint: .warning),
+                                   accessibilityLabel: "\(session.tool.name) is waiting for you\(more)")
+        }
+        return ActivityContent(leading: .caption(name, session.words), trailing: session.startedAt.map { .elapsed(since: $0) } ?? .symbol("ellipsis", tint: .secondary),
+                               accessibilityLabel: "\(session.tool.name): \(session.words)\(more)")
     }
 
     /// There's one line under the notch, and what happened matters more than the rest of a long name.
@@ -305,7 +352,7 @@ public final class AgentsModule: NotchModule {
 
     func answer(_ request: AgentRequest, in session: AgentSession, _ answer: AgentAnswer) {
         service?.answer(request.id, answer)
-        board.close(request.id)
+        if case .deny = answer { board.refuse(request.id) } else { board.close(request.id) }
         publish()
         if case .askInTerminal = answer { open(session) }
     }
@@ -318,6 +365,7 @@ public final class AgentsModule: NotchModule {
         guard let service else { return }
         board.removeOld()
         tools = AgentTool.allCases.filter(service.isInstalled).reduce(into: [:]) { $0[$1] = service.isConnected($1) }
+        needsUpdate = AgentTool.allCases.filter { tools[$0] == true && !service.reportsSteps($0) }
         if let off = AgentTool.allCases.first(where: { tools[$0] == true && service.isSwitchedOff($0) }) {
             notice = "Hooks are off in ~/\(off.settingsPath) (disableAllHooks)"
         } else if notice?.hasPrefix("Hooks are off") == true {
@@ -326,8 +374,14 @@ public final class AgentsModule: NotchModule {
     }
 
     func setConnected(_ on: Bool, _ tool: AgentTool) {
+        guard let service else { return }
+        guard on, tool == .claude else { return connect(on, tool, tellsFailures: false) }
+        Task { connect(on, tool, tellsFailures: await service.claude.tellsFailures()) }
+    }
+
+    private func connect(_ on: Bool, _ tool: AgentTool, tellsFailures: Bool) {
         do {
-            try service?.setConnected(on, tool)
+            try service?.setConnected(on, tool, tellsFailures: tellsFailures)
             notice = !on ? nil : tool == .codex ? "In Codex, type /hooks and trust the new hooks." : "Connected. Sessions show up after your next message in Claude Code."
         } catch {
             notice = "Couldn't read ~/\(tool.settingsPath), so nothing was changed."
@@ -359,12 +413,18 @@ struct AgentsView: View {
                     if showsLimits, module.tools[.claude] != false { ClaudeRow(module: module, isNamed: codex != nil) }
                     if let codex { UsageRow(usage: codex, tool: .codex, isNamed: true) }
                     if showsTokens, let tokens = module.tokens { TokensRow(tokens: tokens) { showsConversations = true } }
+                    if let tool = module.needsUpdate.first { UpdateRow(module: module, tool: tool) }
                     if module.board.sessions.isEmpty {
                         // Under both plans and the tokens there's only room for the words. Settings has the buttons too.
                         connect(hasButtons: codex == nil || module.tools[.claude] == false || !showsTokens || module.tokens == nil)
                     } else {
                         ScrollView(showsIndicators: false) {
-                            VStack(spacing: 2) { ForEach(module.board.sessions) { row($0) } }
+                            VStack(spacing: 2) {
+                                ForEach(module.board.sessions) { session in
+                                    row(session)
+                                    if session.id == module.board.sessions.first?.id { StepsList(session: session) }
+                                }
+                            }
                         }
                     }
                 }
@@ -399,8 +459,9 @@ struct AgentsView: View {
             HStack(spacing: 8) {
                 icon(session.status).frame(width: 16)
                 Text(module.title(session)).font(.system(size: 12, weight: .semibold))
-                Text(Self.text(session)).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).truncationMode(.middle)
+                Text(session.words).font(.system(size: 11)).foregroundStyle(session.isWaiting ? .orange : .white.opacity(0.6)).truncationMode(.middle)
                 Spacer(minLength: 4)
+                Elapsed(session: session)
                 Text(session.tool.name).font(.system(size: 10)).foregroundStyle(.white.opacity(0.45)).fixedSize()
             }
             .lineLimit(1)
@@ -414,23 +475,76 @@ struct AgentsView: View {
         .contextMenu { Button("Disconnect \(session.tool.name)") { module.setConnected(false, session.tool) } }
     }
 
-    static func text(_ session: AgentSession) -> String {
-        switch session.status {
-        case .working: session.detail.isEmpty ? "Working" : String(session.detail.prefix { !$0.isNewline })
-        case .needsApproval, .asking: "Has a question for you"
-        case .done: "Done"
-        case .idle: "Waiting for your next message"
-        }
-    }
-
     @ViewBuilder
     private func icon(_ status: AgentSession.Status) -> some View {
         switch status {
         case .working: ProgressView().controlSize(.mini)
-        case .needsApproval, .asking: Image(systemName: "questionmark.circle.fill").foregroundStyle(.orange)
+        case .needsApproval, .asking: Image(systemName: "hand.raised.fill").foregroundStyle(.orange)
+        case .failed: Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
         case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
         case .idle: Image(systemName: "moon.fill").foregroundStyle(.white.opacity(0.4))
         }
+    }
+}
+
+/// How long it has worked on the last message, or how long that took. Nothing when nobody saw it start.
+private struct Elapsed: View {
+    let session: AgentSession
+
+    var body: some View {
+        if let start = session.startedAt {
+            Group {
+                if let end = session.endedAt {
+                    Text(Duration.seconds(max(0, end.timeIntervalSince(start))).formatted(.time(pattern: .minuteSecond)))
+                } else {
+                    Text(timerInterval: start...start.addingTimeInterval(86_400), countsDown: false).multilineTextAlignment(.trailing).frame(width: 46, alignment: .trailing)
+                }
+            }
+            .font(.system(size: 10)).monospacedDigit().foregroundStyle(.white.opacity(0.6)).fixedSize()
+        }
+    }
+}
+
+/// The last few things it did, newest first.
+private struct StepsList: View {
+    let session: AgentSession
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(session.steps.suffix(4).reversed().enumerated()), id: \.offset) { _, step in
+                HStack(spacing: 6) {
+                    Image(systemName: step.hasFailed ? "xmark" : step.endedAt == nil ? "arrow.right" : "checkmark")
+                        .font(.system(size: 8, weight: .bold)).frame(width: 10)
+                        .foregroundStyle(step.hasFailed ? .red : .white.opacity(step.endedAt == nil ? 0.9 : 0.4))
+                    Text(step.words).foregroundStyle(.white.opacity(step.endedAt == nil ? 0.9 : 0.55))
+                    if !step.detail.isEmpty, !step.detail.hasPrefix("{") {
+                        Text(step.detail).foregroundStyle(.white.opacity(0.35)).truncationMode(.middle)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .font(.system(size: 10))
+                .lineLimit(1)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.leading, 26)
+        .padding(.trailing, 8)
+    }
+}
+
+/// Changing the tool's settings file again is the user's call, so it's a button and not something done quietly.
+private struct UpdateRow: View {
+    let module: AgentsModule
+    let tool: AgentTool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("\(tool.name) can show each step here").lineLimit(1)
+            Spacer(minLength: 4)
+            Button("Update Connection") { module.setConnected(true, tool) }.buttonStyle(PillStyle(tint: .islandAccent))
+                .help("Adds the new hooks to ~/\(tool.settingsPath). Nothing else in that file changes.")
+        }
+        .font(.system(size: 11)).foregroundStyle(.white.opacity(0.7))
     }
 }
 
@@ -441,7 +555,7 @@ private struct ClaudeRow: View {
 
     var body: some View {
         if let usage = module.usage?.current() {
-            UsageRow(usage: usage, tool: .claude, isNamed: isNamed)
+            UsageRow(usage: usage, tool: .claude, isNamed: isNamed, hasFailed: module.failedAt != nil)
         } else if module.plan == .noLimits {
             HStack(spacing: 8) {
                 Text(module.hasCopiedSignIn ? "Paste it in Terminal and press Return" : "Sign in to Claude Code to see your plan's limits")
@@ -486,6 +600,7 @@ private struct TokensRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
+        .accessibilityIdentifier("agents.tokens")
         .help("On this Mac. \(tokens.cached.short) of what went in was read again from the cache. Chats in the browser and cloud sessions aren't counted.")
     }
 }
@@ -559,14 +674,31 @@ struct UsageRow: View {
     let tool: AgentTool
     /// Says whose they are, which only matters with two rows.
     let isNamed: Bool
+    /// The last time it was asked, no answer came.
+    var hasFailed = false
 
-    private var plan: String { tool == .claude ? "Claude" : "Codex" }
+    private var plan: String { tool.shortName }
 
     var body: some View {
-        HStack(spacing: 14) {
-            if isNamed { Text(plan).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.7)).frame(width: 38, alignment: .leading) }
-            if let session = usage.session { meter(session.name ?? "5 hours", session) }
-            if let week = usage.week { meter(week.name ?? "Week", week) }
+        // Once a minute, and only while it's on screen: the countdowns, and whether the numbers are still new.
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let isStale = hasFailed || usage.isStale(at: context.date)
+            VStack(spacing: 2) {
+                HStack(spacing: 14) {
+                    if isNamed { Text(plan).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.7)).frame(width: 38, alignment: .leading) }
+                    if let session = usage.session { meter(session.name ?? "5 hours", session, context.date) }
+                    if let week = usage.week { meter(week.name ?? "Week", week, context.date) }
+                }
+                .opacity(isStale ? 0.55 : 1)
+                if isStale {
+                    HStack(spacing: 4) {
+                        Image(systemName: "clock.badge.exclamationmark").font(.system(size: 9))
+                        Text("\(hasFailed ? "Couldn't refresh. " : "")Old numbers, from \(reported)")
+                        Spacer(minLength: 0)
+                    }
+                    .font(.system(size: 10)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                }
+            }
         }
         .help("Your \(plan) plan, as \(tool.name) last reported it: \(reported)")
     }
@@ -577,28 +709,34 @@ struct UsageRow: View {
         return Calendar.current.isDateInToday(usage.updatedAt) ? time : "\(usage.updatedAt.formatted(.dateTime.weekday(.wide))) \(time)"
     }
 
-    private func meter(_ name: String, _ window: ClaudeUsage.Window) -> some View {
-        VStack(spacing: 3) {
+    private func meter(_ name: String, _ window: ClaudeUsage.Window, _ now: Date) -> some View {
+        let level = ClaudeUsage.level(window.percent, near: AgentsModule.warnAt.value)
+        return VStack(spacing: 3) {
             HStack(spacing: 4) {
                 Text(name).foregroundStyle(.white.opacity(0.6))
-                Text("\(Int(window.percent.rounded()))%").fontWeight(.semibold).monospacedDigit()
+                // A different sign for each, not only another colour.
+                if level != .calm {
+                    Image(systemName: level == .reached ? "nosign" : "exclamationmark.triangle.fill").font(.system(size: 9)).foregroundStyle(Self.tint(level))
+                }
+                Text(level == .reached ? "Limit reached" : "\(min(99, Int(window.percent.rounded())))%").fontWeight(.semibold).monospacedDigit()
                 Spacer(minLength: 2)
                 if let reset = window.resetsAt {
-                    Text("resets \(Self.reset(reset))").font(.system(size: 10)).foregroundStyle(.white.opacity(0.55))
+                    Text("resets in \(ClaudeUsage.countdown(to: reset, now: now))").font(.system(size: 10)).monospacedDigit().foregroundStyle(.white.opacity(0.55))
+                        .help("At \(Self.reset(reset))")
                 }
             }
             .font(.system(size: 11))
             .lineLimit(1)
             GeometryReader { geo in
                 Capsule().fill(.white.opacity(0.14))
-                Capsule().fill(Self.tint(window.percent)).frame(width: max(4, geo.size.width * window.percent / 100))
+                Capsule().fill(Self.tint(level)).frame(width: max(4, geo.size.width * window.percent / 100))
             }
             .frame(height: 4)
         }
         .accessibilityElement(children: .combine)
     }
 
-    static func tint(_ percent: Double) -> Color { percent >= 90 ? .red : percent >= 75 ? .orange : .islandAccent }
+    static func tint(_ level: ClaudeUsage.Level) -> Color { level == .reached ? .red : level == .near ? .orange : .islandAccent }
 
     static func reset(_ date: Date, now: Date = Date()) -> String {
         let time = date.formatted(date: .omitted, time: .shortened)
@@ -636,6 +774,7 @@ private struct RequestCard: View {
                 Spacer()
                 Button("Deny") { module.answer(request, in: session, .deny) }.buttonStyle(PillStyle())
                 Button("Allow") { module.answer(request, in: session, .allow) }.buttonStyle(PillStyle(tint: .islandAccent))
+                    .accessibilityIdentifier("agents.allow")
             }
             .disabled(!isReady)
         }
@@ -680,6 +819,7 @@ private struct QuestionCard: View {
                         .fixedSize()
                         .opacity(picked.isEmpty ? 0.4 : 1)
                         .disabled(picked.isEmpty)
+                        .accessibilityIdentifier("agents.next")
                 }
             }
             .lineLimit(1)
@@ -731,6 +871,7 @@ private struct QuestionCard: View {
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel(choice.detail.isEmpty ? choice.label : "\(choice.label). \(choice.detail)")
+        .accessibilityIdentifier("agents.choice.\(i)")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 

@@ -153,11 +153,14 @@ public final class AgentService: ServiceLifecycle {
 
     public func isSwitchedOff(_ tool: AgentTool) -> Bool { AgentHooks.areSwitchedOff(in: try? Data(contentsOf: settings(tool))) }
 
-    public func setConnected(_ on: Bool, _ tool: AgentTool) throws {
+    /// Connections made before UltiNotch showed each step lack the hooks for it.
+    public func reportsSteps(_ tool: AgentTool) -> Bool { AgentHooks.reportsSteps(in: try? Data(contentsOf: settings(tool))) }
+
+    public func setConnected(_ on: Bool, _ tool: AgentTool, tellsFailures: Bool = false) throws {
         let file = settings(tool)
         let old = FileManager.default.fileExists(atPath: file.path) ? try Data(contentsOf: file) : nil
         if on {
-            let new = try AgentHooks.adding(tool, to: old, socket: socket.path)
+            let new = try AgentHooks.adding(tool, to: old, socket: socket.path, tellsFailures: tellsFailures)
             // The file as it was before the first time, in case anyone wants it back.
             let backup = file.appendingPathExtension("before-ulti-notch")
             // Copied, so a private file stays private: it can hold API keys.

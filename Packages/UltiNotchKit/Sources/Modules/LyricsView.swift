@@ -12,10 +12,17 @@ struct LyricsView: View {
         } else if let track = module.track, let plain = module.plainLyrics {
             MovingLyrics(lines: Lyrics.estimated(plain, duration: track.duration ?? 0), isTimed: false, track: track, size: size)
         } else {
-            Text(module.track == nil ? "Play a song for lyrics" : module.isLoadingLyrics ? "Finding lyrics…"
-                : module.lyricsFailed ? "Couldn't reach the lyrics site" : "No lyrics for this song")
-                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.45)).multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(spacing: 3) {
+                if let track = module.track {
+                    Text(track.title).font(.system(size: size, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
+                    if !track.artist.isEmpty { Text(track.artist).font(.system(size: size - 1)).foregroundStyle(.white.opacity(0.55)) }
+                }
+                Text(module.track == nil ? "Play a song for lyrics" : module.isLoadingLyrics ? "Finding lyrics…" : module.isInstrumental ? "♪ Instrumental ♪"
+                    : module.lyricsFailed ? "Couldn't reach the lyrics site" : "No lyrics for this one")
+                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.45)).padding(.top, 2)
+            }
+            .lineLimit(1).truncationMode(.tail)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
@@ -41,7 +48,7 @@ private struct MovingLyrics: View {
                         let isCurrent = isTimed && i == current
                         Text(lines[i].text.isEmpty && isTimed ? "♪" : lines[i].text)
                             .font(.system(size: size, weight: isCurrent ? .bold : .medium))
-                            .foregroundStyle(.white.opacity(isCurrent ? 1 : isTimed ? 0.35 : 0.8))
+                            .foregroundStyle(.white.opacity(isCurrent ? 1 : !isTimed ? 0.8 : i == (current ?? -1) + 1 ? 0.55 : 0.35))
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }

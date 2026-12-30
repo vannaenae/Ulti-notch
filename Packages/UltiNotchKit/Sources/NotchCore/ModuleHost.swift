@@ -201,6 +201,12 @@ public final class ModuleHost {
         if board.withdraw(id) != nil { publishResolution() }
     }
 
+    /// While a prompter has the notch, brief news waits instead of passing unseen.
+    public func hold(_ on: Bool) {
+        if on { board.hold(now: now()) } else { board.release(now: now()) }
+        publishResolution()
+    }
+
     /// Call when `resolution.nextChange` is reached.
     public func refresh() {
         board.pruneExpired(now: now())

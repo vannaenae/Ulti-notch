@@ -10,7 +10,7 @@ struct SettingsView: View {
     @Bindable var model: AppModel
     private var page: String? { model.settingsPage }
 
-    private static let tints: [Color] = [.pink, .red, .blue, .indigo, .purple, .green, .orange, .teal, .gray, .cyan, .brown, .mint, .blue, .red, .green]
+    private static let tints: [Color] = [.pink, .red, .blue, .indigo, .purple, .green, .orange, .teal, .gray, .cyan, .brown, .mint, .blue, .red, .green, .orange, .teal, .gray, .indigo, .brown, .pink]
 
     var body: some View {
         // Not NavigationSplitView: it ignored the width and cut names short.
@@ -66,18 +66,28 @@ struct SettingsView: View {
     }
 }
 
-/// Returns whether it's on now, which is up to macOS and the user.
-@MainActor
-func setOpensAtLogin(_ on: Bool) -> Bool {
-    let app = SMAppService.mainApp
-    // The switch going back by itself also gets here. Switching off then would cancel an approval the user still has to give.
-    guard on != (app.status == .enabled) else { return on }
-    do { try on ? app.register() : app.unregister() } catch {
-        // Waiting for the user's approval also counts as an error. The page for that says enough.
-        if app.status != .requiresApproval { NSAlert(error: error).runModal() }
+/// Shows what macOS says, not what was last pressed: it can be changed in System Settings too.
+struct LoginSwitch: View {
+    var detail = "Start UltiNotch when you sign in."
+    @State private var status = SMAppService.mainApp.status
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { status == .enabled }, set: { change($0) })) {
+            Explained(title: "Open at login", detail: status == .requiresApproval ? "Waiting for you to allow it in System Settings, under Login Items." : detail)
+        }
+        .onAppear { status = SMAppService.mainApp.status }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in status = SMAppService.mainApp.status }
     }
-    if on, app.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
-    return app.status == .enabled
+
+    private func change(_ on: Bool) {
+        let app = SMAppService.mainApp
+        do { try on ? app.register() : app.unregister() } catch {
+            // Waiting for the user's approval also counts as an error. The page for that says enough.
+            if app.status != .requiresApproval { NSAlert(error: error).runModal() }
+        }
+        status = app.status
+        if on, status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+    }
 }
 
 private struct GeneralSettings: View {
@@ -85,13 +95,11 @@ private struct GeneralSettings: View {
     let updater: Updater
     @AppStorage(MenuBarIcon.key) private var showsMenuBarIcon = true
     @State private var checksForUpdates = false
-    @State private var launchesAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: $launchesAtLogin) { Explained(title: "Open at login", detail: "Start UltiNotch when you sign in.") }
-                    .onChange(of: launchesAtLogin) { _, on in launchesAtLogin = setOpensAtLogin(on) }
+                LoginSwitch()
                 if updater.isAvailable {
                     Toggle(isOn: $checksForUpdates) { Explained(title: "Update automatically", detail: "Checks once a day and asks before installing.") }
                         .onAppear { checksForUpdates = updater.checksAutomatically }
@@ -103,6 +111,7 @@ private struct GeneralSettings: View {
                 Toggle(isOn: $showsMenuBarIcon) {
                     Explained(title: "Show in menu bar", detail: "When it's off, get here with the gear in the notch, or by opening UltiNotch again.")
                 }
+                .accessibilityIdentifier("settings.menuBarIcon")
             }
             Section("Opening the notch") {
                 Toggle(isOn: $preferences.expandsOnHover) { Explained(title: "Open on hover", detail: "Off means click to open.") }
@@ -119,8 +128,8 @@ private struct GeneralSettings: View {
             }
             Section {
                 LabeledContent {
-                    Button("Quit UltiNotch") { NSApp.terminate(nil) }
-                } label: { Explained(title: "Quit", detail: "Takes the notch away until you open UltiNotch again.") }
+                    Button("Quit UltiNotch") { NSApp.terminate(nil) }.accessibilityIdentifier("settings.quit")
+                } label: { Explained(title: "Quit", detail: "Takes the notch away until you open UltiNotch again. What you copied is forgotten; files in the tray stay listed.") }
             }
         }
         .formStyle(.grouped)
@@ -133,21 +142,37 @@ private struct AppearanceSettings: View {
     var body: some View {
         Form {
             Section {
+                LookPreview(preferences: preferences)
+            }
+            Section {
                 Picker(selection: $preferences.style) {
-                    Text("Black").tag(IslandPreferences.Style.black)
+                    Text("Solid").tag(IslandPreferences.Style.black)
                     Text("Glass").tag(IslandPreferences.Style.glass)
                 } label: { Explained(title: "Style", detail: "Glass melts from black at the camera into your desktop.") }
                 .pickerStyle(.segmented)
+                if preferences.style == .black {
+                    Picker(selection: $preferences.background) {
+                        ForEach(IslandBackground.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                    } label: { Explained(title: "Background", detail: "Black at the camera, then this. All dark enough to read on.") }
+                }
+                Picker(selection: $preferences.corners) {
+                    ForEach(IslandPreferences.Corners.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                } label: { Explained(title: "Corners", detail: "Of the open notch.") }
+                Picker(selection: $preferences.motion) {
+                    ForEach(IslandPreferences.Motion.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                } label: { Explained(title: "Motion", detail: "How it opens. Reduce Motion in macOS comes first.") }
                 LabeledContent {
-                    HStack {
-                        Slider(value: $preferences.size, in: IslandPreferences.sizes, step: 0.05) { Text("Size") }
-                            .labelsHidden().frame(width: 160)
-                        Button("Reset") { preferences.size = 1 }.disabled(abs(preferences.size - 1) < 0.01)
-                    }
+                    Slider(value: $preferences.size, in: IslandPreferences.sizes, step: 0.05) { Text("Size") }
+                        .labelsHidden().frame(width: 160)
+                        .accessibilityIdentifier("settings.size")
                 } label: { Explained(title: "Size when open", detail: "\(Int((preferences.size * 100).rounded()))%. Closed, it stays the size of the notch.") }
                 Picker(selection: $preferences.accent) {
                     ForEach(IslandAccent.Choice.allCases, id: \.self) { Text($0 == .system ? "Same as macOS" : $0.rawValue.capitalized).tag($0) }
                 } label: { Explained(title: "Colour", detail: "For buttons, switches and what's selected in the notch.") }
+                LabeledContent {
+                    Button("Reset") { preferences.resetLook() }.disabled(preferences.hasUsualLook)
+                        .accessibilityIdentifier("settings.resetLook")
+                } label: { Explained(title: "Usual look", detail: "Puts everything above back.") }
             }
             Section {
                 Picker(selection: $preferences.announcementTime) {

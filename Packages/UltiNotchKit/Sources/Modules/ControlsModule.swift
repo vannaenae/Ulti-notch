@@ -312,6 +312,7 @@ struct ControlsView: View {
                         ControlTile(symbol: control.symbol, label: control.label, help: control.title, isOn: module.isOn(control), tint: control == .mute ? .red : .islandAccent) {
                             await module.perform(control)
                         }
+                        .accessibilityIdentifier("control.\(control.id)")
                     }
                 }
                 ForEach(module.shortcuts, id: \.self) { name in
@@ -319,6 +320,7 @@ struct ControlsView: View {
                 }
                 if module.shortcuts.isEmpty, !Edition.isAppStore {
                     ControlTile(symbol: "plus", label: "Add shortcut", help: "Choose from your shortcuts in Settings", isOn: false, tint: .islandAccent) { module.openSettings?() }
+                        .accessibilityIdentifier("control.add")
                 }
             }
         }
@@ -333,6 +335,7 @@ struct ControlsView: View {
                     module.startAwake(minutes: choice.minutes)
                     isChoosing = false
                 }
+                .accessibilityIdentifier("control.\(choice.id)")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -357,6 +360,7 @@ struct ControlsView: View {
                            isOn: module.isAwake, tint: .islandAccent, timeLeft: timeLeft) {
             if module.isAwake { module.stopAwake() } else { isChoosing = true }
         }
+        .accessibilityIdentifier("control.awake")
     }
 }
 

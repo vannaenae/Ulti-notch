@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import NotchCore
 import Testing
 @testable import Services
 
@@ -32,14 +33,71 @@ struct ShelfAndClipboardTests {
         store.add([b])
         store.undo()
         #expect(store.items == [a, b])
+    }
 
+    @Test func clearingTheClipboardDeletes() {
         let clipboard = ClipboardService()
         for text in ["one", "two"] { clipboard.insert(.init(kind: .text, text: text)) }
+        clipboard.insert(.init(kind: .image, imageData: Data(count: 100), imageType: "public.png"))
+        clipboard.togglePin(clipboard.items[1])
         clipboard.clear()
-        clipboard.clear()
-        for text in ["two", "three"] { clipboard.insert(.init(kind: .text, text: text)) }
-        clipboard.undo()
-        #expect(clipboard.items.map(\.text) == ["three", "two", "one"])
+        #expect(clipboard.items.map(\.text) == ["two"])
+        clipboard.clear(keepsPinned: false)
+        #expect(clipboard.items.isEmpty)
+        // Nothing else in the service holds on to a copy.
+        for child in Mirror(reflecting: clipboard).children { #expect(!String(reflecting: child.value).contains("two"), "\(child.label ?? "")") }
+    }
+
+    /// Off until the user agrees, and off again deletes what was there. Never touches the real clipboard's contents.
+    @Test func clipboardWaitsForAYes() async throws {
+        let key = ClipboardService.agreed.key
+        UserDefaults.standard.removeObject(forKey: key)
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        let clipboard = ClipboardService()
+        clipboard.start()
+        #expect(!clipboard.isLooking)
+        UserDefaults.standard.set(true, forKey: key)
+        for _ in 0..<100 where !clipboard.isLooking { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(clipboard.isLooking && clipboard.items.isEmpty)
+        clipboard.insert(.init(kind: .text, text: "kept"))
+        UserDefaults.standard.set(false, forKey: key)
+        for _ in 0..<100 where clipboard.isLooking { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(!clipboard.isLooking && clipboard.items.isEmpty)
+        clipboard.stop()
+    }
+
+    @Test func markedCopiesAreNotRead() throws {
+        let pasteboard = NSPasteboard(name: .init("UltiNotchTests-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        func read(_ text: String, marks: [String] = []) -> String? {
+            pasteboard.clearContents()
+            pasteboard.setString(text, forType: .string)
+            for mark in marks { pasteboard.setString("", forType: .init(mark)) }
+            return ClipboardService.read(pasteboard)?.text
+        }
+        #expect(read("hello there") == "hello there")
+        for mark in ClipboardRules.secretTypes { #expect(read("hello there", marks: [mark]) == nil, "\(mark)") }
+        #expect(read("Xk9#mQ2p!") == nil && read(String(repeating: "a ", count: 600_000)) == nil)
+    }
+
+    @Test func oldCopiesGoAndPinsStay() {
+        let clipboard = ClipboardService()
+        let long = Date().addingTimeInterval(-25 * 3600)
+        clipboard.insert(.init(kind: .text, text: "pinned", date: long.addingTimeInterval(7200)))
+        clipboard.togglePin(clipboard.items[0])
+        clipboard.insert(.init(kind: .text, text: "old", date: long))
+        clipboard.insert(.init(kind: .text, text: "new"))
+        #expect(clipboard.items.map(\.text) == ["new", "pinned"])
+    }
+
+    @Test func pinsHaveALimitToo() {
+        let clipboard = ClipboardService()
+        for _ in 0..<2 {
+            clipboard.insert(.init(kind: .image, imageData: Data(count: 60_000_000), imageType: "public.png"))
+        }
+        #expect(clipboard.togglePin(clipboard.items[0]))
+        clipboard.insert(.init(kind: .image, imageData: Data(count: 60_000_000), imageType: "public.png"))
+        #expect(!clipboard.togglePin(clipboard.items[0]) && clipboard.items.count == 2)
     }
 
     @Test func oldPicturesGoWhenTheyTakeTooMuchMemory() {
@@ -52,6 +110,19 @@ struct ShelfAndClipboardTests {
         let pictures = [picture(), picture(), picture()]
         for picture in pictures { service.insert(picture) }
         #expect(service.items.map(\.id) == [pictures[2].id, pictures[1].id, old.id, pinned.id])
+    }
+
+    @Test func trayHoldsSoManyAndKeepsWhatWentMissing() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "ShelfTests-\(UUID().uuidString)"))
+        let store = ShelfStore(defaults: defaults)
+        let files = (0..<60).map { URL(fileURLWithPath: "/nowhere/\($0).txt") }
+        #expect(store.add(files) == 10 && store.items.count == 50)
+        #expect(store.add([files[0]]) == 0 && store.add([files[59], files[59]]) == 1)
+        // Gone files stay in the tray, marked as missing, also after a relaunch.
+        let again = ShelfStore(defaults: defaults)
+        again.start()
+        #expect(again.items.count == 50)
+        #expect(await ShelfStore.missing(of: [files[0], URL(fileURLWithPath: "/")]) == [files[0]])
     }
 
     @Test func trayIgnoresWebLinks() throws {
@@ -110,7 +181,5 @@ struct ShelfAndClipboardTests {
 
         service.clear()
         #expect(service.items.map(\.text) == ["first"])
-        service.undo()
-        #expect(service.items.count == 51)
     }
 }
