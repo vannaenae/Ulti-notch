@@ -214,7 +214,8 @@ echo "shortcuts on this Mac: $(shortcuts list 2>&1 | head -3)"
 echo "== the timer is up: the notch moves until it's opened, also over a full-screen app"
 ring() { ./drag press 49 option; sleep 1; ./drag type "quick timer"; sleep 0.5; ./drag press 36 none; ./drag move $C 600; sleep 1; } # done at once
 # Enough pictures for more than one whole ring, or they can all miss the far ends of the swing.
-film() { local n; rm -f "$1"-edge-*.png; for n in 01 02 03 04 05 06 07 08 09 10 11 12; do screencapture -x -m "$1-edge-$n.png"; sleep 0.05; done; }
+film() { # <name> [pictures]
+  local n; rm -f "$1"-edge-*.png; for n in $(seq -w "${2:-12}"); do screencapture -x -m "$1-edge-$n.png"; sleep 0.05; done; }
 edges() { # <name>: how far the right edge of the island travelled in its film
   local all
   all=$(./drag edge 12 "$1"-edge-*.png | sort -n | tr '\n' ' '); echo "$1: right edge at $all"; read -r low _ <<<"$all"; high=${all% }; high=${high##* }; }
@@ -223,7 +224,7 @@ defaults write com.apple.universalaccess reduceMotion -bool false; echo "reduce 
 run -onboarded YES -timer.quick 0; ./drag move $C 600; ring; shot timer-done; film ringing; edges ringing
 [ "$low" -gt 0 ] && [ $((high - low)) -ge 8 ] && echo "PASS the notch moves" || bad="$bad timer-moves"
 # Measured afterwards: the alarm ends by itself, so there's no time for it in between.
-ring; rung=$SECONDS; film again; ./drag move $C 6; sleep 0.6; ./drag move $C 600; sleep 1.2; film answered; took=$((SECONDS - rung)); shot timer-answered
+ring; rung=$SECONDS; film again; ./drag move $C 6; sleep 0.6; ./drag move $C 600; sleep 1.2; film answered 6; took=$((SECONDS - rung)); shot timer-answered
 edges again; again=$((high - low)); edges answered
 echo "answered within $took s" # Longer than the alarm would prove nothing.
 [ "$again" -ge 8 ] && [ "$took" -le 8 ] && [ "$low" -gt 0 ] && [ $((high - low)) -le 1 ] && echo "PASS opening it stops it" || bad="$bad timer-answered"
