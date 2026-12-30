@@ -30,8 +30,11 @@ public actor PlayerScript {
     public func state(of player: Player, askFirst: Bool = false) -> State? {
         guard isAllowed(player, askFirst: askFirst) else { return nil }
         let id = player == .spotify ? "(id of current track)" : "\"\""
-        guard let text = run(player, "return (\(player.shuffle) as text) & linefeed & \(id) & linefeed & (sound volume as text)") else { return nil }
-        return Self.parse(text)
+        guard let text = run(player, "return (\(player.shuffle) as text) & linefeed & \(id)") else { return nil }
+        var state = Self.parse(text)
+        // On its own: if the App Store's sandbox refuses it, only the volume control goes, and shuffle stays.
+        state.volume = run(player, "return (sound volume as text)").flatMap { Int($0) }
+        return state
     }
 
     /// Returns what the player says afterwards, which is not always what was asked.
@@ -76,8 +79,7 @@ public actor PlayerScript {
 
     static func parse(_ text: String) -> State {
         let parts = text.split(whereSeparator: \.isNewline).map(String.init)
-        return State(isShuffling: parts.first == "true", spotifyTrack: parts.dropFirst().first { $0.hasPrefix("spotify:track:") },
-                     volume: parts.dropFirst().last.flatMap(Int.init))
+        return State(isShuffling: parts.first == "true", spotifyTrack: parts.dropFirst().first { $0.hasPrefix("spotify:track:") })
     }
 
     /// The user said no to this player before, and macOS won't ask again. -1743 is errAEEventNotPermitted.

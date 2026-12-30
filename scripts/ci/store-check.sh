@@ -12,7 +12,7 @@ run() { "$BIN" "$@" > app.log 2>&1 & pid=$!; sleep 6; kill -0 $pid || { cat app.
 stop() { kill $pid; wait $pid 2>/dev/null; sleep 1; }
 
 echo "== Music's scripting access groups, which project.yml names"
-sdef /System/Applications/Music.app | grep -oE '<(property|command|class)[^>]*name="(player position|playpause|next track|shuffle enabled|raw data|current track|artwork)"[^>]*>|access-group [^>]*' | sort | uniq -c
+sdef /System/Applications/Music.app | grep -oE '<(property|command|class)[^>]*name="(player position|playpause|next track|shuffle enabled|sound volume|raw data|current track|artwork)"[^>]*>|access-group [^>]*' | sort | uniq -c
 
 swiftc -swift-version 5 -o drag "$here/DragHelper.swift" || fail "drag helper"
 swiftc -swift-version 5 -o download "$here/FakeDownload.swift" || fail "fake download"

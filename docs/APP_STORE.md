@@ -28,7 +28,7 @@ The App Store edition's bundle ID is `com.soulspce.UltiNotch`. **It can't be cha
 Only a person can do these. Apple has no way to do them from a script.
 
 1. **Join the [Apple Developer Program](https://developer.apple.com/programs/enroll/).** Yearly fee. An individual account shows your legal name as the seller. A company account shows the company, and needs a D-U-N-S number.
-2. **Host `website/`.** Fill in the marked blanks in `privacy.html` and `terms.html` first. The upload stops if the policy isn't live or still has blanks.
+2. **Host `website/`.** Fill in the marked blanks in `terms.html` first. Until then it stays off the live site, and so does the link to it. The upload stops if the policy isn't live or still has blanks.
 3. **Register the bundle ID** at [Identifiers](https://developer.apple.com/account/resources/identifiers/list): App IDs → App → explicit → `com.soulspce.UltiNotch`. No capabilities to tick.
 4. **Create the app** at [App Store Connect](https://appstoreconnect.apple.com/apps): + → New App → macOS. Name `UltiNotch` (one word: `Ulti Notch` is taken), that bundle ID, SKU `ulti-notch`. This is where you find out whether the name is free.
 5. **Store the upload key:** run `scripts/setup-app-store.sh` on your Mac.
@@ -76,6 +76,26 @@ CI can't cover these.
 **Screenshots:** at least one, PNG or JPEG, 2880 × 1800 (1280 × 800, 1440 × 900 and 2560 × 1600 also work). Take them from the App Store edition: showing a feature it doesn't have gets it rejected.
 
 **App privacy:** Data Not Collected. There are no servers, accounts or analytics. The only thing it fetches is Spotify's artwork.
+
+## Version 1.1
+
+1.0 was waiting for review on 30 December 2026. While it waits, don't swap its build: that takes it out of the queue. 1.1 is the next version, once 1.0 is approved and the list in `testing/MANUAL_TEST_CHECKLIST.md` has been done on a real Mac.
+
+**What's new:**
+
+> • Timer: 5, 10, 25 and 50 minutes or your own time, and 5 more minutes when it's up
+> • Prompter: your script scrolls under the camera while you record or present
+> • Clipboard history asks before it keeps anything, and you choose for how long
+> • Calendar: meeting names stay hidden beside the notch until you say otherwise
+> • Convert several files at once, with a result for each
+> • Your own background colour, corners and motion
+> • Typewriter messages and a little confetti, both off until you want them
+
+**Add to the description:** "Prompter: your script scrolls under the camera".
+
+**Add to the reviewer's Apple events note:** volume, beside play, pause, skip, seek and shuffle. Check first that Music's volume works in the App Store edition. If the sandbox refuses it, its volume button does nothing: hide it for Music there, and leave volume out of the note.
+
+**Privacy policy:** `website/privacy.html` describes 1.1. Put it live when 1.1 goes out, not before.
 
 ## Notes for the reviewer
 
