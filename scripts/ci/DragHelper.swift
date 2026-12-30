@@ -218,6 +218,7 @@ case "drag":
     if !isThere { b = place(isPressed: false) }
     let hold = Double(args[next])!
     travel(via, b)
+    print("holding")
     // Keep nudging while held: real hands are never perfectly still.
     for i in 0..<Int(hold * 20) { post(.leftMouseDragged, CGPoint(x: b.x + Double(i % 2), y: b.y)); usleep(35_000) }
     post(.leftMouseUp, b)
