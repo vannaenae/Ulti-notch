@@ -39,6 +39,14 @@ struct ModulesTests {
         #expect(!module.isReading && told == [true])
         module.leave()
         #expect(told == [true, false])
+        // On two displays: the one that closes doesn't stop the other.
+        module.pageShown()
+        module.pageShown()
+        module.start()
+        module.pageGone()
+        #expect(module.isReading)
+        module.pageGone()
+        #expect(!module.isReading)
     }
 
     @Test func extrasAreOffUntilChosen() {

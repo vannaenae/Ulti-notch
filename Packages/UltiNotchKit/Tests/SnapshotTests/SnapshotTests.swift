@@ -264,9 +264,12 @@ struct SnapshotTests {
         prompter.script.text = String(repeating: "Hello and welcome. Today I want to show you something small that saves me an hour a day. ", count: 20)
         let page = ModulePage(id: TimerModule.descriptor.id, title: "Prompter", symbol: "text.alignleft", view: AnyView(PrompterView(module: prompter)))
         try await snapshot("M3-prompter-editor", state: .expanded, page: page)
+        // Every picture is drawn in windows that close again, which would end the reading.
+        prompter.pageShown()
         prompter.start()
         try await snapshot("M4-prompter", state: .expanded, page: page)
-        prompter.close()
+        #expect(prompter.isReading)
+        prompter.leave()
     }
 
     @Test func clipboard() async throws {
@@ -349,17 +352,17 @@ struct SnapshotTests {
         let working = AgentsModule()
         _ = working.board.handle(AgentEvent(tool: .claude, session: "5", name: "UserPromptSubmit", project: "api"), now: Date().addingTimeInterval(-754))
         for (name, file) in [("Read", "/x/Router.swift"), ("Edit", "/x/Router.swift"), ("Bash", "npm test")] {
-            if name == "Bash" { _ = working.board.handle(AgentEvent(tool: .claude, session: "5", name: "PostToolUse", project: "api", toolName: "Edit", detail: "/x/Router.swift")) }
             _ = working.board.handle(AgentEvent(tool: .claude, session: "5", name: "PreToolUse", project: "api", toolName: name, detail: file))
+            if name != "Bash" { _ = working.board.handle(AgentEvent(tool: .claude, session: "5", name: "PostToolUse", project: "api", toolName: name, detail: file)) }
         }
         let running = try #require(working.board.foremost)
         try await snapshot("I9-agents-steps", state: .expanded, page: page(working))
         try await snapshot("K7-agents-working", state: .peek, activity: AgentsModule.progress(running, others: 1))
         try await snapshot("K8-agents-waiting", state: .peek, activity: AgentsModule.progress(current.session, others: 0))
-        busy.usage?.updatedAt = Date().addingTimeInterval(-3 * 3600)
-        busy.usage?.session?.percent = 100
-        busy.failedAt = Date()
-        try await snapshot("I10-agents-old-numbers", state: .expanded, page: page(busy))
+        quiet.usage?.updatedAt = Date().addingTimeInterval(-3 * 3600)
+        quiet.usage?.session?.percent = 100
+        quiet.failedAt = Date()
+        try await snapshot("I10-agents-old-numbers", state: .expanded, page: page(quiet))
         let limit = LimitWarning(tool: .claude, window: "5 hours", percent: 80, resetsAt: Date().addingTimeInterval(7800))
         try await snapshot("K4-agents-limit", state: .peek, activity: AgentsModule.limit(limit), attention: true)
         // As long as the line gets: on another day, with four digits in the time.

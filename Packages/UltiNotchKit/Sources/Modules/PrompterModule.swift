@@ -114,7 +114,17 @@ public final class PrompterModule: NotchModule {
         waitForTheEnd()
     }
 
-    /// The notch closed, or shows another page.
+    /// Each display has a notch that can show this page. One closing mustn't stop what's read on another.
+    @ObservationIgnored private var pages = 0
+
+    func pageShown() { pages += 1 }
+
+    func pageGone() {
+        pages = max(0, pages - 1)
+        if pages == 0 { leave() }
+    }
+
+    /// Nobody can read it any more.
     func leave() {
         close()
         keepsNewsBack = false
@@ -168,8 +178,9 @@ struct PrompterView: View {
                 }
             }
         }
-        // Closed, or another page: nobody can read it.
-        .onDisappear { module.leave() }
+        .onAppear { module.pageShown() }
+        // Closed, or another page.
+        .onDisappear { module.pageGone() }
     }
 
     private var reading: some View {

@@ -33,7 +33,7 @@ struct ConfettiView: View {
         TimelineView(.animation(minimumInterval: 1 / 60)) { context in
             let time = context.date.timeIntervalSince(start)
             if reduceMotion {
-                Ellipse().fill(Color.islandAccent).frame(width: width + 60, height: 44).blur(radius: 14)
+                EllipticalGradient(colors: [.islandAccent, .clear]).frame(width: width + 120, height: 96)
                     .opacity(0.8 * sin(.pi * min(1, max(0, time / Confetti.duration)))).position(origin)
             } else {
                 Canvas { canvas, _ in

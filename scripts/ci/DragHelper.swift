@@ -86,7 +86,15 @@ func point(_ target: String) -> CGPoint {
     let parts = target.dropFirst().split(separator: ":").map(String.init)
     let isMenu = parts[0] == "menu", along = isMenu ? 0.5 : parts.count > 1 ? Double(parts[1])! : 0.5
     let name = isMenu ? parts.joined(separator: ":") : parts[0]
-    let area = frame(need(name)), p = CGPoint(x: area.minX + area.width * along, y: area.midY)
+    var area = frame(need(name))
+    // It may still be opening. Only a place that has stopped moving is worth pointing at.
+    for _ in 0..<20 {
+        usleep(200_000)
+        let now = frame(need(name))
+        if now == area { break }
+        area = now
+    }
+    let p = CGPoint(x: area.minX + area.width * along, y: area.midY)
     guard area.width > 0 else { stopWith("\(name) has no size, so there's nowhere to point") }
     var under: AXUIElement?, owner: pid_t = 0
     AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(p.x), Float(p.y), &under)
@@ -94,6 +102,7 @@ func point(_ target: String) -> CGPoint {
     guard apps().contains(owner) else {
         stopWith("\(name) is at \(Int(p.x)) \(Int(p.y)), but \(NSRunningApplication(processIdentifier: owner)?.localizedName ?? "something else") is what's there")
     }
+    print("\(name) is at \(Int(area.minX)) \(Int(area.minY)) \(Int(area.width)) \(Int(area.height))")
     return p
 }
 
