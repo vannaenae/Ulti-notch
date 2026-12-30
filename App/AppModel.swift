@@ -215,7 +215,7 @@ final class AppModel {
         // One page for both, and last, so ⌃⌥1 to ⌃⌥5 open what they did before.
         let note = module(NoteModule.self, NoteModule.descriptor.id)
         let reminders = module(RemindersModule.self, RemindersModule.descriptor.id)
-        note?.openPage = { [weak self] in self?.displays?.toggle(page: NoteModule.descriptor.id) }
+        note?.openPage = { [weak self] in self?.displays?.toggle(page: NoteModule.descriptor.id, types: true) }
         if note != nil || reminders != nil {
             let named = note == nil ? RemindersModule.descriptor : NoteModule.descriptor
             let hasBoth = note != nil && reminders != nil

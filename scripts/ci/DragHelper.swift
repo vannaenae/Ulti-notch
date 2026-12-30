@@ -8,6 +8,7 @@
 // in place of x y: "click @tray.dragAll", or "@settings.size:0.25" for a quarter of the way along. The
 // mouse only presses there if UltiNotch is what's under it, so a check can't click another window by mistake.
 // "state": which app is in front, which one has the keyboard, and whether a mouse button is down.
+// "focus": the kind of thing in UltiNotch that has the keyboard.
 // Mouse coordinates have their origin at the top-left of the main screen.
 import AppKit
 
@@ -248,6 +249,11 @@ case "state": // Asks macOS and not UltiNotch, so asking changes nothing in the 
     if let focused = value(AXUIElementCreateSystemWide(), kAXFocusedApplicationAttribute) { AXUIElementGetPid(focused as! AXUIElement, &keyboard) }
     print("in front: \(front), keyboard: \(NSRunningApplication(processIdentifier: keyboard)?.localizedName ?? "none"),",
           "button down: \(CGEventSource.buttonState(.combinedSessionState, button: .left)), modifiers: \(CGEventSource.flagsState(.combinedSessionState).rawValue)")
+case "focus": // what in UltiNotch would get the typing
+    for pid in apps() {
+        let focused = value(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute)
+        print("the keyboard is in:", focused.flatMap { value($0 as! AXUIElement, kAXRoleAttribute) as? String } ?? "nothing")
+    }
 case "has":
     print(named(args[2], seconds: 1) == nil ? "no" : "yes")
 case "click":

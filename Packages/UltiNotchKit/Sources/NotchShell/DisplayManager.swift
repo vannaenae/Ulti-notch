@@ -42,7 +42,8 @@ public final class DisplayManager {
 
     public func open(page: ModuleID? = nil) { islandAtPointer?.open(page: page) }
 
-    public func toggle(page: ModuleID) { islandAtPointer?.toggle(page: page) }
+    /// `types`: the page has a field, and the cursor goes there.
+    public func toggle(page: ModuleID, types: Bool = false) { islandAtPointer?.toggle(page: page, types: types) }
     public func togglePalette() { islandAtPointer?.togglePalette() }
 
     private func collapse() { islands.values.forEach { $0.collapse() } }

@@ -72,7 +72,7 @@ extension AppModel {
         case .palette: togglePalette()
         case .clipboard:
             (host.instance(of: ClipboardModule.descriptor.id) as? ClipboardModule)?.startsInSearch = true
-            displays?.toggle(page: ClipboardModule.descriptor.id)
+            displays?.toggle(page: ClipboardModule.descriptor.id, types: true)
         case .note: Task { await run("open", of: NoteModule.descriptor.id) }
         case .mute: Task { await run("mute", of: MicModule.descriptor.id) }
         case .timer: Task { await run("restart", of: TimerModule.descriptor.id) }

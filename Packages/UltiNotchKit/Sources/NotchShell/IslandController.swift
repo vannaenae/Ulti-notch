@@ -63,6 +63,7 @@ final class IslandController {
     private var isMenuOpen = false
     /// An alarm is showing.
     private var isRinging = false
+    private var typingStart: Task<Void, Never>?
     /// The keyboard is in a text field or the note. Both type through an NSTextView.
     private var isTyping: Bool { panel.isKeyWindow && panel.firstResponder is NSTextView }
     /// This one, not another display's.
@@ -192,10 +193,11 @@ final class IslandController {
     var hasKeyboard: Bool { panel.isKeyWindow }
 
     /// Opens a page ready for typing. The same shortcut again closes it.
-    func toggle(page: ModuleID) {
+    func toggle(page: ModuleID, types: Bool) {
         if machine.state.isOpen, !isPaletteOpen, model.pageID == page { return send(.escapePressed) }
         open(page: page)
         panel.makeKey()
+        if types { startTyping() }
     }
 
     func togglePalette() {
@@ -204,6 +206,31 @@ final class IslandController {
         machine.behavior.collapsesOnPointerExit = false
         if !machine.state.isOpen { show() }
         panel.makeKey()
+        startTyping()
+    }
+
+    /// The pages put the cursor in their field themselves, but SwiftUI ignores that once another program, like a
+    /// window manager or a screen reader, has read what's in the notch. So make sure of it.
+    private func startTyping() {
+        typingStart?.cancel()
+        typingStart = Task { [weak self] in
+            for _ in 0..<6 {
+                try? await Task.sleep(for: .milliseconds(80))
+                guard !Task.isCancelled, let self, self.machine.state.isOpen, self.panel.isKeyWindow, !self.isTyping else { return }
+                if let view = self.panel.contentView, let field = Self.field(in: view) { self.panel.makeFirstResponder(field) }
+            }
+        }
+    }
+
+    /// The last one drawn, because a page that's going away can still be there.
+    private static func field(in view: NSView) -> NSView? {
+        guard !view.isHidden else { return nil }
+        if let field = view as? NSTextField, field.isEditable { return field }
+        if let text = view as? NSTextView, text.isEditable { return text }
+        for child in view.subviews.reversed() {
+            if let found = field(in: child) { return found }
+        }
+        return nil
     }
 
     private func show() {
@@ -223,6 +250,7 @@ final class IslandController {
         timers = [:]
         sizePreview?.cancel()
         hiddenHover?.cancel()
+        typingStart?.cancel()
         snapPreview.hide()
         panel.orderOut(nil)
     }

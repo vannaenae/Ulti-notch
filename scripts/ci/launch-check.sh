@@ -63,11 +63,11 @@ read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
 
 types() { # <when>: the notch gets the keyboard while another app's window is in front
   printf '{"b":1}' | pbcopy; ./drag press 49 option; sleep 1; ./drag type "tidy"; sleep 0.5; ./drag state; shot "types-$1"; ./drag press 36 none; sleep 1
-  if [ "$(pbpaste | wc -l | tr -d ' ')" -gt 0 ]; then echo "PASS types $1"; else bad="$bad types-$1"; ./drag click $((X+200)) $((Y+120)); fi
+  if [ "$(pbpaste | wc -l | tr -d ' ')" -gt 0 ]; then echo "PASS types $1"; else bad="$bad types-$1"; ./drag focus; ./drag click $((X+200)) $((Y+120)); fi
   ./drag move $C 600; sleep 1
 }
 echo "== typing in the notch over another app, before and after something has read what's in it"
-types first; ./drag has drop.tray; types after-reading
+types first; types again; ./drag has drop.tray; types after-reading
 
 echo "== hover"; ./drag move $C 6; sleep 1; shot hover; ./drag move $C 600; sleep 1
 
