@@ -447,13 +447,19 @@ final class IslandController {
     private func fileDragMoved() {
         guard content.onFileDrop != nil, !FilesDragView.isDragging else { return }
         let near = isPointer(in: model.islandFrame(for: content).insetBy(dx: -90, dy: -70))
-        guard near != isFileDragNear else { return }
+        guard near != isFileDragNear else { return updateDropTile() }
         // Last, because it asks another process and this runs for every drag anywhere.
         let pasteboard = NSPasteboard(name: .drag)
         guard pasteboard.changeCount != dragBaseline, pasteboard.types?.contains(.fileURL) == true else { return }
         isFileDragNear = near
         if near, machine.isSuppressed { send(.suppressionChanged(false)) }
         dragChanged()
+    }
+
+    /// Lights up the tile a file would land on.
+    private func updateDropTile() {
+        let tile = model.overlay == .drop ? model.dropTile(at: NSEvent.mouseLocation, for: content) : nil
+        if model.dropTile != tile { model.dropTile = tile }
     }
 
     private func fileDragEnded() {
@@ -530,6 +536,7 @@ final class IslandController {
         // is elsewhere and closes on whoever just dropped something.
         if !active { pointerMoved() }
         if active != machine.isDragging { send(active ? .dragEntered : .dragExited) }
+        updateDropTile()
     }
 
     /// Two-finger swipes over the island. dy > 0 means fingers moved down.

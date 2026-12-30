@@ -37,8 +37,17 @@ mkdir -p files; sips -s format png "$APP/Contents/Resources/AppIcon.icns" --out 
 rm -f ~/Downloads/store-photo*
 ./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log
 read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
-./drag drag $((X+200)) $((Y+150)) $C 24 @drop.convert 6 > held.log & held=$!
-for _ in $(seq 40); do grep -q holding held.log && break; sleep 0.25; done; sleep 1; shot convert-held; wait $held; cat held.log; sleep 1.5; shot convert
+# Holds a file over Convert, which has to light up while AirDrop beside it stays dark, then lets go.
+hold_on_convert() {
+  local held x y w tile beside; ./drag drag $((X+200)) $((Y+150)) $C 24 @drop.convert 6 > held.log & held=$!
+  for _ in $(seq 60); do grep -q holding held.log && break; sleep 0.25; done; sleep 1; shot convert-held
+  read -r x y w _ < <(sed -n 's/^drop.convert is at //p' held.log)
+  tile=$(./drag pixel $((x + w - 10)) $((y + 20))); beside=$(./drag pixel $((x - 18)) $((y + 20)))
+  kill -0 $held 2>/dev/null || echo "the file was let go before the look"
+  echo "while held: Convert is $tile, AirDrop is $beside"
+  [ "${tile##* }" -gt 150 ] && [ "${beside##* }" -lt 100 ] && echo "PASS the tile lights up" || bad="$bad tile-lights-up"
+  wait $held; cat held.log; }
+hold_on_convert; sleep 1.5; shot convert
 ./drag click @convert.JPG; sleep 2; ./drag move $C 600; sleep 1
 [ -s ~/Downloads/store-photo.jpg ] && echo "PASS convert" || bad="$bad convert"
 ./drag drag $((X+200)) $((Y+150)) $C 24 @drop.zip 1; sleep 3; shot compress; ./drag move $C 600; sleep 1

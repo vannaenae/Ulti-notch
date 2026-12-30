@@ -5,19 +5,23 @@ import SwiftUI
 /// Tiles shown while a file is held over the island: let go on one to run it.
 struct DropActionsView: View {
     let actions: [DropAction]
+    /// The tile under the pointer. Not asked of the tiles: macOS 26 can leave them unaware of a file held over them.
+    let selected: Int?
     let onTargetChanged: (Bool) -> Void
 
     var body: some View {
         HStack(spacing: DropTiles.gap) {
-            ForEach(actions) { DropTile(action: $0, onTargetChanged: onTargetChanged) }
+            ForEach(Array(actions.enumerated()), id: \.element.id) { index, action in
+                DropTile(action: action, isTargeted: index == selected, onTargetChanged: onTargetChanged)
+            }
         }
     }
 }
 
 private struct DropTile: View {
     let action: DropAction
+    let isTargeted: Bool
     let onTargetChanged: (Bool) -> Void
-    @State private var isTargeted = false
 
     var body: some View {
         VStack(spacing: 6) {
@@ -36,10 +40,7 @@ private struct DropTile: View {
         .dropDestination(for: URL.self) { urls, _ in
             action.run(urls)
             return true
-        } isTargeted: {
-            isTargeted = $0
-            onTargetChanged($0)
-        }
+        } isTargeted: { onTargetChanged($0) }
     }
 }
 

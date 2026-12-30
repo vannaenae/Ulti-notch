@@ -15,6 +15,8 @@ final class IslandModel {
     enum Overlay { case none, drop, snap, palette }
     var overlay = Overlay.none
     var snapTile: Int?
+    /// The file tile under the pointer, while a file is held over the island.
+    var dropTile: Int?
     var snapZone: CGRect?
     var display: DisplayGeometry
     var pageID: ModuleID?
@@ -43,6 +45,14 @@ final class IslandModel {
     /// Layout pictures' area, measured from the island's top-left corner before `scale`.
     func snapArea(islandSize: CGSize) -> CGRect {
         CGRect(x: 0, y: headerHeight, width: islandSize.width, height: islandSize.height - headerHeight).applying(.init(scaleX: 1 / scale, y: 1 / scale))
+    }
+
+    /// The file tile at a place on the screen.
+    func dropTile(at mouse: CGPoint, for content: IslandContent) -> Int? {
+        guard state.isOpen else { return nil }
+        let frame = islandFrame(for: content)
+        let point = CGPoint(x: (mouse.x - frame.minX) / scale, y: (frame.maxY - mouse.y) / scale)
+        return DropTiles.index(at: point, in: snapArea(islandSize: frame.size), count: content.dropActions.count)
     }
 
     func islandFrame(for content: IslandContent) -> CGRect {
@@ -131,10 +141,7 @@ struct IslandView: View {
 
     /// The tile a file was let go on, when the drop came to the island and not to the tile.
     private var actionAtPointer: DropAction? {
-        guard model.state.isOpen, !content.dropActions.isEmpty else { return nil }
-        let frame = model.islandFrame(for: content), mouse = NSEvent.mouseLocation
-        let point = CGPoint(x: (mouse.x - frame.minX) / model.scale, y: (frame.maxY - mouse.y) / model.scale)
-        return DropTiles.index(at: point, in: model.snapArea(islandSize: frame.size), count: content.dropActions.count).map { content.dropActions[$0] }
+        model.dropTile(at: NSEvent.mouseLocation, for: content).map { content.dropActions[$0] }
     }
 
     private var isGlass: Bool { preferences.style == .glass && !reduceTransparency }
@@ -162,7 +169,7 @@ struct IslandView: View {
             VStack(spacing: 0) {
                 if model.overlay == .none { header.frame(height: headerHeight) } else { Color.clear.frame(height: headerHeight) }
                 if model.overlay == .drop {
-                    DropActionsView(actions: content.dropActions, onTargetChanged: onDragTargetChanged)
+                    DropActionsView(actions: content.dropActions, selected: model.dropTile, onTargetChanged: onDragTargetChanged)
                         .padding(EdgeInsets(top: DropTiles.top, leading: DropTiles.side, bottom: DropTiles.bottom, trailing: DropTiles.side))
                 } else if model.overlay == .palette {
                     PaletteView(items: content.palette, onRun: onPaletteItem)

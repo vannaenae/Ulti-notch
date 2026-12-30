@@ -194,6 +194,23 @@ struct SnapshotTests {
         }
     }
 
+    /// The tile that lights up under a file is found from the pointer, so it has to match too.
+    @Test func fileTilesMatchTheMouseAtEverySize() {
+        let model = IslandModel(display: display), content = IslandContent()
+        content.dropActions = ["a", "b", "c", "d"].map { DropAction(id: $0, title: $0, symbol: "tray") { _ in } }
+        for scale in [0.85, 1, 1.5] {
+            model.scale = scale
+            model.state = .expanded
+            let frame = model.islandFrame(for: content), y = frame.minY + 40 * scale
+            for i in 0..<4 {
+                #expect(model.dropTile(at: CGPoint(x: frame.minX + frame.width * (Double(i) * 2 + 1) / 8, y: y), for: content) == i)
+            }
+            #expect(model.dropTile(at: CGPoint(x: frame.midX, y: frame.maxY - 5), for: content) == nil)
+            model.state = .collapsed
+            #expect(model.dropTile(at: CGPoint(x: frame.midX + 60, y: y), for: content) == nil)
+        }
+    }
+
     @Test func levels() async throws {
         try await snapshot("3-volume", state: .peek, activity: ActivityContent(leading: .symbol("speaker.wave.2.fill"), trailing: .level(0.6), accessibilityLabel: ""))
         try await snapshot("4-meeting", state: .peek, activity: ActivityContent(leading: .symbol("video.fill", tint: .positive), trailing: .countdown(to: Date().addingTimeInterval(272), tint: .positive), accessibilityLabel: ""))
