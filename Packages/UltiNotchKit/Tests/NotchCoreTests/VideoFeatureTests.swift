@@ -23,6 +23,21 @@ struct VideoFeatureTests {
         #expect(SnapPicker.zone(at: CGPoint(x: 0, y: 0), in: area) == nil)
     }
 
+    /// Places read from the running app: four tiles 111 wide, 119 apart, the first at 278.
+    @Test func aDropFindsItsTile() {
+        let area = CGRect(x: 262, y: 31, width: 500, height: 117)
+        for (i, x) in [278, 397, 516, 635].enumerated() {
+            for point in [CGPoint(x: x + 1, y: 38), CGPoint(x: x + 55, y: 85), CGPoint(x: x + 110, y: 133)] {
+                #expect(DropTiles.index(at: point, in: area, count: 4) == i)
+            }
+            #expect(DropTiles.index(at: CGPoint(x: x - 4, y: 85), in: area, count: 4) == nil)
+        }
+        #expect(DropTiles.index(at: CGPoint(x: 571, y: 20), in: area, count: 4) == nil)
+        #expect(DropTiles.index(at: CGPoint(x: 750, y: 85), in: area, count: 4) == nil)
+        #expect(DropTiles.index(at: CGPoint(x: 571, y: 85), in: area, count: 0) == nil)
+        #expect(DropTiles.index(at: CGPoint(x: 700, y: 85), in: area, count: 1) == 0)
+    }
+
     @Test func snapsToTheRightPartOfTheScreen() {
         let usable = CGRect(x: 0, y: 80, width: 1500, height: 880)
         let topRight = snappedFrame(zone: CGRect(x: 0.5, y: 0, width: 0.5, height: 0.5), usable: usable)

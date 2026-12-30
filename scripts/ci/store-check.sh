@@ -37,7 +37,7 @@ mkdir -p files; sips -s format png "$APP/Contents/Resources/AppIcon.icns" --out 
 rm -f ~/Downloads/store-photo*
 ./drag window "$FILE" > window.log 2>&1 & helper=$!; sleep 3; ready window.log
 read -r _ X Y _ _ < <(grep '^frame' window.log | tail -1)
-./drag drag $((X+200)) $((Y+150)) $C 24 @drop.convert 1; sleep 1.5; shot convert
+./drag drag $((X+200)) $((Y+150)) $C 24 @drop.convert 4 & sleep 5.5; shot convert-held; wait $!; sleep 1.5; shot convert
 ./drag click @convert.JPG; sleep 2; ./drag move $C 600; sleep 1
 [ -s ~/Downloads/store-photo.jpg ] && echo "PASS convert" || bad="$bad convert"
 ./drag drag $((X+200)) $((Y+150)) $C 24 @drop.zip 1; sleep 3; shot compress; ./drag move $C 600; sleep 1

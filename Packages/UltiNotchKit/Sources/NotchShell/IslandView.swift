@@ -120,13 +120,21 @@ struct IslandView: View {
         .onTapGesture(perform: onTap)
         .dropDestination(for: URL.self) { urls, _ in
             guard let handler = content.onFileDrop else { return false }
-            handler(urls)
+            if let action = actionAtPointer { action.run(urls) } else { handler(urls) }
             return true
         } isTargeted: { onDragTargetChanged($0) }
         .contextMenu {
             Button("Settings…") { content.openSettings?() }
             Button("Quit UltiNotch") { NSApp.terminate(nil) }
         }
+    }
+
+    /// The tile a file was let go on, when the drop came to the island and not to the tile.
+    private var actionAtPointer: DropAction? {
+        guard model.state.isOpen, !content.dropActions.isEmpty else { return nil }
+        let frame = model.islandFrame(for: content), mouse = NSEvent.mouseLocation
+        let point = CGPoint(x: (mouse.x - frame.minX) / model.scale, y: (frame.maxY - mouse.y) / model.scale)
+        return DropTiles.index(at: point, in: model.snapArea(islandSize: frame.size), count: content.dropActions.count).map { content.dropActions[$0] }
     }
 
     private var isGlass: Bool { preferences.style == .glass && !reduceTransparency }
@@ -155,7 +163,7 @@ struct IslandView: View {
                 if model.overlay == .none { header.frame(height: headerHeight) } else { Color.clear.frame(height: headerHeight) }
                 if model.overlay == .drop {
                     DropActionsView(actions: content.dropActions, onTargetChanged: onDragTargetChanged)
-                        .padding(EdgeInsets(top: 6, leading: 16, bottom: 14, trailing: 16))
+                        .padding(EdgeInsets(top: DropTiles.top, leading: DropTiles.side, bottom: DropTiles.bottom, trailing: DropTiles.side))
                 } else if model.overlay == .palette {
                     PaletteView(items: content.palette, onRun: onPaletteItem)
                         .padding(EdgeInsets(top: 2, leading: 14, bottom: 10, trailing: 14))

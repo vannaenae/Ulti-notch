@@ -53,6 +53,24 @@ public enum SnapPicker {
     }
 }
 
+/// Where the tiles for a dragged file sit in the open island. The view draws from this. macOS can hand a drop on
+/// a tile to the island around it, and then this says which tile it was.
+public enum DropTiles {
+    public static let gap: CGFloat = 8
+    public static let top: CGFloat = 6, side: CGFloat = 16, bottom: CGFloat = 14
+
+    /// `area` is the island below its header, `point` in the same coordinates, both with y growing downwards.
+    /// Nil between the tiles and around them.
+    public static func index(at point: CGPoint, in area: CGRect, count: Int) -> Int? {
+        guard count > 0 else { return nil }
+        let row = CGRect(x: area.minX + side, y: area.minY + top, width: area.width - 2 * side, height: area.height - top - bottom)
+        guard row.contains(point) else { return nil }
+        let width = (row.width - CGFloat(count - 1) * gap) / CGFloat(count)
+        let place = Int((point.x - row.minX) / (width + gap))
+        return point.x - row.minX - CGFloat(place) * (width + gap) <= width ? min(place, count - 1) : nil
+    }
+}
+
 /// `usable` is AppKit's visibleFrame (y grows upwards); so is the result.
 public func snappedFrame(zone: CGRect, usable: CGRect) -> CGRect {
     CGRect(x: usable.minX + zone.minX * usable.width, y: usable.maxY - zone.maxY * usable.height,

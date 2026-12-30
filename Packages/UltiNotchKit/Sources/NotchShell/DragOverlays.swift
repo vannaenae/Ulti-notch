@@ -8,7 +8,7 @@ struct DropActionsView: View {
     let onTargetChanged: (Bool) -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DropTiles.gap) {
             ForEach(actions) { DropTile(action: $0, onTargetChanged: onTargetChanged) }
         }
     }
@@ -29,6 +29,10 @@ private struct DropTile: View {
         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(isTargeted ? Color.islandAccent : .white.opacity(0.08)))
         .scaleEffect(isTargeted ? 1.03 : 1)
         .animation(.spring(duration: 0.2), value: isTargeted)
+        // Inside the drop target: around it, macOS 26 may give the drop to the island instead.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(action.title)
+        .accessibilityIdentifier("drop.\(action.id)")
         .dropDestination(for: URL.self) { urls, _ in
             action.run(urls)
             return true
@@ -36,9 +40,6 @@ private struct DropTile: View {
             isTargeted = $0
             onTargetChanged($0)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(action.title)
-        .accessibilityIdentifier("drop.\(action.id)")
     }
 }
 
